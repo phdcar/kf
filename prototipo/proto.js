@@ -28,7 +28,24 @@ const agoraHM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', 
 const pessoa = id => D.pessoas.find(p => p.id === id);
 const faltam = p => p.tarefas.filter(t => t.nivel !== 'semana' && est(t) === 'aberta');
 
-let aba = 'renata', tema = 0, adiando = null, motivo = '';
+let aba = 'renata', tema = 0, adiando = null, motivo = '', busca = '';
+// ---------- preferências (aparência, texto, foco) ----------
+const PK = 'kf-proto-prefs';
+let P = { tema: 'auto', texto: 1, foco: false };
+try { Object.assign(P, JSON.parse(localStorage.getItem(PK)) || {}); } catch (e) {}
+const escuro = () => P.tema === 'dark' || (P.tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+function aplicarPrefs() {
+  const r = document.documentElement;
+  if (P.tema === 'auto') delete r.dataset.theme; else r.dataset.theme = P.tema;
+  r.style.setProperty('--z', P.texto);
+  document.querySelector('meta[name=theme-color]').content = escuro() ? '#120d0b' : '#ffffff';
+  for (const b of document.querySelectorAll('[data-tema-ui]')) b.setAttribute('aria-checked', b.dataset.temaUi === P.tema);
+  for (const b of document.querySelectorAll('[data-texto]')) b.setAttribute('aria-checked', Number(b.dataset.texto) === P.texto);
+  $('cFoco').checked = P.foco;
+}
+const salvarPrefs = () => { try { localStorage.setItem(PK, JSON.stringify(P)); } catch (e) {} aplicarPrefs(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarPrefs);
+const sem = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const abertos = new Set();
 
 // ---------- peças ----------
@@ -51,7 +68,7 @@ function tarefa(t, c) {
   if (!feita && !adiada && adiando !== t.id) b += `<div class="acoes fim-acoes"><button class="link" data-a="adiar">Deixar para amanhã</button></div>`;
   if (adiada) b += `<div class="acoes fim-acoes"><button class="link" data-a="hoje">Voltar para hoje</button></div>`;
   if (adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}"><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
-  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar" aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div class="tx"><div class="nm">${esc(t.n)}</div><div class="ctx">${esc(t.x)}${extra}</div></div><div class="dir">${selo}<span class="chev" aria-hidden="true">›</span></div></div><div class="body">${b}</div></div>`;
+  return `<div class="${cls}" data-id="${t.id}" data-busca="${esc(sem(t.n + ' ' + t.x))}"><div class="row"><button class="ck" data-a="marcar" aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div class="tx"><div class="nm">${esc(t.n)}</div><div class="ctx">${esc(t.x)}${extra}</div></div><div class="dir">${selo}<span class="chev" aria-hidden="true">›</span></div></div><div class="body">${b}</div></div>`;
 }
 
 const ANEL = { agora: 52, hoje: 39, semana: 26 };
@@ -100,13 +117,17 @@ function telaEquipe(p) {
   const urg = p.tarefas.some(t => t.nivel === 'agora' && est(t) === 'aberta');
   let h = `<h1>Bom dia, ${esc(p.nome)}</h1><p class="sub">${esc(urg ? p.sub : 'O que não podia esperar já foi feito.')}</p>`;
   h += blocoPainel(p);
+  h += `<div class="ferr"><label class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" id="q" placeholder="Buscar paciente" autocomplete="off" enterkeyhint="search" value="${esc(busca)}" aria-label="Buscar paciente"></label><button class="foco${P.foco ? ' on' : ''}" data-a="foco" aria-pressed="${P.foco}">Foco</button></div>`;
+  if (P.foco) h += `<p class="aviso-foco">Modo foco: só o que é para agora. <button class="link" data-a="foco">Ver tudo</button></p>`;
+  h += `<p class="nada" id="nada" hidden>Ninguém com esse nome hoje.</p>`;
   for (const n of NIVEIS) {
+    if (P.foco && n.id !== 'agora') continue;
     const it = p.tarefas.filter(t => t.nivel === n.id);
     if (!it.length) continue;
     const fe = it.filter(t => est(t) === 'feita').length;
     h += `<section id="n-${n.id}" class="niv n-${n.c}"><h2><span class="nv"><i></i>${n.l}</span><span class="cont">${fe === it.length ? 'tudo feito' : `${fe} de ${it.length}`}</span></h2><p>${n.d}</p>${it.map(t => tarefa(t, n.c)).join('')}</section>`;
   }
-  return h + blocoRespostas();
+  return h + (P.foco ? '' : blocoRespostas());
 }
 
 const ST = { 'Agendado': 'brn', 'Confirmado': 'lil', 'Chegou': 'amb', 'Em atendimento': 'red', 'Finalizado': 'grn' };
@@ -133,6 +154,11 @@ function render() {
   const p = pessoa(aba);
   $('app').innerHTML = p.papel === 'dono' ? telaCarlos() : telaEquipe(p);
   if (p.papel !== 'dono') animarAneis(p);
+  filtrar();
+  $('bnome').textContent = p.papel === 'dono' ? 'Ao vivo' : p.nome;
+  const fb = p.papel === 'dono' ? '' : (faltam(p).length ? `faltam ${faltam(p).length}` : 'dia encerrado');
+  $('bfalta').textContent = fb;
+  observarTitulo();
   document.title = `Plano do dia · ${p.nome}`;
   $('nav').innerHTML = D.pessoas.map(x => {
     let s = '';
@@ -143,23 +169,47 @@ function render() {
   if (adiando) { const i = $('mot'); if (i && document.activeElement !== i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
 }
 
+function filtrar() {
+  const q = sem(busca.trim());
+  let vis = 0;
+  for (const tk of document.querySelectorAll('.task')) { const ok = !q || tk.dataset.busca.includes(q); tk.hidden = !ok; if (ok) vis++; }
+  for (const sec of document.querySelectorAll('section.niv')) sec.hidden = !!q && !sec.querySelector('.task:not([hidden])');
+  const nd = $('nada'); if (nd) nd.hidden = !q || vis > 0;
+}
+let obs;
+function observarTitulo() {
+  obs?.disconnect();
+  const h1 = document.querySelector('h1'); if (!h1) return;
+  obs = new IntersectionObserver(([e]) => $('barra').classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top < 0));
+  obs.observe(h1);
+}
+function abrirFolha() { $('veu').hidden = false; $('folha').hidden = false; requestAnimationFrame(() => { $('veu').classList.add('on'); $('folha').classList.add('on'); }); $('folha').querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); }
+function fecharFolha() { $('veu').classList.remove('on'); $('folha').classList.remove('on'); setTimeout(() => { $('veu').hidden = true; $('folha').hidden = true; }, 250); document.querySelector('.ajb').focus({ preventScroll: true }); }
+
 // ---------- ações ----------
 let tt;
-function toast(m, festa) { const el = $('toast'); el.textContent = m; el.classList.toggle('festa', !!festa); el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 3200); }
+let desfazer = null;
+function toast(m, festa, undo) {
+  const el = $('toast'); $('tmsg').textContent = m; el.classList.toggle('festa', !!festa);
+  desfazer = undo || null; $('tdes').hidden = !undo;
+  el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => { el.classList.remove('on'); desfazer = null; }, undo ? 5000 : 3200);
+}
 
 function mudar(t, p, estado, mot) {
   const antesAgora = p.tarefas.filter(x => x.nivel === 'agora' && est(x) !== 'feita').length;
   const antesFalta = faltam(p).length;
-  const h = agoraHM();
+  const h = agoraHM(), antes = S.m[t.id] ? { ...S.m[t.id] } : null;
+  const undo = () => { if (antes) S.m[t.id] = antes; else delete S.m[t.id]; S.ev.pop(); salvar(); const y = scrollY; render(); scrollTo(0, y); toast('Desfeito.'); };
   if (estado === 'aberta') delete S.m[t.id]; else S.m[t.id] = { estado, h, motivo: mot };
   S.ev.push({ id: t.id, estado, h, motivo: mot });
   salvar();
   const y = scrollY; render(); scrollTo(0, y);
-  if (estado !== 'feita') { if (estado === 'adiada') toast('Fica para amanhã. O Carlos vê o motivo.'); return; }
+  if (estado !== 'feita') { if (estado === 'adiada') toast('Fica para amanhã. O Carlos vê o motivo.', false, undo); return; }
   const tk = document.querySelector(`.task[data-id="${t.id}"]`); tk?.classList.add('pulse');
-  if (antesFalta && !faltam(p).length) return toast(`Dia encerrado, ${p.nome}. Obrigado 🌷`, true);
-  if (antesAgora && t.nivel === 'agora' && !p.tarefas.some(x => x.nivel === 'agora' && est(x) !== 'feita')) return toast('O que era para agora está feito. Respira 🌷', true);
-  toast(VIVAS[(t.id + S.ev.length) % VIVAS.length].replace('{n}', t.n));
+  try { navigator.vibrate?.(12); } catch (e) {}
+  if (antesFalta && !faltam(p).length) return toast(`Dia encerrado, ${p.nome}. Obrigado 🌷`, true, undo);
+  if (antesAgora && t.nivel === 'agora' && !p.tarefas.some(x => x.nivel === 'agora' && est(x) !== 'feita')) return toast('O que era para agora está feito. Respira 🌷', true, undo);
+  toast(VIVAS[(t.id + S.ev.length) % VIVAS.length].replace('{n}', t.n), false, undo);
 }
 
 function copiar(btn, alvo) {
@@ -172,6 +222,12 @@ function copiar(btn, alvo) {
 
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
+  if (e.target.closest('#tdes')) { const f = desfazer; desfazer = null; f?.(); return; }
+  if (a === 'ajustes') { abrirFolha(); return; }
+  if (a === 'fechar' || e.target.id === 'veu') { fecharFolha(); return; }
+  const tu = e.target.closest('[data-tema-ui]'); if (tu) { P.tema = tu.dataset.temaUi; salvarPrefs(); return; }
+  const tx = e.target.closest('[data-texto]'); if (tx) { P.texto = Number(tx.dataset.texto); salvarPrefs(); return; }
+  if (a === 'foco') { P.foco = !P.foco; salvarPrefs(); render(); scrollTo(0, 0); return; }
   if (a === 'zerar') { S = novoEstado(); salvar(); abertos.clear(); adiando = null; render(); toast('Demonstração recomeçada.'); return; }
   const go = e.target.closest('[data-go]');
   if (go) { $(go.dataset.go)?.scrollIntoView({ behavior: 'smooth' }); return; }
@@ -190,7 +246,10 @@ document.addEventListener('click', e => {
   if (e.target.closest('.adiar')) return;
   if (e.target.closest('.row')) { tk.classList.toggle('open'); if (tk.classList.contains('open')) abertos.add(id); else abertos.delete(id); }
 });
+document.addEventListener('change', e => { if (e.target.id === 'cFoco') { P.foco = e.target.checked; salvarPrefs(); render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('folha').hidden) fecharFolha(); });
 document.addEventListener('input', e => {
+  if (e.target.id === 'q') { busca = e.target.value; filtrar(); return; }
   if (e.target.id !== 'mot') return;
   motivo = e.target.value;
   e.target.closest('form').querySelector('[type=submit]').disabled = motivo.trim().length < 3;
@@ -203,7 +262,8 @@ document.addEventListener('submit', e => {
   mudar(t, p, 'adiada', m);
 });
 function lerAba() { const h = location.hash.slice(1); aba = pessoa(h) ? h : 'renata'; }
-addEventListener('hashchange', () => { lerAba(); abertos.clear(); adiando = null; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { $('toast').classList.remove('on'); desfazer = null; lerAba(); abertos.clear(); adiando = null; busca = ''; render(); scrollTo(0, 0); });
+aplicarPrefs();
 lerAba();
 render();
 }
