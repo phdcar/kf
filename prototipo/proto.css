@@ -261,3 +261,11 @@ nav a .bad.sos{color:var(--red)}
 .link.forte{color:var(--brown);text-decoration-color:var(--brown)}
 .rem{display:table}
 @media(max-width:420px){.pz-b{padding-left:0}}
+/* microfone em todo campo de texto */
+.campo{position:relative}
+.campo #iaq{padding-right:52px}
+.campo #mot{padding-right:48px}
+.mic{position:absolute;right:6px;top:6px;width:40px;height:40px;border:0;border-radius:12px;background:none;color:var(--soft);display:grid;place-items:center;cursor:pointer}
+.adiar .mic{top:2px}
+.mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.mic.on{background:var(--red);color:#fff;animation:sos 1.6s ease-out infinite}

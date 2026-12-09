@@ -85,7 +85,7 @@ function tarefa(t, c) {
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span></li>`).join('')}</ul>`;
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
-  if (adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}"><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
+  if (adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}"><button type="button" class="mic" data-mic="mot" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button></div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
   return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar" aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${esc(nomeF(t.n))}${t.casa ? ' <span class="ic" title="Prioridade">🏠</span>' : ''}${t.vip ? ' <span class="ic" title="VIP">⭐</span>' : ''}${selo}</div><div class="ctx">${cod(t.n)}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div><div class="body">${b}</div></div>`;
 }
 
@@ -267,7 +267,7 @@ function abrirIA(t) {
   $('veu').hidden = false; $('iaf').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('iaf').classList.add('on'); $('iaq').focus({ preventScroll: true }); });
 }
-function fecharIA() { iaCtl?.abort(); $('veu').classList.remove('on'); $('iaf').classList.remove('on'); setTimeout(() => { $('iaf').hidden = true; if ($('folha').hidden) $('veu').hidden = true; }, 250); }
+function fecharIA() { pararVoz(); iaCtl?.abort(); $('veu').classList.remove('on'); $('iaf').classList.remove('on'); setTimeout(() => { $('iaf').hidden = true; if ($('folha').hidden) $('veu').hidden = true; }, 250); }
 function montarPergunta(q) {
   const p = pessoa(aba), t = iaCtx;
   let ctx = `Quem pergunta: ${p.nome}.`;
@@ -312,6 +312,25 @@ async function perguntarIA() {
   } finally { $('iago').disabled = false; $('iago').textContent = 'Ver conduta'; }
 }
 
+
+// ---------- falar em vez de digitar (todo campo de texto tem microfone) ----------
+const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+let reco = null, recoBtn = null;
+function pararVoz() { try { reco?.stop(); } catch (e) {} }
+function ditar(btn) {
+  const campo = $(btn.dataset.mic); if (!campo) return;
+  if (reco) { const mesmo = recoBtn === btn; pararVoz(); if (mesmo) return; }
+  if (!Reco) { campo.focus(); toast('Toque no microfone do teclado para falar.'); return; }
+  const base = campo.value ? campo.value.replace(/\s*$/, ' ') : '';
+  reco = new Reco(); recoBtn = btn;
+  reco.lang = 'pt-BR'; reco.interimResults = true; reco.continuous = true;
+  reco.onresult = ev => { let t = ''; for (const r of ev.results) t += r[0].transcript; campo.value = base + t.trim(); campo.dispatchEvent(new Event('input', { bubbles: true })); };
+  reco.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { campo.focus(); toast('Sem acesso ao microfone aqui. Use o microfone do teclado.'); } };
+  reco.onend = () => { btn.classList.remove('on'); btn.setAttribute('aria-label', 'Falar em vez de digitar'); reco = null; recoBtn = null; };
+  btn.classList.add('on'); btn.setAttribute('aria-label', 'Parar de ouvir');
+  try { reco.start(); toast('Pode falar. Toque de novo para parar.'); } catch (e) { reco.onend(); campo.focus(); toast('Use o microfone do teclado para falar.'); }
+}
+
 // ---------- ações ----------
 let tt, desfazer = null;
 function toast(m, festa, undo) {
@@ -345,6 +364,7 @@ function copiar(btn, alvo) {
 
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
+  const mb = e.target.closest('[data-mic]'); if (mb) { ditar(mb); return; }
   if (e.target.closest('#tdes')) { const f = desfazer; desfazer = null; f?.(); return; }
   if (a === 'ajustes') { abrirFolha(); return; }
   if (a === 'ia') { abrirIA(null); return; }
