@@ -27,6 +27,16 @@
 <div class="barra" id="barra" aria-hidden="true"><div class="wrap"><b id="bnome"></b><span id="bfalta"></span></div></div>
 <nav id="nav"></nav>
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button id="tdes" hidden>Desfazer</button></div>
+<div class="folha ia" id="iaf" role="dialog" aria-modal="true" aria-labelledby="iah" hidden>
+  <div class="alca" aria-hidden="true"></div>
+  <div class="fh"><h2 id="iah">Pergunte à IA</h2><button class="link" data-a="ia-fechar">Fechar</button></div>
+  <div id="iactx"></div>
+  <label class="ia-l" for="iaq">O que ela respondeu?</label>
+  <textarea id="iaq" rows="3" placeholder="Cole aqui a mensagem da paciente ou descreva a situação"></textarea>
+  <div class="ia-ex" id="iaex"></div>
+  <button class="copy ia-go" data-a="ia-ir" id="iago">Ver conduta</button>
+  <div id="iares" aria-live="polite"></div>
+</div>
 <div class="veu" id="veu" hidden></div>
 <div class="folha" id="folha" role="dialog" aria-modal="true" aria-labelledby="fh" hidden>
   <div class="alca" aria-hidden="true"></div>

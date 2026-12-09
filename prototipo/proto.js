@@ -71,8 +71,8 @@ function tarefa(t, c) {
     const g = gsel[t.id] || 0; msg = t.ganchos[g][1];
     b += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${t.ganchos.map(([l], k) => `<button role="radio" aria-checked="${k === g}" data-gancho="${k}">${String.fromCharCode(65 + k)} · ${esc(l)}</button>`).join('')}</div>`;
   }
-  if (msg) b += `<div class="msg" data-txt>${esc(msg)}</div><div class="acoes"><button class="copy" data-a="copiar">Copiar mensagem</button><button class="link" data-a="kommo">Abrir no Kommo</button></div>`;
-  else b += `<div class="acoes"><button class="link" data-a="kommo">Abrir no Kommo</button></div>`;
+  if (msg) b += `<div class="msg" data-txt>${esc(msg)}</div><div class="acoes"><button class="copy" data-a="copiar">Copiar mensagem</button><button class="link" data-a="ia-t">Perguntar à IA</button><button class="link" data-a="kommo">Kommo</button></div>`;
+  else b += `<div class="acoes"><button class="link" data-a="kommo">Abrir no Kommo</button><button class="link" data-a="ia-t">Perguntar à IA</button></div>`;
   if (t.se) b += `<div class="se"><h4>Se ela disser</h4>${t.se.map(([q, a]) => `<div class="par"><b>“${esc(q)}”</b><p data-txt>${esc(a)}</p><button class="mini" data-a="copiar">Copiar</button></div>`).join('')}</div>`;
   b += t.nt ? `<p class="note">${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">${esc(t.w)}</p>` : '';
@@ -127,8 +127,9 @@ function blocoRespostas() {
 function telaEquipe(p) {
   const urg = p.tarefas.some(t => t.nivel === 'agora' && est(t) === 'aberta');
   let h = `<h1>Bom dia, ${esc(p.nome)}</h1><p class="sub">${esc(urg ? p.sub : 'O que não podia esperar já foi feito.')}</p>`;
-  h += blocoPainel(p);
+  h += `<div class="cols"><aside class="lado">` + blocoPainel(p);
   if (!P.foco) h += blocoManha(p);
+  h += IA_CARD + (P.foco ? '' : blocoDica(p).replace('class="tip"', 'class="tip so-pc"')) + `</aside><div class="principal">`;
   h += `<div class="ferr"><label class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" id="q" placeholder="Buscar paciente" autocomplete="off" enterkeyhint="search" value="${esc(busca)}" aria-label="Buscar paciente"></label><button class="foco${P.foco ? ' on' : ''}" data-a="foco" aria-pressed="${P.foco}">Foco</button></div>`;
   if (P.foco) h += `<p class="aviso-foco">Modo foco: só o que é para agora. <button class="link" data-a="foco">Ver tudo</button></p>`;
   h += `<p class="nada" id="nada" hidden>Ninguém com esse nome hoje.</p>`;
@@ -139,10 +140,11 @@ function telaEquipe(p) {
     const fe = it.filter(t => est(t) === 'feita').length;
     h += `<section id="n-${n.id}" class="niv n-${n.c}"><h2><span class="nv"><i></i>${n.l}</span><span class="cont">${fe === it.length ? 'tudo feito' : `${fe} de ${it.length}`}</span></h2><p>${n.d}</p>${it.map(t => tarefa(t, n.c)).join('')}</section>`;
   }
-  if (!P.foco) h += blocoDica(p) + blocoAgenda('Agenda de hoje', 'Quem vem hoje e em que etapa está. Só leitura.') + blocoRespostas();
-  return h;
+  if (!P.foco) h += blocoDica(p).replace('class="tip"', 'class="tip so-cel"') + blocoAgenda('Agenda de hoje', 'Quem vem hoje e em que etapa está. Só leitura.') + blocoRespostas();
+  return h + `</div></div>`;
 }
 
+const IA_CARD = `<button class="ia-card" data-a="ia"><span class="ia-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span><span><b>Pergunte à IA</b><small>A paciente respondeu algo e você não sabe o que fazer? Cole aqui.</small></span><span class="chev" aria-hidden="true">›</span></button>`;
 function blocoManha(p) {
   const m = p.manha; if (!m) return '';
   const tot = m.linhas.reduce((a, [, n]) => a + n, 0), mx = Math.max(...m.linhas.map(([, n]) => n));
@@ -159,20 +161,20 @@ function blocoAgenda(titulo, nota) {
 const ST = { 'Agendado': 'brn', 'Confirmado': 'lil', 'Chegou': 'amb', 'Em atendimento': 'red', 'Finalizado': 'grn' };
 function telaCarlos() {
   let h = `<h1>Ao vivo</h1><p class="sub">O que a equipe faz e o que acontece na clínica.</p>`;
-  h += `<div class="resumo">${D.pessoas.filter(p => p.papel === 'equipe').map(p => {
+  h += `<div class="cols"><aside class="lado"><div class="resumo">${D.pessoas.filter(p => p.papel === 'equipe').map(p => {
     const f = faltam(p).length, ag = p.tarefas.filter(t => t.nivel === 'agora' && est(t) === 'aberta').length;
     const ad = p.tarefas.filter(t => est(t) === 'adiada').length;
     const ult = S.ev.filter(e => achar(e.id)[1] === p).pop();
     return `<a class="pl" href="#${p.id}"><div class="pl-h"><b>${esc(p.nome)}</b><span>${ult ? 'última ação ' + esc(ult.h) : 'nada marcado ainda'}</span></div>
     <div class="nums"><div><strong class="${ag ? 'tr' : ''}">${ag}</strong>para agora</div><div><strong>${f}</strong>para encerrar</div><div><strong class="${ad ? 'ta' : ''}">${ad}</strong>adiadas</div></div></a>`;
-  }).join('')}</div>`;
+  }).join('')}</div></aside><div class="principal">`;
   const ev = S.ev.slice().reverse();
   h += `<section><h2>O que foi feito<span class="cont">${ev.length ? ev.length + ' hoje' : ''}</span></h2>${ev.length ? `<ol class="linha">${ev.map(e => {
     const [t, p] = achar(e.id); if (!t) return '';
     const v = e.estado === 'feita' ? 'fez' : e.estado === 'adiada' ? 'adiou' : 'reabriu';
     return `<li class="ev-${e.estado}"><time>${esc(e.h)}</time><div><b>${esc(p.nome)} ${v}</b> ${esc(t.n)}: ${esc(t.x.charAt(0).toLowerCase() + t.x.slice(1))}${e.motivo ? `<span class="mot">${esc(e.motivo)}</span>` : ''}</div></li>`;
   }).join('')}</ol>` : '<p>Nada marcado ainda.</p>'}</section>`;
-  h += blocoAgenda('Na clínica agora', 'Agenda de hoje com a etapa de cada paciente. Só leitura.');
+  h += blocoAgenda('Na clínica agora', 'Agenda de hoje com a etapa de cada paciente. Só leitura.') + `</div></div>`;
   return h;
 }
 
@@ -212,6 +214,88 @@ function observarTitulo() {
 function abrirFolha() { $('veu').hidden = false; $('folha').hidden = false; requestAnimationFrame(() => { $('veu').classList.add('on'); $('folha').classList.add('on'); }); $('folha').querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); }
 function fecharFolha() { $('veu').classList.remove('on'); $('folha').classList.remove('on'); setTimeout(() => { $('veu').hidden = true; $('folha').hidden = true; }, 250); document.querySelector('.ajb').focus({ preventScroll: true }); }
 
+
+// ---------- Pergunte à IA (conduta diante da resposta da paciente) ----------
+const REGRAS = `Você é o assistente de conduta da Clínica KF (harmonização facial, Dra. Kamila Figueiredo, Horto Florestal, Salvador; clínica premium). Quem pergunta é da equipe: Renata (comercial: leads que nunca fecharam nada) ou Deise (recepção e gerente: quem já fez qualquer procedimento, orçamentos, pós e financeiro).
+REGRAS QUE NUNCA SE QUEBRAM:
+- Nunca dar preço de procedimento por mensagem. Tudo conduz à consulta presencial com a Dra. Kamila (consulta R$ 300, paga antes de agendar).
+- A consulta não abate do procedimento ("não abate: é um atendimento completo à parte"). Nunca usar a palavra "taxa". Não prometer "12x sem juros". Desconto ou exceção só a Dra. Kamila ou a Deise autorizam.
+- Nunca falar mal de outra clínica ou profissional.
+- Sintoma, dor, inchaço, roxo ou qualquer queixa no pós: não orientar clinicamente; acolher, avisar a Dra. Angélica ou a Dra. Kamila e dar prazo de retorno no mesmo dia. Quem recebeu a queixa é dona dela até resolver.
+- Reclamação: ouvir, mostrar empatia, pedir desculpas, dizer o que vai ser feito e até quando.
+- Paciente da casa (já fez algum procedimento) que aparece para a Renata: agradecer e passar para a Deise.
+JEITO DE ESCREVER A MENSAGEM:
+- Começa com o primeiro nome da paciente e um gancho pessoal (a pré-visualização do WhatsApp mostra uns 70 caracteres). Nunca começar com "Bom dia, aqui é a Renata".
+- Até 3 frases curtas, no máximo uns 220 caracteres; termina com uma pergunta aberta ("o que", "como"), nunca "por quê".
+- Estrutura para objeção: acolher, resposta curta, pergunta aberta. Usar a palavra dela. "A decisão é sua" quando ela hesita.
+- Tom caloroso e elegante, português do Brasil, sem gíria, 🌷 no fim de uma frase no máximo uma vez.
+REFERÊNCIAS PARA AS ABORDAGENS (use só as que servem ao caso e diga qual usou):
+- Chris Voss (Never Split the Difference): rotular a emoção ("parece que...") e perguntas calibradas ("o que", "como").
+- Neil Rackham (SPIN Selling): perguntas de implicação e de benefício dito por ela.
+- Miller e Rollnick (Entrevista motivacional, OARS): pergunta aberta, afirmação, reflexão e resumo até ela dizer "é isso".
+- Huang et al. (Harvard, 2017): perguntas de continuação com a palavra dela aumentam a simpatia.
+- Cialdini (Influência): prova social e autoridade só com fatos reais da clínica, nunca inventados.
+- Gollwitzer (plano se-então) e compromisso escrito: para confirmar consulta e reduzir falta.
+- Método HEARD (ouvir, empatia, desculpas, resolver, entender a causa) e o padrão Ritz-Carlton (quem recebe a queixa é dona dela): para reclamação.
+- Dixon e Toman (HBR 2010): poupar esforço da paciente, já mandar o próximo passo com data.
+TOM: assertivo, educado, elegante, polido e firme. Firme quer dizer manter a regra (sem preço por mensagem, sem desconto, consulta à parte) com gentileza, sem pedir desculpas por ela e sem pressionar.
+Se faltar informação, diga o que perguntar à paciente. Não invente dados da paciente.`;
+const EXEMPLOS = ['Achei caro.', 'Vou pensar e te falo.', 'Tenho medo de ficar artificial.', 'Meu marido não quer.', 'Dá para fazer sem consulta?', 'Estou com o rosto inchado.'];
+let iaCtx = null, iaCtl = null;
+const sampleP = (window.claude && window.claude.use) ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
+function abrirIA(t) {
+  iaCtx = t || null;
+  $('iactx').innerHTML = t ? `<div class="ia-ctx"><span>Sobre <b>${esc(t.n)}</b>: ${esc(t.x)}</span><button class="link" data-a="ia-semctx" aria-label="Tirar a paciente do contexto">tirar</button></div>` : '';
+  $('iaex').innerHTML = EXEMPLOS.map(x => `<button data-ex="${esc(x)}">${esc(x)}</button>`).join('');
+  $('iares').innerHTML = '';
+  $('veu').hidden = false; $('iaf').hidden = false;
+  requestAnimationFrame(() => { $('veu').classList.add('on'); $('iaf').classList.add('on'); $('iaq').focus({ preventScroll: true }); });
+}
+function fecharIA() { iaCtl?.abort(); $('veu').classList.remove('on'); $('iaf').classList.remove('on'); setTimeout(() => { $('iaf').hidden = true; if ($('folha').hidden) $('veu').hidden = true; }, 250); }
+function montarPergunta(q) {
+  const p = pessoa(aba), t = iaCtx;
+  let ctx = `Quem pergunta: ${p.nome}.`;
+  if (t) ctx += `\nPaciente: ${t.n}. Situação: ${t.x}.${t.s ? ` Ela tinha dito: ${t.s}.` : ''}${t.perfil ? ` Perfil: ${t.perfil}` : ''}${t.casa ? ` Mora em ${t.casa}.` : ''}`;
+  return `${REGRAS}\n\n${ctx}\nO que ela respondeu ou a situação: """${q}"""\n\nResponda SÓ com um JSON válido, sem texto fora dele, neste formato:\n{"conduta":"o que fazer agora, 1 ou 2 frases","abordagens":[{"nome":"nome curto da abordagem, 1 a 3 palavras","base":"referência usada, ex.: Voss, rotular a emoção","mensagem":"mensagem pronta para copiar e mandar no WhatsApp"}],"recomendada":0,"porque":"por que a abordagem recomendada tende a funcionar melhor aqui, 1 ou 2 frases simples","nao_diga":["frase a evitar","outra"],"proximo_passo":"o que registrar ou com quem falar depois, 1 frase"}\nDê 3 abordagens diferentes entre si (por exemplo: uma que acolhe a emoção, uma que faz pergunta de valor ou implicação, uma mais direta e firme). "recomendada" é o índice (0, 1 ou 2) da que você indicaria. Se não for caso de mandar mensagem (ex.: só registrar algo), devolva "abordagens": [].`;
+}
+let iaR = null, iaSel = 0;
+function mostrarIA(r) {
+  iaR = r; const ab = (r.abordagens || []).filter(x => x && x.mensagem);
+  if (!ab.length && r.mensagem) ab.push({ nome: 'Sugestão', base: '', mensagem: r.mensagem });
+  r.abordagens = ab;
+  const rec = Math.min(Math.max(Number(r.recomendada) || 0, 0), Math.max(ab.length - 1, 0));
+  if (iaSel >= ab.length) iaSel = rec;
+  const nd = (r.nao_diga || []).filter(Boolean), a = ab[iaSel];
+  $('iares').innerHTML = `<div class="ia-r">
+    <h4>Conduta</h4><p>${esc(r.conduta)}</p>
+    ${ab.length ? `<h4>Abordagens</h4><div class="ganchos ia-abs" role="radiogroup" aria-label="Escolha a abordagem">${ab.map((x, k) => `<button role="radio" aria-checked="${k === iaSel}" data-ab="${k}">${String.fromCharCode(65 + k)} · ${esc(x.nome)}${k === rec ? ' ★' : ''}</button>`).join('')}</div>
+      ${a.base ? `<p class="ia-base">${iaSel === rec ? 'Recomendada · ' : ''}${esc(a.base)}</p>` : ''}
+      <div class="msg" data-txt>${esc(a.mensagem)}</div><div class="acoes"><button class="copy" data-a="ia-copiar">Copiar mensagem</button></div>` : ''}
+    ${r.porque ? `<h4>Por que a ★</h4><p>${esc(r.porque)}</p>` : ''}
+    ${nd.length ? `<h4>Não diga</h4><ul class="nd">${nd.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${r.proximo_passo ? `<h4>Depois</h4><p>${esc(r.proximo_passo)}</p>` : ''}
+    <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p></div>`;
+}
+async function perguntarIA() {
+  const q = $('iaq').value.trim();
+  if (q.length < 3) { $('iaq').focus(); return; }
+  const sample = await sampleP;
+  if (!sample) { $('iares').innerHTML = `<p class="ia-av">Aqui a IA não está disponível. Na versão da equipe ela responde pelo servidor da clínica, sem precisar de conta.</p>`; return; }
+  iaCtl?.abort(); iaCtl = new AbortController();
+  $('iago').disabled = true; $('iago').textContent = 'Pensando…';
+  $('iares').innerHTML = `<div class="ia-load"><i></i><i></i><i></i></div>`;
+  try {
+    const out = await sample(montarPergunta(q), { signal: iaCtl.signal, cache: false, modelTier: 'default' });
+    const txt = out.text || '', a = txt.indexOf('{'), z = txt.lastIndexOf('}');
+    let r = null; try { r = JSON.parse(txt.slice(a, z + 1)); } catch (e) {}
+    iaSel = r ? Math.max(0, Number(r.recomendada) || 0) : 0;
+    if (r && r.conduta) mostrarIA(r); else $('iares').innerHTML = `<div class="ia-r"><p>${esc(txt)}</p></div>`;
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    $('iares').innerHTML = `<p class="ia-av">${e && e.code === 'rate_limited' ? 'Muitas perguntas seguidas. Espere um minuto e tente de novo.' : e && e.code === 'not_granted' ? 'A IA precisa da sua permissão para responder aqui.' : 'Não consegui responder agora. Tente de novo.'}</p>`;
+  } finally { $('iago').disabled = false; $('iago').textContent = 'Ver conduta'; }
+}
+
 // ---------- ações ----------
 let tt;
 let desfazer = null;
@@ -250,7 +334,15 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (e.target.closest('#tdes')) { const f = desfazer; desfazer = null; f?.(); return; }
   if (a === 'ajustes') { abrirFolha(); return; }
-  if (a === 'fechar' || e.target.id === 'veu') { fecharFolha(); return; }
+  if (a === 'ia') { abrirIA(null); return; }
+  if (a === 'ia-fechar') { fecharIA(); return; }
+  if (a === 'ia-ir') { perguntarIA(); return; }
+  if (a === 'ia-semctx') { abrirIA(null); return; }
+  if (a === 'ia-copiar') { const b = e.target.closest('button'); copiar(b, $('iares').querySelector('.msg')); return; }
+  const abb = e.target.closest('[data-ab]'); if (abb && iaR) { iaSel = Number(abb.dataset.ab); mostrarIA(iaR); return; }
+  const ex = e.target.closest('[data-ex]'); if (ex) { $('iaq').value = ex.dataset.ex; $('iaq').focus(); return; }
+  if (e.target.id === 'veu') { if (!$('iaf').hidden) fecharIA(); else fecharFolha(); return; }
+  if (a === 'fechar') { fecharFolha(); return; }
   const tu = e.target.closest('[data-tema-ui]'); if (tu) { P.tema = tu.dataset.temaUi; salvarPrefs(); return; }
   const tx = e.target.closest('[data-texto]'); if (tx) { P.texto = Number(tx.dataset.texto); salvarPrefs(); return; }
   if (a === 'foco') { P.foco = !P.foco; salvarPrefs(); render(); scrollTo(0, 0); return; }
@@ -267,6 +359,7 @@ document.addEventListener('click', e => {
   const nb = e.target.closest('[data-nome]');
   if (nb) { const txt = t.m.replace('[Nome]', nb.dataset.nome); Promise.resolve().then(() => navigator.clipboard.writeText(txt)).then(() => { nb.classList.add('ok'); toast(`Mensagem da ${nb.dataset.nome} copiada.`); }).catch(() => toast('Não deu para copiar aqui.')); return; }
   const gb = e.target.closest('[data-gancho]'); if (gb) { gsel[id] = Number(gb.dataset.gancho); const y = scrollY; render(); scrollTo(0, y); return; }
+  if (a === 'ia-t') { abrirIA(t); return; }
   if (a === 'kommo') { toast('Na versão real, abre o card dela no Kommo.'); return; }
   if (a === 'marcar') { mudar(t, p, est(t) === 'feita' ? 'aberta' : 'feita'); return; }
   if (a === 'adiar') { adiando = id; motivo = ''; abertos.add(id); render(); return; }
@@ -276,7 +369,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('.row')) { tk.classList.toggle('open'); if (tk.classList.contains('open')) abertos.add(id); else abertos.delete(id); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'cFoco') { P.foco = e.target.checked; salvarPrefs(); render(); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('folha').hidden) fecharFolha(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); } if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'iaq') perguntarIA(); });
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { busca = e.target.value; filtrar(); return; }
   if (e.target.id !== 'mot') return;
@@ -291,7 +384,7 @@ document.addEventListener('submit', e => {
   mudar(t, p, 'adiada', m);
 });
 function lerAba() { const h = location.hash.slice(1); aba = pessoa(h) ? h : 'renata'; }
-addEventListener('hashchange', () => { $('toast').classList.remove('on'); desfazer = null; lerAba(); abertos.clear(); adiando = null; busca = ''; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); $('toast').classList.remove('on'); desfazer = null; lerAba(); abertos.clear(); adiando = null; busca = ''; render(); scrollTo(0, 0); });
 aplicarPrefs();
 lerAba();
 render();
