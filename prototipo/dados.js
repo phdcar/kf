@@ -152,6 +152,27 @@ window.DEMO = {
     Marina: { falado: 'Vai conversar com o marido e dar retorno.', combinado: 'Retorno hoje.', falta: 'Saber a decisão.', gancho: 'Marina, conseguiu conversar em casa? O que vocês pensaram?', resp: null, hoje: 'Responder hoje' },
   },
 
+  // Sugestões dos agentes do Kommo. Ninguém envia nem move nada sem aprovação. Exemplo.
+  sugestoes: [
+    { id: 's1', quem: 'renata', tipo: 'entrada', n: 'Ana Rita', x: 'Lead de entrada: perguntou por preenchimento de olheira', acao: 'Aceitar no funil', alt: 'Vincular ao contato “Ana Rita Costa” (já conversou em outubro)' },
+    { id: 's2', quem: 'renata', tipo: 'entrada', n: 'Contato sem nome', x: 'Lead de entrada: só enviou “Oi”, sem número de conversa', acao: 'Recusar (sem interesse claro)' },
+    { id: 's3', quem: 'renata', tipo: 'resposta', n: 'Shirley', x: 'Esperando há 3 h. Rascunho com base na tabela de preços', msg: 'Shirley, que bom ter você por aqui 🌷 Quer que eu te explique como é a primeira consulta com a Dra. Kamila?', acao: 'Aprovar e copiar' },
+    { id: 's4', quem: 'renata', tipo: 'etapa', n: 'Juliana Matos', x: 'Conversou sobre o lábio e pediu horários. Sugestão: passar para Qualificado', acao: 'Mover para Qualificado' },
+    { id: 's5', quem: 'deise', tipo: 'tarefa', n: 'Helena Prado', x: 'Sem tarefa em aberto. Sugestão: confirmar a consulta de sexta', acao: 'Criar tarefa para sexta, 9h' },
+    { id: 's6', quem: 'deise', tipo: 'etapa', n: 'Mônica Ferraz', x: 'Pagou o procedimento. Sugestão: passar para Ganho com o valor de R$ 2.400', acao: 'Mover para Ganho' },
+  ],
+  // Salesbot e origens (só leitura, para o Carlos).
+  salesbot: [
+    { x: 'Quem chega às 8h21 lê “no próximo dia útil” e some. Sugestão: trocar a frase por um horário de retorno.', onde: 'Bot de entrada' },
+    { x: '6 de 22 conversas param na etapa de preço, sem resposta. Sugestão: mandar a faixa de preço só depois da consulta.', onde: 'Etapa “Orçamento”' },
+  ],
+  origens: [
+    { o: 'WhatsApp', leads: 18, t: '22 min', conv: '31%' },
+    { o: 'Instagram', leads: 9, t: '1 h 10', conv: '18%' },
+    { o: 'Formulário do site', leads: 4, t: '3 h 40', conv: '25%' },
+    { o: 'Indicação', leads: 3, t: '40 min', conv: '67%' },
+  ],
+
   // Panorama além de hoje (exemplo). Na versão real: Kommo (pendências e histórico), Faccia (agenda futura) e a lista de remanejamento.
   pendencias: [
     { quem: 'renata', n: 'Aline', x: 'Indicação sem conversa', desde: '29/11', dias: 10, m: 'Aline, a [quem indicou] me falou de você com muito carinho 🌷\nO que te fez pensar em cuidar do rosto agora?' },

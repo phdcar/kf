@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷', '{n} agradece, mesmo sem saber.'];
 
 // ---------- estado (fica neste navegador) ----------
-const CHAVE = 'kf-proto-v4';
+const CHAVE = 'kf-proto-v5';
 let S;
 function novoEstado() {
   const s = { m: {}, ev: [] };
@@ -141,6 +141,18 @@ function promessasHTML(quem) {
   return `<section id="promessas" class="${abertas.length ? 'sos-box vivo' : ''}"><h2><span class="nv">${abertas.length ? '<i class="pulso"></i>' : ''}Promessas</span><span class="cont">${abertas.length} não cumpridas</span></h2><p>O que foi prometido à paciente e ainda não foi feito.</p>${[...abertas, ...talvez, ...ok].map(linha).join('')}</section>`;
 }
 
+
+// ---------- sugestões dos agentes do Kommo (aprovar, nunca enviar sem aprovação) ----------
+const TIPO_S = { entrada: 'Lead de entrada', resposta: 'Resposta pronta', etapa: 'Etapa do funil', tarefa: 'Tarefa de acompanhamento' };
+function sugestoesHTML(quem) {
+  const l = (D.sugestoes || []).filter(x => (!quem || x.quem === quem) && !(S.sug || {})[x.id]);
+  if (!l.length) return `<section id="sugestoes"><h2>Sugestões do Kommo<span class="cont">nada pendente</span></h2><p>Os agentes do Kommo não têm nada para aprovar agora.</p></section>`;
+  return `<section id="sugestoes"><h2>Sugestões do Kommo<span class="cont">${l.length} para aprovar</span></h2><p>Nada é enviado nem movido sem o seu “sim”.</p>${l.map(x => `<div class="sg" data-sg="${x.id}"><div class="sg-h"><span class="sg-t">${TIPO_S[x.tipo]}</span><b>${esc(nomeF(x.n))}</b>${cod(x.n)}${quem ? '' : dono(x.quem)}</div><div class="ctx">${esc(x.x)}</div>${x.msg ? `<div class="msg">${esc(x.msg)}</div>` : ''}${x.alt ? `<div class="ctx alt">Ou: ${esc(x.alt)}</div>` : ''}<div class="acoes"><button class="copy" data-a="sg-ok">${esc(x.acao)}</button><button class="link" data-a="sg-no">Recusar</button></div></div>`).join('')}</section>`;
+}
+function salesbotHTML() {
+  return `<section id="kommo-carlos"><h2>Kommo, o que os agentes veem<span class="cont">só leitura</span></h2><p>Para você. A equipe não vê estes números.</p>${D.salesbot.map(x => `<div class="sb"><b>${esc(x.onde)}</b><div class="ctx">${esc(x.x)}</div></div>`).join('')}<div class="orig"><h3>Origens desta semana</h3><div class="ob"><span></span><span>Leads</span><span>1ª resposta</span><span>Conversão</span></div>${D.origens.map(o => `<div class="ob"><span>${esc(o.o)}</span><b>${o.leads}</b><b>${esc(o.t)}</b><b>${esc(o.conv)}</b></div>`).join('')}</div></section>`;
+}
+
 // ---------- panorama além de hoje: pendentes (há quanto tempo), ontem e antes, próximos dias ----------
 let pv = 'pend', soRem = false;
 const pzAbertos = new Set();
@@ -203,7 +215,7 @@ function respostasHTML() {
 
 function telaEquipe(p) {
   let h = `<h1>Bom dia, ${esc(p.nome)}</h1><p class="sub">${esc(frase(p))}</p>` + pano(p);
-  h += promessasHTML(p.id) + GRUPOS.map(g => secao(p, g)).join('') + panorama(p.id);
+  h += sugestoesHTML(p.id) + promessasHTML(p.id) + GRUPOS.map(g => secao(p, g)).join('') + panorama(p.id);
   const m = p.manha, tot = m ? m.linhas.reduce((a, [, n]) => a + n, 0) : 0;
   h += `<div class="consultar"><h3>Para consultar</h3>`;
   if (m) h += consulta('x-manha', 'Abertura do dia', `${esc(m.titulo)}: ${tot} ${esc(m.unidade)}`, blocoManha(p));
@@ -222,7 +234,7 @@ function telaCarlos() {
   }
   const al = eq.flatMap(p => atrasadas(p).map(t => [t, p]));
   h += `<section class="sos-box${al.length ? ' vivo' : ' ok'}"><h2><span class="nv"><i class="pulso"></i>${al.length ? 'Em alerta' : 'Nada atrasado'}</span><span class="cont">${al.length || ''}</span></h2><p>${al.length ? 'Era para ontem ou antes e ainda está aberto.' : 'A equipe está em dia.'}</p>${al.map(([t, p]) => `<div class="alerta"><span class="atr${t.atraso > 1 ? ' forte' : ''}">${dias(t.atraso)}</span><div><b>${esc(nomeF(t.n))}</b> · ${esc(p.nome)}${cod(t.n)}<div class="ctx">${esc(t.x)}</div></div></div>`).join('')}</section>`;
-  h += promessasHTML(null) + panorama(null);
+  h += sugestoesHTML(null) + promessasHTML(null) + panorama(null) + salesbotHTML();
   const ev = S.ev.slice().reverse();
   h += `<section><h2>Feito hoje<span class="cont">${ev.length ? ev.length + ' hoje' : ''}</span></h2>${ev.length ? `<ol class="linha">${ev.map(e => {
     const [t, p] = achar(e.id); if (!t) return '';
@@ -411,6 +423,7 @@ document.addEventListener('click', e => {
     return;
   }
   const pb = e.target.closest('[data-pv]'); if (pb) { pv = pb.dataset.pv; redesenhar(); return; }
+  if (a === 'sg-ok' || a === 'sg-no') { const sg = e.target.closest('[data-sg]'); const id = sg.dataset.sg; const x = D.sugestoes.find(y => y.id === id); S.sug = S.sug || {}; S.sug[id] = a === 'sg-ok' ? 'aprovada' : 'recusada'; salvar(); if (a === 'sg-ok' && x.msg) { copiar(e.target.closest('button'), sg.querySelector('.msg')); toast(`Copiada. Mande no WhatsApp, ou recuse se não for o caso.`); return; } redesenhar(); toast(a === 'sg-ok' ? 'Aprovada. Na versão real, o Kommo faz isso.' : 'Recusada. O agente aprende.', false); return; }
   if (a === 'rem') { soRem = !soRem; redesenhar(); return; }
   const tb = e.target.closest('[data-tema]'); if (tb) { tema = Number(tb.dataset.tema); redesenhar(); return; }
   if (a === 'copiar') { const b = e.target.closest('button'); const alvo = b.closest('li')?.querySelector('[data-txt]') || b.closest('.body').querySelector('.msg'); copiar(b, alvo); return; }

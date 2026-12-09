@@ -291,3 +291,20 @@ nav a .bad.sos{color:var(--red)}
 .conv .gancho{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line);line-height:1.4}
 .conv .gancho b{display:block;font-size:12.5px;color:var(--lil);font-weight:600}
 .pr .lead{margin-left:6px}
+/* sugestões do Kommo */
+#sugestoes{margin-top:26px}
+.sg{padding:12px 0;border-top:1px solid var(--line)}
+.sg:first-of-type{border-top:0}
+.sg-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.sg-h b{font:600 16px/1.3 Lora,serif}
+.sg-t{font:700 11px/1 Inter,sans-serif;color:var(--lil);background:var(--lilbg);border-radius:6px;padding:4px 7px;margin-right:2px}
+.sg .msg{margin-top:8px}
+.sg .alt{margin-top:6px;color:var(--lil);font-size:13.5px}
+#kommo-carlos{margin-top:30px}
+.sb{padding:10px 0;border-top:1px solid var(--line)}
+.sb b{font:600 15px/1.3 Lora,serif}
+.orig{margin-top:14px}
+.orig h3{margin:0 0 6px;font:600 13px Inter,sans-serif;color:var(--soft)}
+.ob{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:6px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;text-align:right}
+.ob>span:first-child{text-align:left}
+.ob:first-of-type{border-top:0;font-size:12px;color:var(--soft);font-weight:600}
