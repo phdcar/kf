@@ -47,6 +47,7 @@ const salvarPrefs = () => { try { localStorage.setItem(PK, JSON.stringify(P)); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarPrefs);
 const sem = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const abertos = new Set();
+const gsel = {};   // gancho escolhido em cada cartão
 
 // ---------- peças ----------
 function tarefa(t, c) {
@@ -58,17 +59,27 @@ function tarefa(t, c) {
   if (adiada) selo = `<span class="prazo c-amb">amanhã</span>`;
   const extra = adiada && m.motivo ? `<span class="mot">${esc(m.motivo)}</span>` : (t.ontem && !feita ? `<span class="ontem">Veio de ontem</span>` : '');
   let b = '';
-  b += t.tags ? `<div class="tags">${t.tags.map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`).join('')}</div>` : '';
+  const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
+  if (t.casa) chips.push(`<span class="tag casa">🏠 Prioridade · ${esc(t.casa)}</span>`);
+  if (t.vip) chips.push(`<span class="tag vip">⭐ VIP</span>`);
+  b += chips.length ? `<div class="tags">${chips.join('')}</div>` : '';
   b += t.s ? `<p class="said">${esc(t.s)}</p>` : '';
-  b += `<div class="msg" data-txt>${esc(t.m)}</div>`;
-  b += `<div class="acoes"><button class="copy" data-a="copiar">Copiar mensagem</button><button class="link" data-a="kommo">Abrir no Kommo</button></div>`;
+  b += t.perfil ? `<p class="perfil"><b>Perfil</b>${esc(t.perfil)}</p>` : '';
+  b += t.lista ? `<div class="nomes">${t.lista.map(x => t.m ? `<button data-nome="${esc(x)}">${esc(x)}</button>` : `<span>${esc(x)}</span>`).join('')}</div>` : '';
+  let msg = t.m;
+  if (t.ganchos) {
+    const g = gsel[t.id] || 0; msg = t.ganchos[g][1];
+    b += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${t.ganchos.map(([l], k) => `<button role="radio" aria-checked="${k === g}" data-gancho="${k}">${String.fromCharCode(65 + k)} · ${esc(l)}</button>`).join('')}</div>`;
+  }
+  if (msg) b += `<div class="msg" data-txt>${esc(msg)}</div><div class="acoes"><button class="copy" data-a="copiar">Copiar mensagem</button><button class="link" data-a="kommo">Abrir no Kommo</button></div>`;
+  else b += `<div class="acoes"><button class="link" data-a="kommo">Abrir no Kommo</button></div>`;
   if (t.se) b += `<div class="se"><h4>Se ela disser</h4>${t.se.map(([q, a]) => `<div class="par"><b>“${esc(q)}”</b><p data-txt>${esc(a)}</p><button class="mini" data-a="copiar">Copiar</button></div>`).join('')}</div>`;
   b += t.nt ? `<p class="note">${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">${esc(t.w)}</p>` : '';
   if (!feita && !adiada && adiando !== t.id) b += `<div class="acoes fim-acoes"><button class="link" data-a="adiar">Deixar para amanhã</button></div>`;
   if (adiada) b += `<div class="acoes fim-acoes"><button class="link" data-a="hoje">Voltar para hoje</button></div>`;
   if (adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}"><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
-  return `<div class="${cls}" data-id="${t.id}" data-busca="${esc(sem(t.n + ' ' + t.x))}"><div class="row"><button class="ck" data-a="marcar" aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div class="tx"><div class="nm">${esc(t.n)}</div><div class="ctx">${esc(t.x)}${extra}</div></div><div class="dir">${selo}<span class="chev" aria-hidden="true">›</span></div></div><div class="body">${b}</div></div>`;
+  return `<div class="${cls}" data-id="${t.id}" data-busca="${esc(sem(t.n + ' ' + t.x))}"><div class="row"><button class="ck" data-a="marcar" aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div class="tx"><div class="nm">${esc(t.n)}${t.casa ? '<span class="ic" title="Prioridade">🏠</span>' : ''}${t.vip ? '<span class="ic" title="VIP">⭐</span>' : ''}</div><div class="ctx">${esc(t.x)}${extra}</div></div><div class="dir">${selo}<span class="chev" aria-hidden="true">›</span></div></div><div class="body">${b}</div></div>`;
 }
 
 const ANEL = { agora: 52, hoje: 39, semana: 26 };
@@ -117,6 +128,7 @@ function telaEquipe(p) {
   const urg = p.tarefas.some(t => t.nivel === 'agora' && est(t) === 'aberta');
   let h = `<h1>Bom dia, ${esc(p.nome)}</h1><p class="sub">${esc(urg ? p.sub : 'O que não podia esperar já foi feito.')}</p>`;
   h += blocoPainel(p);
+  if (!P.foco) h += blocoManha(p);
   h += `<div class="ferr"><label class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" id="q" placeholder="Buscar paciente" autocomplete="off" enterkeyhint="search" value="${esc(busca)}" aria-label="Buscar paciente"></label><button class="foco${P.foco ? ' on' : ''}" data-a="foco" aria-pressed="${P.foco}">Foco</button></div>`;
   if (P.foco) h += `<p class="aviso-foco">Modo foco: só o que é para agora. <button class="link" data-a="foco">Ver tudo</button></p>`;
   h += `<p class="nada" id="nada" hidden>Ninguém com esse nome hoje.</p>`;
@@ -127,7 +139,21 @@ function telaEquipe(p) {
     const fe = it.filter(t => est(t) === 'feita').length;
     h += `<section id="n-${n.id}" class="niv n-${n.c}"><h2><span class="nv"><i></i>${n.l}</span><span class="cont">${fe === it.length ? 'tudo feito' : `${fe} de ${it.length}`}</span></h2><p>${n.d}</p>${it.map(t => tarefa(t, n.c)).join('')}</section>`;
   }
-  return h + (P.foco ? '' : blocoRespostas());
+  if (!P.foco) h += blocoDica(p) + blocoAgenda('Agenda de hoje', 'Quem vem hoje e em que etapa está. Só leitura.') + blocoRespostas();
+  return h;
+}
+
+function blocoManha(p) {
+  const m = p.manha; if (!m) return '';
+  const tot = m.linhas.reduce((a, [, n]) => a + n, 0), mx = Math.max(...m.linhas.map(([, n]) => n));
+  return `<div class="manha"><div class="mh"><span>${esc(m.titulo)}</span><b>${tot} ${esc(m.unidade)}</b></div>${m.linhas.map(([l, n]) => `<div class="ml"><span>${esc(l)}</span><i><u style="width:${(100 * n / mx).toFixed(0)}%"></u></i><b>${n}</b></div>`).join('')}<p class="obj"><b>Objetivo do dia</b>${esc(m.objetivo)}</p></div>`;
+}
+function blocoDica(p) {
+  const d = p.dica; if (!d) return '';
+  return `<div class="tip"><h3>Dica do dia: ${esc(d.t)}</h3><p class="no">${esc(d.no)}</p><p>${esc(d.yes)}</p></div>`;
+}
+function blocoAgenda(titulo, nota) {
+  return `<section id="agenda"><h2>${titulo}<span class="cont">Faccia · exemplo</span></h2><p>${nota}</p><div class="agenda">${D.clinica.map(a => `<div class="ag"><time>${esc(a.h)}</time><div><b>${esc(a.n)}</b><span>${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</span></div><span class="st c-${ST[a.st] || 'brn'}">${esc(a.st)}</span></div>`).join('')}</div></section>`;
 }
 
 const ST = { 'Agendado': 'brn', 'Confirmado': 'lil', 'Chegou': 'amb', 'Em atendimento': 'red', 'Finalizado': 'grn' };
@@ -146,7 +172,7 @@ function telaCarlos() {
     const v = e.estado === 'feita' ? 'fez' : e.estado === 'adiada' ? 'adiou' : 'reabriu';
     return `<li class="ev-${e.estado}"><time>${esc(e.h)}</time><div><b>${esc(p.nome)} ${v}</b> ${esc(t.n)}: ${esc(t.x.charAt(0).toLowerCase() + t.x.slice(1))}${e.motivo ? `<span class="mot">${esc(e.motivo)}</span>` : ''}</div></li>`;
   }).join('')}</ol>` : '<p>Nada marcado ainda.</p>'}</section>`;
-  h += `<section><h2>Na clínica agora<span class="cont">Faccia · exemplo</span></h2><p>Agenda de hoje com a etapa de cada paciente. Só leitura.</p><div class="agenda">${D.clinica.map(a => `<div class="ag"><time>${esc(a.h)}</time><div><b>${esc(a.n)}</b><span>${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</span></div><span class="st c-${ST[a.st] || 'brn'}">${esc(a.st)}</span></div>`).join('')}</div></section>`;
+  h += blocoAgenda('Na clínica agora', 'Agenda de hoje com a etapa de cada paciente. Só leitura.');
   return h;
 }
 
@@ -238,6 +264,9 @@ document.addEventListener('click', e => {
   if (!tk) return;
   const id = Number(tk.dataset.id), [t, p] = achar(id);
   if (!t) return;
+  const nb = e.target.closest('[data-nome]');
+  if (nb) { const txt = t.m.replace('[Nome]', nb.dataset.nome); Promise.resolve().then(() => navigator.clipboard.writeText(txt)).then(() => { nb.classList.add('ok'); toast(`Mensagem da ${nb.dataset.nome} copiada.`); }).catch(() => toast('Não deu para copiar aqui.')); return; }
+  const gb = e.target.closest('[data-gancho]'); if (gb) { gsel[id] = Number(gb.dataset.gancho); const y = scrollY; render(); scrollTo(0, y); return; }
   if (a === 'kommo') { toast('Na versão real, abre o card dela no Kommo.'); return; }
   if (a === 'marcar') { mudar(t, p, est(t) === 'feita' ? 'aberta' : 'feita'); return; }
   if (a === 'adiar') { adiando = id; motivo = ''; abertos.add(id); render(); return; }
