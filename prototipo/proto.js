@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷', '{n} agradece, mesmo sem saber.'];
 
 // ---------- estado (fica neste navegador) ----------
-const CHAVE = 'kf-proto-v3';
+const CHAVE = 'kf-proto-v4';
 let S;
 function novoEstado() {
   const s = { m: {}, ev: [] };
@@ -83,6 +83,7 @@ function tarefa(t, c) {
   if (msg) b += `<div class="msg" data-txt>${esc(msg)}</div>`;
   b += `<div class="acoes">${msg ? '<button class="copy" data-a="copiar">Copiar</button>' : ''}<button class="link" data-a="ia-t">Perguntar à IA</button>${!feita && !adiada && adiando !== t.id ? '<button class="link" data-a="adiar">Deixar para amanhã</button>' : ''}${adiada ? '<button class="link" data-a="hoje">Voltar para hoje</button>' : ''}</div>`;
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span></li>`).join('')}</ul>`;
+  b += blocoConversa(t.n);
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
   if (adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}"><button type="button" class="mic" data-mic="mot" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button></div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
@@ -124,6 +125,22 @@ function secao(p, g) {
 }
 
 
+
+// ---------- promessas e conversa de cada paciente ----------
+const conversa = n => (D.conversas || {})[n];
+function blocoConversa(n) {
+  const c = conversa(n); if (!c) return '';
+  const resp = c.resp ? `<span class="ok-resp">Respondida hoje às ${esc(c.resp)}</span>` : (c.hoje && c.hoje.startsWith('Responder') ? `<span class="precisa">${esc(c.hoje)}</span>` : `<span class="resp-sem">${esc(c.hoje)}</span>`);
+  return `<div class="conv"><div class="cv-h">${resp}</div><dl><dt>Falado</dt><dd>${esc(c.falado)}</dd><dt>Combinado</dt><dd>${esc(c.combinado)}</dd><dt>Falta</dt><dd>${esc(c.falta)}</dd></dl><p class="gancho"><b>Gancho para continuar</b>${esc(c.gancho)}</p></div>`;
+}
+function promessasHTML(quem) {
+  const l = (D.promessas || []).filter(x => !quem || x.quem === quem);
+  if (!l.length) return '';
+  const abertas = l.filter(x => x.cumprida === false), ok = l.filter(x => x.cumprida === true), talvez = l.filter(x => x.cumprida === null);
+  const linha = x => `<div class="pr ${x.cumprida === false ? 'nao' : x.cumprida ? 'ok' : 'tal'}"><span class="pr-s">${x.cumprida === false ? 'Não cumprida' : x.cumprida ? 'Cumprida' : 'Em aberto'}</span><div><b>${esc(nomeF(x.n))}</b>${cod(x.n)}${quem ? '' : dono(x.quem)}<div class="ctx">${esc(x.prometeu)} · prometido por ${esc(x.de)} em ${esc(x.feito)}${x.cumprida === false ? ` · prazo ${esc(x.ate)}` : ''}</div></div></div>`;
+  return `<section id="promessas" class="${abertas.length ? 'sos-box vivo' : ''}"><h2><span class="nv">${abertas.length ? '<i class="pulso"></i>' : ''}Promessas</span><span class="cont">${abertas.length} não cumpridas</span></h2><p>O que foi prometido à paciente e ainda não foi feito.</p>${[...abertas, ...talvez, ...ok].map(linha).join('')}</section>`;
+}
+
 // ---------- panorama além de hoje: pendentes (há quanto tempo), ontem e antes, próximos dias ----------
 let pv = 'pend', soRem = false;
 const pzAbertos = new Set();
@@ -137,7 +154,7 @@ function msgProx(x) {
 function itemPz(k, x, esq, quem, extra, podeTrazer) {
   const ab = pzAbertos.has(k), dest = S.traz?.[k];
   const m = x.m || (k[0] === 'x' ? msgProx(x) : '');
-  let b = m ? `<div class="msg">${esc(m)}</div>` : '';
+  let b = blocoConversa(x.n) + (m ? `<div class="msg">${esc(m)}</div>` : '');
   b += `<div class="acoes">${m ? '<button class="copy" data-a="pz-copiar">Copiar</button>' : ''}<button class="link" data-a="conversa">Abrir conversa</button><button class="link" data-a="pz-ia">Perguntar à IA</button>`;
   if (podeTrazer) b += dest ? `<span class="trazida">✓ Na lista de hoje${quem ? '' : ' da ' + esc(pessoa(x.quem).nome)}</span>` : `<button class="link forte" data-a="trazer">${quem ? 'Trazer para hoje' : 'Pedir para ' + esc(pessoa(x.quem).nome) + ' hoje'}</button>`;
   b += `</div>`;
@@ -186,7 +203,7 @@ function respostasHTML() {
 
 function telaEquipe(p) {
   let h = `<h1>Bom dia, ${esc(p.nome)}</h1><p class="sub">${esc(frase(p))}</p>` + pano(p);
-  h += GRUPOS.map(g => secao(p, g)).join('') + panorama(p.id);
+  h += promessasHTML(p.id) + GRUPOS.map(g => secao(p, g)).join('') + panorama(p.id);
   const m = p.manha, tot = m ? m.linhas.reduce((a, [, n]) => a + n, 0) : 0;
   h += `<div class="consultar"><h3>Para consultar</h3>`;
   if (m) h += consulta('x-manha', 'Abertura do dia', `${esc(m.titulo)}: ${tot} ${esc(m.unidade)}`, blocoManha(p));
@@ -205,7 +222,7 @@ function telaCarlos() {
   }
   const al = eq.flatMap(p => atrasadas(p).map(t => [t, p]));
   h += `<section class="sos-box${al.length ? ' vivo' : ' ok'}"><h2><span class="nv"><i class="pulso"></i>${al.length ? 'Em alerta' : 'Nada atrasado'}</span><span class="cont">${al.length || ''}</span></h2><p>${al.length ? 'Era para ontem ou antes e ainda está aberto.' : 'A equipe está em dia.'}</p>${al.map(([t, p]) => `<div class="alerta"><span class="atr${t.atraso > 1 ? ' forte' : ''}">${dias(t.atraso)}</span><div><b>${esc(nomeF(t.n))}</b> · ${esc(p.nome)}${cod(t.n)}<div class="ctx">${esc(t.x)}</div></div></div>`).join('')}</section>`;
-  h += panorama(null);
+  h += promessasHTML(null) + panorama(null);
   const ev = S.ev.slice().reverse();
   h += `<section><h2>Feito hoje<span class="cont">${ev.length ? ev.length + ' hoje' : ''}</span></h2>${ev.length ? `<ol class="linha">${ev.map(e => {
     const [t, p] = achar(e.id); if (!t) return '';

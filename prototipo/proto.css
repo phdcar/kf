@@ -269,3 +269,25 @@ nav a .bad.sos{color:var(--red)}
 .adiar .mic{top:2px}
 .mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .mic.on{background:var(--red);color:#fff;animation:sos 1.6s ease-out infinite}
+/* promessas e conversa */
+#promessas{margin-top:26px}
+.pr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--red) 18%,transparent);font-size:15px}
+.pr:first-of-type{border-top:0}
+.pr b{font:600 16px/1.3 Lora,serif}
+.pr-s{font:700 11px/1 Inter,sans-serif;border-radius:6px;padding:4px 7px;white-space:nowrap;margin-top:3px}
+.pr.nao .pr-s{background:var(--red);color:var(--onred)}
+.pr.tal .pr-s{background:var(--ambbg);color:var(--amb)}
+.pr.ok .pr-s{background:var(--grnbg);color:var(--grn)}
+.pr.ok b{color:var(--soft);text-decoration:line-through}
+.conv{margin:10px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);font-size:14px}
+.cv-h{margin-bottom:6px}
+.cv-h span{font:700 12px Inter,sans-serif;border-radius:7px;padding:4px 8px}
+.cv-h .precisa{background:var(--red);color:var(--onred)}
+.cv-h .ok-resp{background:var(--grnbg);color:var(--grn)}
+.cv-h .resp-sem{background:var(--ambbg);color:var(--amb)}
+.conv dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
+.conv dt{font-weight:600;color:var(--soft);font-size:12.5px;padding-top:1px}
+.conv dd{margin:0;line-height:1.4}
+.conv .gancho{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line);line-height:1.4}
+.conv .gancho b{display:block;font-size:12.5px;color:var(--lil);font-weight:600}
+.pr .lead{margin-left:6px}

@@ -131,6 +131,27 @@ window.DEMO = {
     Mônica: ['Mônica Ferraz', 22561], Bruna: ['Bruna Oliveira', 24799], Rosana: ['Rosana Pires', 23005],
   },
 
+  // Promessas feitas à paciente (quem prometeu, o quê, até quando, cumprida ou não). Exemplo.
+  promessas: [
+    { quem: 'renata', n: 'Eduarda', prometeu: 'Mandar os horários de sábado', feito: 'Terça, 08/12', ate: '08/12', cumprida: false, de: 'Renata' },
+    { quem: 'renata', n: 'Carla', prometeu: 'Te chamar depois das 18h', feito: 'Ontem, 09:31', ate: '09/12', cumprida: false, de: 'Renata' },
+    { quem: 'deise', n: 'Paula', prometeu: 'Enviar o orçamento por escrito', feito: 'Segunda, 07/12', ate: '08/12', cumprida: false, de: 'Deise' },
+    { quem: 'deise', n: 'Rita', prometeu: 'Enviar o contrato para assinatura', feito: 'Ontem, 09/12', ate: '09/12', cumprida: false, de: 'Deise' },
+    { quem: 'deise', n: 'Sandra', prometeu: 'A Dra. Angélica ligar até 16h', feito: 'Ontem, 10h30', ate: '09/12', cumprida: true, de: 'Deise' },
+    { quem: 'renata', n: 'Marina', prometeu: 'Te dizer se ela e o marido decidiram', feito: 'Ontem, 15h', ate: '10/12', cumprida: null, de: 'Renata' },
+  ],
+  // Conversa de cada paciente: o que foi falado, o combinado, o que falta e a hora da última resposta de hoje.
+  conversas: {
+    Eduarda: { falado: 'Pediu horários de sábado para a terça; ficou sem resposta.', combinado: 'Nada ainda.', falta: 'Confirmar os dois horários de sábado no Faccia.', gancho: 'Me desculpe a demora, Eduarda. O sábado ainda te serve?', resp: null, hoje: 'Responder hoje' },
+    Carla: { falado: 'Disse que queria pensar sobre o tratamento, sem data.', combinado: 'Voltar a falar depois das 18h.', falta: 'Ligar ou mandar mensagem depois das 18h.', gancho: 'Carla, como ficou a sua decisão sobre o tratamento?', resp: null, hoje: 'Responder hoje' },
+    Fernanda: { falado: 'Primeira consulta amanhã às 10h.', combinado: 'Confirmar presença com um “sim”.', falta: 'A confirmação.', gancho: 'Amanhã é o seu dia, Fernanda. Me confirma com um “sim”?', resp: '08:12', hoje: 'Respondida hoje' },
+    Rita: { falado: 'Procedimento sexta às 14h; contrato enviado ontem e não assinado.', combinado: 'Assinar pelo celular até hoje.', falta: 'Assinatura do contrato.', gancho: 'Rita, falta só um passo para sexta. Quer que eu reenvie o contrato?', resp: null, hoje: 'Responder hoje' },
+    Paula: { falado: 'Perguntou pelo orçamento por escrito e pelo valor.', combinado: 'Mandar o orçamento por escrito.', falta: 'Enviar o PDF do WEsthetics.', gancho: 'Paula, o seu plano por escrito já está pronto. Posso te mandar?', resp: null, hoje: 'Responder hoje' },
+    Patrícia: { falado: 'Pagou a primeira consulta ontem.', combinado: 'Escolher terça às 10h ou quinta às 15h.', falta: 'A escolha do horário.', gancho: 'Patrícia, terça às 10h ou quinta às 15h: qual fica melhor?', resp: '09:05', hoje: 'Respondida hoje' },
+    Teresa: { falado: '74 dias sem vir; já fez tratamento com a Dra. Kamila.', combinado: 'Nada ainda.', falta: 'Marcar a revisão antes do recesso.', gancho: 'Teresa, quer que eu guarde um horário antes de 18/12?', resp: null, hoje: 'Sem pressa, esta semana' },
+    Marina: { falado: 'Vai conversar com o marido e dar retorno.', combinado: 'Retorno hoje.', falta: 'Saber a decisão.', gancho: 'Marina, conseguiu conversar em casa? O que vocês pensaram?', resp: null, hoje: 'Responder hoje' },
+  },
+
   // Panorama além de hoje (exemplo). Na versão real: Kommo (pendências e histórico), Faccia (agenda futura) e a lista de remanejamento.
   pendencias: [
     { quem: 'renata', n: 'Aline', x: 'Indicação sem conversa', desde: '29/11', dias: 10, m: 'Aline, a [quem indicou] me falou de você com muito carinho 🌷\nO que te fez pensar em cuidar do rosto agora?' },
