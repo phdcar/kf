@@ -175,6 +175,9 @@ window.DEMO = {
 
   // Radar: o que está lançado num sistema e não no outro (Kommo = "como"; Faccia = "fatia"). Exemplo.
   radar: [
+    { tipo: 'atencao', n: 'Irma', quem: 'renata', kommo: 'Disse que tem medo e que “não quer virar outra coisa”', faccia: 'Sem registro de insatisfação', acao: 'Avisar o Carlos e acolher antes de qualquer proposta', por: 'Renata' },
+    { tipo: 'atencao', n: 'Teresa', quem: 'deise', kommo: 'Tom irritado: “ninguém me responde direito aqui”', faccia: 'Atendimento sem observação', acao: 'Avisar o Carlos hoje e fazer contato de desculpas', por: 'Deise' },
+    { tipo: 'saida', n: 'Mônica Ferraz', quem: 'deise', kommo: 'Procedimento feito, sem pagamento confirmado', faccia: 'Saída registrada, valor a receber', acao: 'Avisar o Carlos agora e registrar a combinação de pagamento', por: 'Deise' },
     { tipo: 'baixa', n: 'Geraldo', quem: 'deise', kommo: 'Pago, Pix recebido ontem', faccia: 'A receber, sem baixa', acao: 'Dar baixa do pagamento no Faccia', por: 'Deise' },
     { tipo: 'lancamento', n: 'Calline e Luciano', quem: 'deise', kommo: 'Pagos, sem registro de pagamento', faccia: 'Pagos, lançados como A receber', acao: 'Conferir o comprovante e lançar a forma de pagamento', por: 'Deise' },
     { tipo: 'valor', n: 'Renata Laís', quem: 'renata', kommo: 'Reserva de R$ 300 (consulta)', faccia: 'Consulta sem valor lançado', acao: 'Lançar o valor da consulta no Faccia', por: 'Deise' },

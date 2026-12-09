@@ -155,7 +155,7 @@ function salesbotHTML() {
 
 
 // ---------- radar: o que está lançado num sistema e não no outro (só para o Carlos) ----------
-const TIPO_R = { baixa: 'Baixa pendente', lancamento: 'Lançamento', valor: 'Valor', etapa: 'Etapa', duplicado: 'Duplicado', queixa: 'Queixa', promessa: 'Promessa' };
+const TIPO_R = { atencao: 'Atenção agora', saida: 'Saiu sem pagar', baixa: 'Baixa pendente', lancamento: 'Lançamento', valor: 'Valor', etapa: 'Etapa', duplicado: 'Duplicado', queixa: 'Queixa', promessa: 'Promessa' };
 function radarHTML() {
   const l = (D.radar || []).filter(x => !(S.radarOk || {})[x.n + x.tipo]);
   if (!l.length) return `<section id="radar"><h2>Radar<span class="cont">nada em desencontro</span></h2><p>Kommo e Faccia batem.</p></section>`;
