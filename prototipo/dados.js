@@ -3,7 +3,7 @@ window.DEMO = {
   pessoas: [
     {
       id: 'renata', nome: 'Renata', papel: 'equipe',
-      sub: 'Três pessoas não podem esperar. Comece por elas.',
+      sub: 'Comece por quem está esperando resposta.',
       tarefas: [
         { id: 1, nivel: 'agora', n: 'Juliana', x: 'Lead nova do Instagram, escreveu às 9h12', prazo: 'até 9h27',
           tags: [['Lead nova', 'lil'], ['Preenchimento labial', 'brn']],
@@ -33,7 +33,7 @@ window.DEMO = {
     },
     {
       id: 'deise', nome: 'Deise', papel: 'equipe',
-      sub: 'Uma paciente precisa de você agora. O resto cabe no dia.',
+      sub: 'Cuide primeiro de quem precisa de você agora.',
       tarefas: [
         { id: 11, nivel: 'agora', n: 'Sandra', x: 'Contou que está com inchaço, 2 dias depois do procedimento', prazo: 'até 10h30',
           tags: [['Pós', 'red'], ['Com a Angélica', 'brn']],

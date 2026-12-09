@@ -54,11 +54,39 @@ function tarefa(t, c) {
   return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar" aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div class="tx"><div class="nm">${esc(t.n)}</div><div class="ctx">${esc(t.x)}${extra}</div></div><div class="dir">${selo}<span class="chev" aria-hidden="true">›</span></div></div><div class="body">${b}</div></div>`;
 }
 
-function blocoStatus(p) {
-  const f = faltam(p).length;
-  if (!f) return `<div class="status ok"><div><b>Dia encerrado</b><span>Tudo o que não podia esperar foi feito, ${esc(p.nome)}. Obrigado. Bom descanso 🌷</span></div></div>`;
-  const ag = p.tarefas.filter(t => t.nivel === 'agora' && est(t) === 'aberta').length;
-  return `<div class="status"><div><b>Faltam ${f} para encerrar o dia</b><span>${ag ? `${ag} ${ag > 1 ? 'são' : 'é'} para agora.` : 'Nada urgente. Siga no seu ritmo.'}</span></div></div>`;
+const ANEL = { agora: 52, hoje: 39, semana: 26 };
+const CIRC = r => 2 * Math.PI * r;
+let ultimo = {};   // progresso mostrado antes, para o anel andar em vez de saltar
+function progresso(p) {
+  const o = {};
+  for (const n of NIVEIS) {
+    const it = p.tarefas.filter(t => t.nivel === n.id);
+    const fe = it.filter(t => est(t) === 'feita').length, ad = it.filter(t => est(t) === 'adiada').length;
+    o[n.id] = { total: it.length, feitas: fe, adiadas: ad, falta: it.length - fe - ad, pc: it.length ? (fe + ad) / it.length : 0 };
+  }
+  return o;
+}
+function frase(p, g) {
+  const f = g.agora.falta + g.hoje.falta;
+  if (!f) return g.semana.falta ? `Dia encerrado, ${p.nome}. Se sobrar tempo, ${g.semana.falta} ${g.semana.falta > 1 ? 'oportunidades esperam' : 'oportunidade espera'} na semana.` : `Tudo feito, ${p.nome}. Que dia 🌷`;
+  if (g.agora.falta) return g.agora.feitas ? `Bom ritmo. Falta${g.agora.falta > 1 ? 'm' : ''} ${g.agora.falta} no Agora.` : `Comece pelo Agora: ${g.agora.falta} ${g.agora.falta > 1 ? 'pessoas esperam' : 'pessoa espera'} você.`;
+  return `O urgente está feito. Falta${g.hoje.falta > 1 ? 'm' : ''} ${g.hoje.falta} para encerrar o dia.`;
+}
+function blocoPainel(p) {
+  const g = progresso(p), f = g.agora.falta + g.hoje.falta, antes = ultimo[p.id] || g;
+  const aneis = NIVEIS.map(n => { const r = ANEL[n.id], C = CIRC(r);
+    return `<circle cx="60" cy="60" r="${r}" class="trilho t-${n.c}"/><circle cx="60" cy="60" r="${r}" class="arco a-${n.c}" data-n="${n.id}" stroke-dasharray="${C * antes[n.id].pc} ${C}" opacity="${antes[n.id].pc ? 1 : 0}"/>`; }).join('');
+  const linhas = NIVEIS.map(n => { const x = g[n.id]; if (!x.total) return '';
+    const txt = x.falta ? `falta${x.falta > 1 ? 'm' : ''} ${x.falta}` : 'tudo feito';
+    return `<button class="lv" data-go="n-${n.id}"><i class="d-${n.c}"></i><span class="lv-n">${n.id === 'semana' ? 'Semana' : n.l}</span><span class="lv-v${x.falta ? '' : ' ok'}">${txt}</span><span class="pontos" aria-hidden="true">${Array.from({ length: x.total }, (_, k) => `<b class="${k < x.feitas ? 'f' : k < x.feitas + x.adiadas ? 'a' : ''} p-${n.c}"></b>`).join('')}</span></button>`; }).join('');
+  ultimo[p.id] = g;
+  return `<div class="painel${f ? '' : ' fechado'}" role="group" aria-label="Andamento do dia: ${f ? f + ' para encerrar' : 'dia encerrado'}"><div class="aneis"><svg viewBox="0 0 120 120" aria-hidden="true">${aneis}</svg><div class="centro">${f ? `<b>${f}</b><span>falta${f > 1 ? 'm' : ''}</span>` : `<b class="ok">✓</b><span>pronto</span>`}</div></div><div class="lvs">${linhas}</div><p class="frase">${esc(frase(p, g))}</p></div>`;
+}
+function animarAneis(p) {
+  const g = ultimo[p.id]; if (!g) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const a of document.querySelectorAll('.arco')) { const r = ANEL[a.dataset.n], C = CIRC(r); const pc = g[a.dataset.n].pc; a.setAttribute('stroke-dasharray', `${C * pc} ${C}`); a.setAttribute('opacity', pc ? 1 : 0); }
+  }));
 }
 
 function blocoRespostas() {
@@ -71,7 +99,7 @@ function blocoRespostas() {
 function telaEquipe(p) {
   const urg = p.tarefas.some(t => t.nivel === 'agora' && est(t) === 'aberta');
   let h = `<h1>Bom dia, ${esc(p.nome)}</h1><p class="sub">${esc(urg ? p.sub : 'O que não podia esperar já foi feito.')}</p>`;
-  h += blocoStatus(p);
+  h += blocoPainel(p);
   for (const n of NIVEIS) {
     const it = p.tarefas.filter(t => t.nivel === n.id);
     if (!it.length) continue;
@@ -104,6 +132,7 @@ function telaCarlos() {
 function render() {
   const p = pessoa(aba);
   $('app').innerHTML = p.papel === 'dono' ? telaCarlos() : telaEquipe(p);
+  if (p.papel !== 'dono') animarAneis(p);
   document.title = `Plano do dia · ${p.nome}`;
   $('nav').innerHTML = D.pessoas.map(x => {
     let s = '';
@@ -144,6 +173,8 @@ function copiar(btn, alvo) {
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (a === 'zerar') { S = novoEstado(); salvar(); abertos.clear(); adiando = null; render(); toast('Demonstração recomeçada.'); return; }
+  const go = e.target.closest('[data-go]');
+  if (go) { $(go.dataset.go)?.scrollIntoView({ behavior: 'smooth' }); return; }
   const tb = e.target.closest('[data-tema]');
   if (tb) { tema = Number(tb.dataset.tema); const y = scrollY; render(); scrollTo(0, y); return; }
   if (a === 'copiar') { const b = e.target.closest('button'); const alvo = b.closest('.par')?.querySelector('[data-txt]') || b.closest('.body').querySelector('.msg'); copiar(b, alvo); return; }
