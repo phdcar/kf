@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷', '{n} agradece, mesmo sem saber.'];
 
 // ---------- estado (fica neste navegador) ----------
-const CHAVE = 'kf-proto-v5';
+const CHAVE = 'kf-proto-v6';
 let S;
 function novoEstado() {
   const s = { m: {}, ev: [] };
@@ -213,35 +213,66 @@ function respostasHTML() {
   return `<div class="seg" role="tablist">${r.map((x, i) => `<button role="tab" aria-selected="${i === tema}" data-tema="${i}">${esc(x.tema)}</button>`).join('')}</div><ul class="if">${r[tema].itens.map(([q, a]) => `<li><b>${q.startsWith('Paciente') ? esc(q) : 'Se disser: ' + esc(q)}</b><br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar">Copiar</button></li>`).join('')}</ul>`;
 }
 
+let vista = 'fazer', vistaC = 'equipe';
+// a próxima coisa a fazer: primeiro as atrasadas, depois o que é para agora
+const proxima = p => { for (const g of GRUPOS.slice(0, 2)) { const t = doGrupo(p, g).find(aberta); if (t) return [t, g]; } return null; };
+function heroi(p) {
+  const pr = proxima(p);
+  if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
+  const [t, g] = pr, m = t.m || (t.ganchos ? t.ganchos[0][1] : '');
+  const at = t.atraso ? `${dias(t.atraso)}` : (g.id === 'agora' ? 'agora' : 'hoje');
+  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(nomeF(t.n))}${cod(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m.split('\n')[0])}</p>` : ''}<div class="hero-a">${m ? '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>' : ''}<button class="ghost" data-a="feito-hero" data-id="${t.id}">Feito</button><button class="link" data-a="abrir-hero">Abrir</button></div></article>`;
+}
+function contadores(p) {
+  const v = GRUPOS.map(g => ({ g, n: doGrupo(p, g).filter(aberta).length }));
+  const t = (g, n, rot) => `<button class="tile c-${g.c}${n ? '' : ' zero'}" data-vai="${g.id}"><span class="tile-n">${n || '✓'}</span><span class="tile-l">${esc(rot)}</span></button>`;
+  return `<div class="tiles">${t(GRUPOS[0], v[0].n, 'Atrasadas')}${t(GRUPOS[1], v[1].n, 'Agora')}${t(GRUPOS[2], v[2].n, 'Hoje')}${t(GRUPOS[3], v[3].n, 'Espera')}</div>`;
+}
+const ABAS = [['fazer', 'Fazer'], ['caixa', 'Caixa'], ['panorama', 'Panorama'], ['mais', 'Mais']];
+const abas = (atual, lista, chave) => `<div class="abas" role="tablist" aria-label="Seções">${lista.map(([k, l]) => `<button role="tab" aria-selected="${k === atual}" data-${chave}="${k}">${l}</button>`).join('')}</div>`;
 function telaEquipe(p) {
-  let h = `<h1>Bom dia, ${esc(p.nome)}</h1><p class="sub">${esc(frase(p))}</p>` + pano(p);
-  h += sugestoesHTML(p.id) + promessasHTML(p.id) + GRUPOS.map(g => secao(p, g)).join('') + panorama(p.id);
-  const m = p.manha, tot = m ? m.linhas.reduce((a, [, n]) => a + n, 0) : 0;
-  h += `<div class="consultar"><h3>Para consultar</h3>`;
-  if (m) h += consulta('x-manha', 'Abertura do dia', `${esc(m.titulo)}: ${tot} ${esc(m.unidade)}`, blocoManha(p));
-  h += consulta('x-agenda', 'Agenda de hoje', `${D.clinica.length} pacientes · Faccia, só leitura`, agendaHTML());
-  h += consulta('x-resp', 'Respostas prontas', 'Valor, medo, decisão, reclamação', respostasHTML());
-  if (p.dica) h += consulta('x-dica', 'Dica do dia', esc(p.dica.t), `<p class="no">${esc(p.dica.no)}</p><p>${esc(p.dica.yes)}</p>`);
-  return h + `</div>`;
+  const at = atrasadas(p).length, fl = faltam(p).length;
+  let h = `<h1>Bom dia, ${esc(p.nome)}</h1><p class="sub">${esc(frase(p))}</p>`;
+  h += heroi(p) + contadores(p) + abas(vista, ABAS, 'vista');
+  if (vista === 'fazer') h += GRUPOS.map(g => secao(p, g)).join('') || '<p class="vazio">Nada aberto. Obrigado 🌷</p>';
+  if (vista === 'caixa') h += sugestoesHTML(p.id) + promessasHTML(p.id);
+  if (vista === 'panorama') h += panorama(p.id);
+  if (vista === 'mais') {
+    const m = p.manha, tot = m ? m.linhas.reduce((a, [, n]) => a + n, 0) : 0;
+    if (m) h += consulta('x-manha', 'Abertura do dia', `${esc(m.titulo)}: ${tot} ${esc(m.unidade)}`, blocoManha(p));
+    h += consulta('x-agenda', 'Agenda de hoje', `${D.clinica.length} pacientes · Faccia, só leitura`, agendaHTML());
+    h += consulta('x-resp', 'Respostas prontas', 'Valor, medo, decisão, reclamação', respostasHTML());
+    if (p.dica) h += consulta('x-dica', 'Dica do dia', esc(p.dica.t), `<p class="no">${esc(p.dica.no)}</p><p>${esc(p.dica.yes)}</p>`);
+  }
+  void at; void fl;
+  return h;
 }
 
 function telaCarlos() {
   const eq = D.pessoas.filter(p => p.papel === 'equipe');
-  let h = `<h1>Ao vivo</h1><p class="sub">O que a equipe já resolveu, o que está atrasado e quem está na clínica.</p>`;
-  for (const p of eq) {
-    const ult = S.ev.filter(e => achar(e.id)[1] === p).pop();
-    h += `<a class="pessoa" href="#${p.id}"><b>${esc(p.nome)}</b><span>${ult ? 'última ação às ' + esc(ult.h) : 'nada marcado ainda'}</span></a>` + pano(p, () => p.id, false).replace('class="pano"', 'class="pano curto"').replaceAll('data-go="' + p.id + '"', `data-aba="${p.id}"`);
-  }
   const al = eq.flatMap(p => atrasadas(p).map(t => [t, p]));
-  h += `<section class="sos-box${al.length ? ' vivo' : ' ok'}"><h2><span class="nv"><i class="pulso"></i>${al.length ? 'Em alerta' : 'Nada atrasado'}</span><span class="cont">${al.length || ''}</span></h2><p>${al.length ? 'Era para ontem ou antes e ainda está aberto.' : 'A equipe está em dia.'}</p>${al.map(([t, p]) => `<div class="alerta"><span class="atr${t.atraso > 1 ? ' forte' : ''}">${dias(t.atraso)}</span><div><b>${esc(nomeF(t.n))}</b> · ${esc(p.nome)}${cod(t.n)}<div class="ctx">${esc(t.x)}</div></div></div>`).join('')}</section>`;
-  h += sugestoesHTML(null) + promessasHTML(null) + panorama(null) + salesbotHTML();
-  const ev = S.ev.slice().reverse();
-  h += `<section><h2>Feito hoje<span class="cont">${ev.length ? ev.length + ' hoje' : ''}</span></h2>${ev.length ? `<ol class="linha">${ev.map(e => {
-    const [t, p] = achar(e.id); if (!t) return '';
-    const v = e.estado === 'feita' ? 'fez' : e.estado === 'adiada' ? 'adiou' : 'reabriu';
-    return `<li class="ev-${e.estado}"><time>${esc(e.h)}</time><div><b>${esc(p.nome)} ${v}</b> ${esc(t.n)}: ${esc(t.x.charAt(0).toLowerCase() + t.x.slice(1))}${e.motivo ? `<span class="mot">${esc(e.motivo)}</span>` : ''}</div></li>`;
-  }).join('')}</ol>` : '<p>Nada marcado ainda.</p>'}</section>`;
-  h += `<section><h2>Na clínica agora<span class="cont">Faccia · exemplo</span></h2><p>Agenda de hoje com a etapa de cada paciente. Só leitura.</p>${agendaHTML()}</section>`;
+  const primeiro = al[0];
+  let h = `<h1>Ao vivo</h1><p class="sub">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}</p>`;
+  h += `<article class="hero ${al.length ? 'urg' : 'feito'}"><span class="hero-k">${al.length ? 'Em alerta' : 'Em dia'}</span><h3>${al.length ? `${esc(nomeF(primeiro[0].n))}, de ${esc(primeiro[1].nome)}` : 'Nada atrasado'}</h3><p class="hero-x">${al.length ? esc(primeiro[0].x) : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${al.length ? `<button class="copy" data-vista-c="panorama">Ver no panorama</button>` : ''}</div></article>`;
+  h += abas(vistaC, [['equipe', 'Equipe'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
+  if (vistaC === 'equipe') {
+    h += `<div class="cartas">${eq.map(p => {
+      const ag = p.tarefas.filter(t => t.nivel === 'agora' && aberta(t)).length, ad = atrasadas(p).length, f = faltam(p).length;
+      const ult = S.ev.filter(e => achar(e.id)[1] === p).pop();
+      return `<a class="carta" href="#${p.id}"><b>${esc(p.nome)}</b><span>${ult ? 'última ação às ' + esc(ult.h) : 'nada marcado ainda'}</span><div class="cn"><i class="${ad ? 'r' : ''}">${ad}<small>atrasadas</small></i><i class="${ag ? 'r' : ''}">${ag}<small>agora</small></i><i>${f}<small>para encerrar</small></i></div></a>`;
+    }).join('')}</div>`;
+    h += promessasHTML(null);
+  }
+  if (vistaC === 'clinica') {
+    h += `<section><h2>Na clínica agora<span class="cont">Faccia · exemplo</span></h2><p>Só leitura.</p>${agendaHTML()}</section>`;
+    h += `<section><h2>Feito hoje<span class="cont">${S.ev.length ? S.ev.length + ' ações' : ''}</span></h2>${S.ev.length ? `<ol class="linha">${S.ev.slice().reverse().map(e => {
+      const [t, p] = achar(e.id); if (!t) return '';
+      const v = e.estado === 'feita' ? 'fez' : e.estado === 'adiada' ? 'adiou' : 'reabriu';
+      return `<li class="ev-${e.estado}"><time>${esc(e.h)}</time><div><b>${esc(p.nome)} ${v}</b> ${esc(nomeF(t.n))}: ${esc(t.x.charAt(0).toLowerCase() + t.x.slice(1))}${e.motivo ? `<span class="mot">${esc(e.motivo)}</span>` : ''}</div></li>`;
+    }).join('')}</ol>` : '<p>Nada marcado ainda.</p>'}</section>`;
+    h += salesbotHTML();
+  }
+  if (vistaC === 'panorama') h += panorama(null);
   return h;
 }
 
@@ -422,6 +453,13 @@ document.addEventListener('click', e => {
     if (e.target.closest('.pz-r')) { if (pzAbertos.has(k)) pzAbertos.delete(k); else pzAbertos.add(k); redesenhar(); }
     return;
   }
+  const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; redesenhar(); return; }
+  const vc = e.target.closest('[data-vista-c]'); if (vc) { vistaC = vc.dataset.vistaC; redesenhar(); return; }
+  const vc2 = e.target.closest('[data-vista-c]') || e.target.closest('[data-vista-c2]');
+  const vai = e.target.closest('[data-vai]'); if (vai) { vista = 'fazer'; redesenhar(); document.getElementById('g-' + vai.dataset.vai)?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (a === 'feito-hero') { const id = Number(e.target.closest('button').dataset.id); const [t, p] = achar(id); mudar(t, p, 'feita'); return; }
+  const hr = e.target.closest('[data-hero]');
+  if (hr && (a === 'abrir-hero' || a === 'copiar-hero')) { const id = Number(hr.dataset.hero), [t] = achar(id); if (a === 'copiar-hero') { copiar(e.target.closest('button'), hr.querySelector('.hero-m') || hr); return; } vista = 'fazer'; abertos.add(id); redesenhar(); document.querySelector(`.task[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   const pb = e.target.closest('[data-pv]'); if (pb) { pv = pb.dataset.pv; redesenhar(); return; }
   if (a === 'sg-ok' || a === 'sg-no') { const sg = e.target.closest('[data-sg]'); const id = sg.dataset.sg; const x = D.sugestoes.find(y => y.id === id); S.sug = S.sug || {}; S.sug[id] = a === 'sg-ok' ? 'aprovada' : 'recusada'; salvar(); if (a === 'sg-ok' && x.msg) { copiar(e.target.closest('button'), sg.querySelector('.msg')); toast(`Copiada. Mande no WhatsApp, ou recuse se não for o caso.`); return; } redesenhar(); toast(a === 'sg-ok' ? 'Aprovada. Na versão real, o Kommo faz isso.' : 'Recusada. O agente aprende.', false); return; }
   if (a === 'rem') { soRem = !soRem; redesenhar(); return; }
