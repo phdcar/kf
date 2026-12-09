@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷', '{n} agradece, mesmo sem saber.'];
 
 // ---------- estado (fica neste navegador) ----------
-const CHAVE = 'kf-proto-v6';
+const CHAVE = 'kf-proto-v7';
 let S;
 function novoEstado() {
   const s = { m: {}, ev: [] };
@@ -153,6 +153,15 @@ function salesbotHTML() {
   return `<section id="kommo-carlos"><h2>Kommo, o que os agentes veem<span class="cont">só leitura</span></h2><p>Para você. A equipe não vê estes números.</p>${D.salesbot.map(x => `<div class="sb"><b>${esc(x.onde)}</b><div class="ctx">${esc(x.x)}</div></div>`).join('')}<div class="orig"><h3>Origens desta semana</h3><div class="ob"><span></span><span>Leads</span><span>1ª resposta</span><span>Conversão</span></div>${D.origens.map(o => `<div class="ob"><span>${esc(o.o)}</span><b>${o.leads}</b><b>${esc(o.t)}</b><b>${esc(o.conv)}</b></div>`).join('')}</div></section>`;
 }
 
+
+// ---------- radar: o que está lançado num sistema e não no outro (só para o Carlos) ----------
+const TIPO_R = { baixa: 'Baixa pendente', lancamento: 'Lançamento', valor: 'Valor', etapa: 'Etapa', duplicado: 'Duplicado', queixa: 'Queixa', promessa: 'Promessa' };
+function radarHTML() {
+  const l = (D.radar || []).filter(x => !(S.radarOk || {})[x.n + x.tipo]);
+  if (!l.length) return `<section id="radar"><h2>Radar<span class="cont">nada em desencontro</span></h2><p>Kommo e Faccia batem.</p></section>`;
+  return `<section id="radar" class="radar"><h2><span class="nv"><i class="pulso"></i>Radar</span><span class="cont">${l.length} para conferir</span></h2><p>Algo está lançado em um sistema e falta no outro. Quem ajusta é a equipe.</p>${l.map(x => `<div class="rd" data-rd="${esc(x.n + x.tipo)}"><div class="rd-h"><span class="rd-t">${TIPO_R[x.tipo]}</span><b>${esc(nomeF(x.n))}</b>${cod(x.n)}<span class="rd-p">${esc(x.por)}</span></div><div class="rd-g"><div><small>Kommo</small>${esc(x.kommo)}</div><div><small>Faccia</small>${esc(x.faccia)}</div></div><div class="acoes"><button class="copy" data-a="rd-ok">Ação: ${esc(x.acao)}</button><button class="link" data-a="rd-ignora">Já resolvido</button></div></div>`).join('')}</section>`;
+}
+
 // ---------- panorama além de hoje: pendentes (há quanto tempo), ontem e antes, próximos dias ----------
 let pv = 'pend', soRem = false;
 const pzAbertos = new Set();
@@ -255,6 +264,7 @@ function telaCarlos() {
   const primeiro = al[0];
   let h = `<h1>Ao vivo</h1><p class="sub">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}</p>`;
   h += `<article class="hero ${al.length ? 'urg' : 'feito'}"><span class="hero-k">${al.length ? 'Em alerta' : 'Em dia'}</span><h3>${al.length ? `${esc(nomeF(primeiro[0].n))}, de ${esc(primeiro[1].nome)}` : 'Nada atrasado'}</h3><p class="hero-x">${al.length ? esc(primeiro[0].x) : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${al.length ? `<button class="copy" data-vista-c="panorama">Ver no panorama</button>` : ''}</div></article>`;
+  h += radarHTML();
   h += abas(vistaC, [['equipe', 'Equipe'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
   if (vistaC === 'equipe') {
     h += `<div class="cartas">${eq.map(p => {
@@ -454,6 +464,8 @@ document.addEventListener('click', e => {
     if (e.target.closest('.pz-r')) { if (pzAbertos.has(k)) pzAbertos.delete(k); else pzAbertos.add(k); redesenhar(); }
     return;
   }
+  if (a === 'rd-ok') { const x = e.target.closest('[data-rd]'); toast('Na versão real, abre o lançamento certo no Kommo ou no Faccia. Quem confirma é a equipe.'); return; }
+  if (a === 'rd-ignora') { const k = e.target.closest('[data-rd]').dataset.rd; S.radarOk = S.radarOk || {}; S.radarOk[k] = true; salvar(); redesenhar(); return; }
   const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; redesenhar(); return; }
   const vc = e.target.closest('[data-vista-c]'); if (vc) { vistaC = vc.dataset.vistaC; redesenhar(); return; }
   const vc2 = e.target.closest('[data-vista-c]') || e.target.closest('[data-vista-c2]');

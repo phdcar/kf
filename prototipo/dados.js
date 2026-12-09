@@ -173,6 +173,17 @@ window.DEMO = {
     { o: 'Indicação', leads: 3, t: '40 min', conv: '67%' },
   ],
 
+  // Radar: o que está lançado num sistema e não no outro (Kommo = "como"; Faccia = "fatia"). Exemplo.
+  radar: [
+    { tipo: 'baixa', n: 'Geraldo', quem: 'deise', kommo: 'Pago, Pix recebido ontem', faccia: 'A receber, sem baixa', acao: 'Dar baixa do pagamento no Faccia', por: 'Deise' },
+    { tipo: 'lancamento', n: 'Calline e Luciano', quem: 'deise', kommo: 'Pagos, sem registro de pagamento', faccia: 'Pagos, lançados como A receber', acao: 'Conferir o comprovante e lançar a forma de pagamento', por: 'Deise' },
+    { tipo: 'valor', n: 'Renata Laís', quem: 'renata', kommo: 'Reserva de R$ 300 (consulta)', faccia: 'Consulta sem valor lançado', acao: 'Lançar o valor da consulta no Faccia', por: 'Deise' },
+    { tipo: 'etapa', n: 'Larissa Andrade', quem: 'renata', kommo: 'Em “Qualificado”', faccia: 'Primeira consulta finalizada ontem', acao: 'Mover para “Ganho” no Kommo', por: 'Renata' },
+    { tipo: 'duplicado', n: 'Geraldo', quem: 'renata', kommo: '3 leads com o mesmo telefone', faccia: '1 paciente', acao: 'Unir os leads no Kommo', por: 'Renata' },
+    { tipo: 'queixa', n: 'Luciene', quem: 'deise', kommo: 'Revisão de hoje, 10h30', faccia: 'Sem queixa registrada', acao: 'Registrar a queixa antes da consulta', por: 'Deise' },
+    { tipo: 'promessa', n: 'Sandra', quem: 'deise', kommo: 'Dra. Angélica ligaria até 16h', faccia: 'Sem registro de ligação', acao: 'Registrar a ligação ou avisar a Dra. Angélica', por: 'Deise' },
+  ],
+
   // Panorama além de hoje (exemplo). Na versão real: Kommo (pendências e histórico), Faccia (agenda futura) e a lista de remanejamento.
   pendencias: [
     { quem: 'renata', n: 'Aline', x: 'Indicação sem conversa', desde: '29/11', dias: 10, m: 'Aline, a [quem indicou] me falou de você com muito carinho 🌷\nO que te fez pensar em cuidar do rosto agora?' },
