@@ -174,7 +174,15 @@ window.DEMO = {
   ],
 
   // Radar: o que está lançado num sistema e não no outro (Kommo = "como"; Faccia = "fatia"). Exemplo.
+  // Vocabulário padrão: cada palavra usada no Kommo e no Faccia tem um único significado.
+  vocabulario: [
+    { usado: 'irmã, mãe ou nome de familiar para segurar horário', padrao: 'Reserva: use o campo Reserva com o nome da paciente de origem', quem: 'Deise' },
+    { usado: 'Pago, quitado, ok, recebido (qualquer um)', padrao: 'Pago: somente com forma de pagamento e valor lançados', quem: 'Deise' },
+    { usado: 'Retornar, ligar, ver depois', padrao: 'Tarefa com data no Kommo, nunca só uma observação', quem: 'Renata e Deise' },
+    { usado: 'Qualquer código particular ou sigla nova', padrao: 'Proibido. Se faltar opção, avisar o Carlos para criar uma', quem: 'Todas' },
+  ],
   radar: [
+    { tipo: 'codigo', n: 'Sandra', quem: 'deise', kommo: 'Horário marcado como “irmã”', faccia: 'Horário sem paciente, sem reserva', acao: 'Trocar por Reserva, com o nome da paciente de origem, e avisar o Carlos', por: 'Deise' },
     { tipo: 'atencao', n: 'Irma', quem: 'renata', kommo: 'Disse que tem medo e que “não quer virar outra coisa”', faccia: 'Sem registro de insatisfação', acao: 'Avisar o Carlos e acolher antes de qualquer proposta', por: 'Renata' },
     { tipo: 'atencao', n: 'Teresa', quem: 'deise', kommo: 'Tom irritado: “ninguém me responde direito aqui”', faccia: 'Atendimento sem observação', acao: 'Avisar o Carlos hoje e fazer contato de desculpas', por: 'Deise' },
     { tipo: 'saida', n: 'Mônica Ferraz', quem: 'deise', kommo: 'Procedimento feito, sem pagamento confirmado', faccia: 'Saída registrada, valor a receber', acao: 'Avisar o Carlos agora e registrar a combinação de pagamento', por: 'Deise' },
