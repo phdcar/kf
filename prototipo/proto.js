@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷', '{n} agradece, mesmo sem saber.'];
 
 // ---------- estado (fica neste navegador) ----------
-const CHAVE = 'kf-proto-v2';
+const CHAVE = 'kf-proto-v3';
 let S;
 function novoEstado() {
   const s = { m: {}, ev: [] };
@@ -51,6 +51,9 @@ const salvarPrefs = () => { try { localStorage.setItem(PK, JSON.stringify(P)); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarPrefs);
 const abertos = new Set();
 const gsel = {};   // gancho escolhido em cada cartão
+const nomeF = n => (D.contatos[n] || [n])[0];
+const lead = n => (D.contatos[n] || [])[1];
+const cod = n => lead(n) ? `<button class="lead" data-lead="${lead(n)}" aria-label="Abrir o lead ${lead(n)} no Kommo">#${lead(n)}</button>` : '';
 const dias = n => n > 1 ? `há ${n} dias` : 'desde ontem';
 
 // ---------- cartão de tarefa (mesmo desenho do plano original) ----------
@@ -83,7 +86,7 @@ function tarefa(t, c) {
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
   if (adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}"><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
-  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar" aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${esc(t.n)}${t.casa ? ' <span class="ic" title="Prioridade">🏠</span>' : ''}${t.vip ? ' <span class="ic" title="VIP">⭐</span>' : ''}${selo}</div><div class="ctx">${esc(t.x)}${extra}</div></div><div class="chev">›</div></div><div class="body">${b}</div></div>`;
+  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar" aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${esc(nomeF(t.n))}${t.casa ? ' <span class="ic" title="Prioridade">🏠</span>' : ''}${t.vip ? ' <span class="ic" title="VIP">⭐</span>' : ''}${selo}</div><div class="ctx">${cod(t.n)}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div><div class="body">${b}</div></div>`;
 }
 
 // ---------- panorama: anel de feitas + um contador por prioridade ----------
@@ -123,22 +126,47 @@ function secao(p, g) {
 
 // ---------- panorama além de hoje: pendentes (há quanto tempo), ontem e antes, próximos dias ----------
 let pv = 'pend', soRem = false;
-const dono = p => p ? ` · ${esc(pessoa(p).nome)}` : '';
+const pzAbertos = new Set();
+const dono = q => q ? ` · ${esc(pessoa(q).nome)}` : '';
+const hm = h => h.replace(':00', 'h').replace(':', 'h');
+function msgProx(x) {
+  const d = x.dia.split(', ')[1], pn = x.n;
+  return x.remanejar ? `${pn}, precisei reorganizar a agenda da Dra. Kamila 🌷\nPosso mudar o seu horário de ${d}, ${hm(x.h)}? Me diz o que fica melhor para você.`
+    : `${pn}, a Dra. Kamila te espera dia ${d}, às ${hm(x.h)} 🌷\nMe confirma aqui com um “sim”?`;
+}
+function itemPz(k, x, esq, quem, extra, podeTrazer) {
+  const ab = pzAbertos.has(k), dest = S.traz?.[k];
+  const m = x.m || (k[0] === 'x' ? msgProx(x) : '');
+  let b = m ? `<div class="msg">${esc(m)}</div>` : '';
+  b += `<div class="acoes">${m ? '<button class="copy" data-a="pz-copiar">Copiar</button>' : ''}<button class="link" data-a="conversa">Abrir conversa</button><button class="link" data-a="pz-ia">Perguntar à IA</button>`;
+  if (podeTrazer) b += dest ? `<span class="trazida">✓ Na lista de hoje${quem ? '' : ' da ' + esc(pessoa(x.quem).nome)}</span>` : `<button class="link forte" data-a="trazer">${quem ? 'Trazer para hoje' : 'Pedir para ' + esc(pessoa(x.quem).nome) + ' hoje'}</button>`;
+  b += `</div>`;
+  return `<div class="pz${ab ? ' open' : ''}" data-pz="${k}"><div class="pz-r">${esq}<div><div class="pz-n"><b>${esc(nomeF(x.n))}</b>${quem ? '' : dono(x.quem)}</div><div class="ctx">${cod(x.n)}${extra}</div></div><span class="chev">›</span></div><div class="body pz-b">${b}</div></div>`;
+}
 function panorama(quem) {
   const meu = x => !quem || x.quem === quem;
-  const pend = D.pendencias.filter(meu).sort((a, b) => b.dias - a.dias);
-  const hist = D.historico.filter(meu), prox = D.proximos.filter(meu);
-  const rem = prox.filter(x => x.remanejar).length;
+  const pend = D.pendencias.map((x, i) => ['p' + i, x]).filter(([, x]) => meu(x)).sort((a, b) => b[1].dias - a[1].dias);
+  const hist = D.historico.map((x, i) => ['h' + i, x]).filter(([, x]) => meu(x));
+  const prox = D.proximos.map((x, i) => ['x' + i, x]).filter(([, x]) => meu(x));
+  const rem = prox.filter(([, x]) => x.remanejar).length;
   const abas = [['pend', `Pendentes · ${pend.length}`], ['hist', 'Ontem e antes'], ['prox', 'Próximos']];
   let c = '';
-  const porDia = (l, f) => { let out = '', d = ''; for (const x of l) { if (x.dia !== d) { d = x.dia; out += `<h4 class="dia">${esc(d)}</h4>`; } out += f(x); } return out; };
-  if (pv === 'pend') c = pend.map(x => `<div class="pz"><span class="idade${x.dias >= 7 ? ' velha' : x.dias >= 2 ? ' media' : ''}">${x.dias} dia${x.dias > 1 ? 's' : ''}</span><div><b>${esc(x.n)}</b>${quem ? '' : dono(x.quem)}<div class="ctx">${esc(x.x)} · desde ${esc(x.desde)}</div></div></div>`).join('');
-  if (pv === 'hist') c = porDia(hist, x => `<div class="pz"><span class="res ${x.ok ? 'ok' : 'nao'}">${x.ok ? '✓' : '✕'}</span><div><b>${esc(x.n)}</b>${quem ? '' : dono(x.quem)}<div class="ctx">${esc(x.x)}</div></div></div>`);
-  if (pv === 'prox') {
-    c = (rem ? `<button class="filtro${soRem ? ' on' : ''}" data-a="rem" aria-pressed="${soRem}">↔ Só quem aceita remanejar · ${rem}</button>` : '') +
-      porDia(prox.filter(x => !soRem || x.remanejar), x => `<div class="pz"><time>${esc(x.h)}</time><div><b>${esc(x.n)}</b>${quem ? '' : dono(x.quem)}<div class="ctx">${esc(x.tipo)}${x.st ? ` · <span class="pend">${esc(x.st)}</span>` : ''}</div>${x.remanejar ? `<span class="rem">↔ Aceita remanejar · ${esc(x.remanejar)}</span>` : ''}</div></div>`);
+  const porDia = (l, f) => { let out = '', d = ''; for (const [k, x] of l) { if (x.dia !== d) { d = x.dia; out += `<h4 class="dia">${esc(d)}</h4>`; } out += f(k, x); } return out; };
+  if (pv === 'pend') c = pend.map(([k, x]) => itemPz(k, x, `<span class="idade${x.dias >= 7 ? ' velha' : x.dias >= 2 ? ' media' : ''}">${x.dias} dia${x.dias > 1 ? 's' : ''}</span>`, quem, `${esc(x.x)} · desde ${esc(x.desde)}`, true)).join('');
+  if (pv === 'hist') c = porDia(hist, (k, x) => x.m ? itemPz(k, x, `<span class="res ${x.ok ? 'ok' : 'nao'}">${x.ok ? '✓' : '✕'}</span>`, quem, esc(x.x), !x.ok)
+    : `<div class="pz"><div class="pz-r"><span class="res ok">✓</span><div><div class="pz-n"><b>${esc(x.n)}</b>${quem ? '' : dono(x.quem)}</div><div class="ctx">${esc(x.x)}</div></div><span></span></div></div>`);
+  if (pv === 'prox') c = (rem ? `<button class="filtro${soRem ? ' on' : ''}" data-a="rem" aria-pressed="${soRem}">↔ Só quem aceita remanejar · ${rem}</button>` : '') +
+    porDia(prox.filter(([, x]) => !soRem || x.remanejar), (k, x) => itemPz(k, x, `<time>${esc(x.h)}</time>`, quem, `${esc(x.tipo)}${x.st ? ` · <span class="pend">${esc(x.st)}</span>` : ''}${x.remanejar ? `<span class="rem">↔ Aceita remanejar · ${esc(x.remanejar)}</span>` : ''}`, false));
+  return `<section id="panorama"><h2>Panorama<span class="cont">além de hoje</span></h2><p>Toque na paciente para falar com ela ou trazer para hoje.</p><div class="seg s3 pv" role="tablist">${abas.map(([k, l]) => `<button role="tab" aria-selected="${k === pv}" data-pv="${k}">${l}</button>`).join('')}</div><div class="pz-l">${c}</div></section>`;
+}
+const pzItem = k => ({ p: D.pendencias, h: D.historico, x: D.proximos }[k[0]] || [])[Number(k.slice(1))];
+// pendência trazida para hoje vira tarefa de "Ainda hoje" na lista da pessoa
+function sincronizarTrazidas() {
+  for (const p of D.pessoas) p.tarefas = p.tarefas.filter(t => !t.trazida);
+  for (const k of Object.keys(S.traz || {})) {
+    const x = pzItem(k); if (!x) continue;
+    pessoa(x.quem).tarefas.push({ id: (k[0] === 'p' ? 1000 : 2000) + Number(k.slice(1)), trazida: true, nivel: 'hoje', n: x.n, x: x.x + (x.dias ? ` · pendente há ${x.dias} dia${x.dias > 1 ? 's' : ''}` : ''), prazo: 'hoje', m: x.m, tags: [['Trazida do panorama', 'lil']] });
   }
-  return `<section id="panorama"><h2>Panorama<span class="cont">além de hoje</span></h2><p>O que ficou pendente, o que aconteceu e o que já está marcado.</p><div class="seg s3 pv" role="tablist">${abas.map(([k, l]) => `<button role="tab" aria-selected="${k === pv}" data-pv="${k}">${l}</button>`).join('')}</div><div class="pz-l">${c}</div></section>`;
 }
 
 function consulta(id, titulo, nota, corpo) {
@@ -150,7 +178,7 @@ function blocoManha(p) {
   return `${m.linhas.map(([l, n]) => `<div class="ml"><span>${esc(l)}</span><i><u style="width:${(100 * n / mx).toFixed(0)}%"></u></i><b>${n}</b></div>`).join('')}<p class="obj"><b>Objetivo do dia</b>${esc(m.objetivo)}</p>`;
 }
 const ST = { 'Agendado': 'brn', 'Confirmado': 'lil', 'Chegou': 'amb', 'Em atendimento': 'red', 'Finalizado': 'grn' };
-const agendaHTML = () => `<div class="agenda">${D.clinica.map(a => `<div class="ag"><time>${esc(a.h)}</time><div><b>${esc(a.n)}</b><span>${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</span></div><span class="st c-${ST[a.st] || 'brn'}">${esc(a.st)}</span></div>`).join('')}</div>`;
+const agendaHTML = () => `<div class="agenda">${D.clinica.map(a => `<div class="ag"><time>${esc(a.h)}</time><div><b>${esc(nomeF(a.n))}</b><span>${cod(a.n)}${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</span></div><span class="st c-${ST[a.st] || 'brn'}">${esc(a.st)}</span></div>`).join('')}</div>`;
 function respostasHTML() {
   const r = D.respostas;
   return `<div class="seg" role="tablist">${r.map((x, i) => `<button role="tab" aria-selected="${i === tema}" data-tema="${i}">${esc(x.tema)}</button>`).join('')}</div><ul class="if">${r[tema].itens.map(([q, a]) => `<li><b>${q.startsWith('Paciente') ? esc(q) : 'Se disser: ' + esc(q)}</b><br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar">Copiar</button></li>`).join('')}</ul>`;
@@ -176,7 +204,7 @@ function telaCarlos() {
     h += `<a class="pessoa" href="#${p.id}"><b>${esc(p.nome)}</b><span>${ult ? 'última ação às ' + esc(ult.h) : 'nada marcado ainda'}</span></a>` + pano(p, () => p.id, false).replace('class="pano"', 'class="pano curto"').replaceAll('data-go="' + p.id + '"', `data-aba="${p.id}"`);
   }
   const al = eq.flatMap(p => atrasadas(p).map(t => [t, p]));
-  h += `<section class="sos-box${al.length ? ' vivo' : ' ok'}"><h2><span class="nv"><i class="pulso"></i>${al.length ? 'Em alerta' : 'Nada atrasado'}</span><span class="cont">${al.length || ''}</span></h2><p>${al.length ? 'Era para ontem ou antes e ainda está aberto.' : 'A equipe está em dia.'}</p>${al.map(([t, p]) => `<div class="alerta"><span class="atr${t.atraso > 1 ? ' forte' : ''}">${dias(t.atraso)}</span><div><b>${esc(t.n)}</b> · ${esc(p.nome)}<div class="ctx">${esc(t.x)}</div></div></div>`).join('')}</section>`;
+  h += `<section class="sos-box${al.length ? ' vivo' : ' ok'}"><h2><span class="nv"><i class="pulso"></i>${al.length ? 'Em alerta' : 'Nada atrasado'}</span><span class="cont">${al.length || ''}</span></h2><p>${al.length ? 'Era para ontem ou antes e ainda está aberto.' : 'A equipe está em dia.'}</p>${al.map(([t, p]) => `<div class="alerta"><span class="atr${t.atraso > 1 ? ' forte' : ''}">${dias(t.atraso)}</span><div><b>${esc(nomeF(t.n))}</b> · ${esc(p.nome)}${cod(t.n)}<div class="ctx">${esc(t.x)}</div></div></div>`).join('')}</section>`;
   h += panorama(null);
   const ev = S.ev.slice().reverse();
   h += `<section><h2>Feito hoje<span class="cont">${ev.length ? ev.length + ' hoje' : ''}</span></h2>${ev.length ? `<ol class="linha">${ev.map(e => {
@@ -233,7 +261,7 @@ let iaCtx = null, iaCtl = null;
 const sampleP = (window.claude && window.claude.use) ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
 function abrirIA(t) {
   iaCtx = t || null;
-  $('iactx').innerHTML = t ? `<div class="ia-ctx"><span>Sobre <b>${esc(t.n)}</b>: ${esc(t.x)}</span><button class="link" data-a="ia-semctx" aria-label="Tirar a paciente do contexto">tirar</button></div>` : '';
+  $('iactx').innerHTML = t ? `<div class="ia-ctx"><span>Sobre <b>${esc(nomeF(t.n))}</b>: ${esc(t.x)}</span><button class="link" data-a="ia-semctx" aria-label="Tirar a paciente do contexto">tirar</button></div>` : '';
   $('iaex').innerHTML = EXEMPLOS.map(x => `<button data-ex="${esc(x)}">${esc(x)}</button>`).join('');
   $('iares').innerHTML = '';
   $('veu').hidden = false; $('iaf').hidden = false;
@@ -330,10 +358,21 @@ document.addEventListener('click', e => {
   if (a === 'fechar') { fecharFolha(); return; }
   const tu = e.target.closest('[data-tema-ui]'); if (tu) { P.tema = tu.dataset.temaUi; salvarPrefs(); return; }
   const tx = e.target.closest('[data-texto]'); if (tx) { P.texto = Number(tx.dataset.texto); salvarPrefs(); return; }
-  if (a === 'zerar') { S = novoEstado(); salvar(); abertos.clear(); adiando = null; render(); toast('Demonstração recomeçada.'); return; }
+  if (a === 'zerar') { S = novoEstado(); salvar(); sincronizarTrazidas(); pzAbertos.clear(); abertos.clear(); adiando = null; render(); toast('Demonstração recomeçada.'); return; }
   const ab = e.target.closest('[data-aba]'); if (ab) { location.hash = ab.dataset.aba; return; }
   const go = e.target.closest('[data-go]');
   if (go) { const el = $(go.dataset.go); if (el?.tagName === 'DETAILS') { el.open = true; abertos.add('semana'); } el?.scrollIntoView({ behavior: 'smooth' }); return; }
+  const ld = e.target.closest('[data-lead]'); if (ld) { toast(`Na versão real, abre o lead #${ld.dataset.lead} no Kommo.`); return; }
+  const pz = e.target.closest('[data-pz]');
+  if (pz) {
+    const k = pz.dataset.pz, x = pzItem(k);
+    if (a === 'pz-copiar') { copiar(e.target.closest('button'), pz.querySelector('.msg')); return; }
+    if (a === 'conversa') { toast(`Na versão real, abre a conversa da ${x.n} no Kommo, sem mostrar o telefone.`); return; }
+    if (a === 'pz-ia') { abrirIA({ n: x.n, x: x.x + (x.dias ? `, pendente há ${x.dias} dias` : '') }); return; }
+    if (a === 'trazer') { S.traz = S.traz || {}; S.traz[k] = x.quem; salvar(); sincronizarTrazidas(); redesenhar(); toast(aba === 'carlos' ? `Foi para a lista de hoje da ${pessoa(x.quem).nome}.` : 'Foi para a sua lista de hoje, em Ainda hoje.'); return; }
+    if (e.target.closest('.pz-r')) { if (pzAbertos.has(k)) pzAbertos.delete(k); else pzAbertos.add(k); redesenhar(); }
+    return;
+  }
   const pb = e.target.closest('[data-pv]'); if (pb) { pv = pb.dataset.pv; redesenhar(); return; }
   if (a === 'rem') { soRem = !soRem; redesenhar(); return; }
   const tb = e.target.closest('[data-tema]'); if (tb) { tema = Number(tb.dataset.tema); redesenhar(); return; }
@@ -370,6 +409,7 @@ document.addEventListener('submit', e => {
 function lerAba() { const h = location.hash.slice(1); aba = pessoa(h) ? h : 'renata'; }
 addEventListener('hashchange', () => { if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); $('toast').classList.remove('on'); desfazer = null; lerAba(); abertos.clear(); adiando = null; render(); scrollTo(0, 0); });
 aplicarPrefs();
+sincronizarTrazidas();
 lerAba();
 render();
 }
