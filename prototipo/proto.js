@@ -226,7 +226,8 @@ function heroi(p) {
 function contadores(p) {
   const v = GRUPOS.map(g => ({ g, n: doGrupo(p, g).filter(aberta).length }));
   const t = (g, n, rot) => `<button class="tile c-${g.c}${n ? '' : ' zero'}" data-vai="${g.id}"><span class="tile-n">${n || '✓'}</span><span class="tile-l">${esc(rot)}</span></button>`;
-  return `<div class="tiles">${t(GRUPOS[0], v[0].n, 'Atrasadas')}${t(GRUPOS[1], v[1].n, 'Agora')}${t(GRUPOS[2], v[2].n, 'Hoje')}${t(GRUPOS[3], v[3].n, 'Espera')}</div>`;
+  const tot = p.tarefas.length, f = p.tarefas.filter(t => est(t) !== 'aberta').length;
+  return `<div class="pano2">${anel(f, tot)}<div class="tiles">${t(GRUPOS[0], v[0].n, 'Atrasadas')}${t(GRUPOS[1], v[1].n, 'Agora')}${t(GRUPOS[2], v[2].n, 'Hoje')}${t(GRUPOS[3], v[3].n, 'Espera')}</div></div>`;
 }
 const ABAS = [['fazer', 'Fazer'], ['caixa', 'Caixa'], ['panorama', 'Panorama'], ['mais', 'Mais']];
 const abas = (atual, lista, chave) => `<div class="abas" role="tablist" aria-label="Seções">${lista.map(([k, l]) => `<button role="tab" aria-selected="${k === atual}" data-${chave}="${k}">${l}</button>`).join('')}</div>`;
