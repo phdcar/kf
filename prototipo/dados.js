@@ -120,6 +120,44 @@ window.DEMO = {
     { id: 5, estado: 'adiada', h: '09:31', motivo: 'Ela pediu para falar depois das 18h' },
   ],
 
+  // Panorama além de hoje (exemplo). Na versão real: Kommo (pendências e histórico), Faccia (agenda futura) e a lista de remanejamento.
+  pendencias: [
+    { quem: 'renata', n: 'Aline', x: 'Indicação sem conversa', desde: '29/11', dias: 10 },
+    { quem: 'renata', n: 'Carla', x: 'Parada em Qualificação', desde: '07/12', dias: 2 },
+    { quem: 'renata', n: 'Eduarda', x: 'Esperando os horários de sábado', desde: '08/12', dias: 2 },
+    { quem: 'renata', n: 'Fernanda', x: 'Sem confirmar a primeira consulta', desde: '09/12', dias: 1 },
+    { quem: 'deise', n: 'Teresa', x: 'Sem vir e sem nada marcado', desde: '26/09', dias: 74 },
+    { quem: 'deise', n: 'Cláudia', x: 'Orçamento aprovado e procedimento sem data', desde: '01/12', dias: 9 },
+    { quem: 'deise', n: 'Paula', x: 'Esperando o orçamento por escrito', desde: '07/12', dias: 2 },
+    { quem: 'deise', n: 'Rita', x: 'Contrato sem assinatura no WEsthetics', desde: '09/12', dias: 1 },
+  ],
+  historico: [
+    { dia: 'Ontem, 09/12', quem: 'renata', ok: true, n: 'Patrícia', x: 'Pagou a primeira consulta' },
+    { dia: 'Ontem, 09/12', quem: 'renata', ok: true, n: 'Marina', x: 'Respondeu e pediu para falar hoje' },
+    { dia: 'Ontem, 09/12', quem: 'renata', ok: false, n: 'Fernanda', x: 'Confirmação não foi enviada' },
+    { dia: 'Ontem, 09/12', quem: 'deise', ok: true, n: 'Márcia', x: 'Primeira consulta atendida' },
+    { dia: 'Ontem, 09/12', quem: 'deise', ok: true, n: 'Sandra', x: 'Procedimento feito, retorno marcado' },
+    { dia: 'Ontem, 09/12', quem: 'deise', ok: false, n: 'Rita', x: 'Contrato não foi enviado' },
+    { dia: 'Anteontem, 08/12', quem: 'renata', ok: true, n: '6 leads novas', x: 'Todas responderam até 9h' },
+    { dia: 'Anteontem, 08/12', quem: 'renata', ok: false, n: 'Eduarda', x: 'Pediu horários de sábado e ficou sem resposta' },
+    { dia: 'Anteontem, 08/12', quem: 'deise', ok: true, n: 'Vera', x: 'Acompanhamento de 15 dias feito' },
+    { dia: 'Anteontem, 08/12', quem: 'deise', ok: false, n: 'Paula', x: 'Orçamento por escrito não foi enviado' },
+  ],
+  // remanejar: aceita trocar de horário se a clínica precisar (lista de encaixe)
+  proximos: [
+    { dia: 'Sex, 11/12', h: '09:00', n: 'Helena', tipo: 'Primeira consulta', quem: 'deise', st: 'confirmada hoje' },
+    { dia: 'Sex, 11/12', h: '10:00', n: 'Fernanda', tipo: 'Primeira consulta', quem: 'renata', st: 'sem confirmação' },
+    { dia: 'Sex, 11/12', h: '14:00', n: 'Rita', tipo: 'Procedimento', quem: 'deise', st: 'contrato pendente' },
+    { dia: 'Sex, 11/12', h: '16:00', n: 'Lúcia', tipo: 'Primeira consulta', quem: 'deise', remanejar: 'prefere manhã', st: 'sem anamnese' },
+    { dia: 'Sáb, 12/12', h: '10:00', n: 'Camila', tipo: 'Primeira consulta', quem: 'renata', remanejar: 'qualquer dia da semana' },
+    { dia: 'Ter, 15/12', h: '09:30', n: 'Lívia', tipo: 'Revisão', quem: 'deise' },
+    { dia: 'Ter, 15/12', h: '11:00', n: 'Cecília', tipo: 'Recorrência', quem: 'deise', remanejar: 'só à tarde' },
+    { dia: 'Qua, 16/12', h: '15:00', n: 'Mônica', tipo: 'Procedimento', quem: 'deise' },
+    { dia: 'Qui, 17/12', h: '10:00', n: 'Bruna', tipo: 'Primeira consulta', quem: 'renata', remanejar: 'pode antecipar' },
+    { dia: 'Sex, 18/12', h: '14:00', n: 'Rosana', tipo: 'Revisão', quem: 'deise', st: 'último dia antes do recesso' },
+    { dia: 'Ter, 05/01', h: '09:00', n: 'Teresa', tipo: 'Recorrência', quem: 'deise', remanejar: 'quer antes, se abrir vaga' },
+  ],
+
   // Faccia (exemplo). Na versão real vem da API, só leitura, a cada 1 ou 2 minutos.
   clinica: [
     { h: '08:30', tipo: 'Primeira consulta', n: 'Joana', st: 'Finalizado', pg: 'Pago' },

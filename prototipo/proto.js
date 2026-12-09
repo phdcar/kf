@@ -120,6 +120,27 @@ function secao(p, g) {
   return `<section id="g-${g.id}" class="${sos ? 'sos-box' + (ab ? ' vivo' : ' ok') : ''}"><h2><span class="nv">${sos ? '<i class="pulso"></i>' : ''}${sos && !ab ? 'Atrasadas resolvidas' : g.l}</span><span class="cont">${cont}</span></h2><p>${sos && !ab ? 'Nada ficou para trás. Obrigado 🌷' : g.d}</p>${it.map(t => tarefa(t, g.c)).join('')}</section>`;
 }
 
+
+// ---------- panorama além de hoje: pendentes (há quanto tempo), ontem e antes, próximos dias ----------
+let pv = 'pend', soRem = false;
+const dono = p => p ? ` · ${esc(pessoa(p).nome)}` : '';
+function panorama(quem) {
+  const meu = x => !quem || x.quem === quem;
+  const pend = D.pendencias.filter(meu).sort((a, b) => b.dias - a.dias);
+  const hist = D.historico.filter(meu), prox = D.proximos.filter(meu);
+  const rem = prox.filter(x => x.remanejar).length;
+  const abas = [['pend', `Pendentes · ${pend.length}`], ['hist', 'Ontem e antes'], ['prox', 'Próximos']];
+  let c = '';
+  const porDia = (l, f) => { let out = '', d = ''; for (const x of l) { if (x.dia !== d) { d = x.dia; out += `<h4 class="dia">${esc(d)}</h4>`; } out += f(x); } return out; };
+  if (pv === 'pend') c = pend.map(x => `<div class="pz"><span class="idade${x.dias >= 7 ? ' velha' : x.dias >= 2 ? ' media' : ''}">${x.dias} dia${x.dias > 1 ? 's' : ''}</span><div><b>${esc(x.n)}</b>${quem ? '' : dono(x.quem)}<div class="ctx">${esc(x.x)} · desde ${esc(x.desde)}</div></div></div>`).join('');
+  if (pv === 'hist') c = porDia(hist, x => `<div class="pz"><span class="res ${x.ok ? 'ok' : 'nao'}">${x.ok ? '✓' : '✕'}</span><div><b>${esc(x.n)}</b>${quem ? '' : dono(x.quem)}<div class="ctx">${esc(x.x)}</div></div></div>`);
+  if (pv === 'prox') {
+    c = (rem ? `<button class="filtro${soRem ? ' on' : ''}" data-a="rem" aria-pressed="${soRem}">↔ Só quem aceita remanejar · ${rem}</button>` : '') +
+      porDia(prox.filter(x => !soRem || x.remanejar), x => `<div class="pz"><time>${esc(x.h)}</time><div><b>${esc(x.n)}</b>${quem ? '' : dono(x.quem)}<div class="ctx">${esc(x.tipo)}${x.st ? ` · <span class="pend">${esc(x.st)}</span>` : ''}</div>${x.remanejar ? `<span class="rem">↔ Aceita remanejar · ${esc(x.remanejar)}</span>` : ''}</div></div>`);
+  }
+  return `<section id="panorama"><h2>Panorama<span class="cont">além de hoje</span></h2><p>O que ficou pendente, o que aconteceu e o que já está marcado.</p><div class="seg s3 pv" role="tablist">${abas.map(([k, l]) => `<button role="tab" aria-selected="${k === pv}" data-pv="${k}">${l}</button>`).join('')}</div><div class="pz-l">${c}</div></section>`;
+}
+
 function consulta(id, titulo, nota, corpo) {
   return `<details class="mais" id="${id}"${abertos.has(id) ? ' open' : ''}><summary><span><b>${titulo}</b><small>${nota}</small></span><span class="chev">›</span></summary><div class="mais-c">${corpo}</div></details>`;
 }
@@ -137,7 +158,7 @@ function respostasHTML() {
 
 function telaEquipe(p) {
   let h = `<h1>Bom dia, ${esc(p.nome)}</h1><p class="sub">${esc(frase(p))}</p>` + pano(p);
-  h += GRUPOS.map(g => secao(p, g)).join('');
+  h += GRUPOS.map(g => secao(p, g)).join('') + panorama(p.id);
   const m = p.manha, tot = m ? m.linhas.reduce((a, [, n]) => a + n, 0) : 0;
   h += `<div class="consultar"><h3>Para consultar</h3>`;
   if (m) h += consulta('x-manha', 'Abertura do dia', `${esc(m.titulo)}: ${tot} ${esc(m.unidade)}`, blocoManha(p));
@@ -156,8 +177,9 @@ function telaCarlos() {
   }
   const al = eq.flatMap(p => atrasadas(p).map(t => [t, p]));
   h += `<section class="sos-box${al.length ? ' vivo' : ' ok'}"><h2><span class="nv"><i class="pulso"></i>${al.length ? 'Em alerta' : 'Nada atrasado'}</span><span class="cont">${al.length || ''}</span></h2><p>${al.length ? 'Era para ontem ou antes e ainda está aberto.' : 'A equipe está em dia.'}</p>${al.map(([t, p]) => `<div class="alerta"><span class="atr${t.atraso > 1 ? ' forte' : ''}">${dias(t.atraso)}</span><div><b>${esc(t.n)}</b> · ${esc(p.nome)}<div class="ctx">${esc(t.x)}</div></div></div>`).join('')}</section>`;
+  h += panorama(null);
   const ev = S.ev.slice().reverse();
-  h += `<section><h2>O que foi feito<span class="cont">${ev.length ? ev.length + ' hoje' : ''}</span></h2>${ev.length ? `<ol class="linha">${ev.map(e => {
+  h += `<section><h2>Feito hoje<span class="cont">${ev.length ? ev.length + ' hoje' : ''}</span></h2>${ev.length ? `<ol class="linha">${ev.map(e => {
     const [t, p] = achar(e.id); if (!t) return '';
     const v = e.estado === 'feita' ? 'fez' : e.estado === 'adiada' ? 'adiou' : 'reabriu';
     return `<li class="ev-${e.estado}"><time>${esc(e.h)}</time><div><b>${esc(p.nome)} ${v}</b> ${esc(t.n)}: ${esc(t.x.charAt(0).toLowerCase() + t.x.slice(1))}${e.motivo ? `<span class="mot">${esc(e.motivo)}</span>` : ''}</div></li>`;
@@ -312,6 +334,8 @@ document.addEventListener('click', e => {
   const ab = e.target.closest('[data-aba]'); if (ab) { location.hash = ab.dataset.aba; return; }
   const go = e.target.closest('[data-go]');
   if (go) { const el = $(go.dataset.go); if (el?.tagName === 'DETAILS') { el.open = true; abertos.add('semana'); } el?.scrollIntoView({ behavior: 'smooth' }); return; }
+  const pb = e.target.closest('[data-pv]'); if (pb) { pv = pb.dataset.pv; redesenhar(); return; }
+  if (a === 'rem') { soRem = !soRem; redesenhar(); return; }
   const tb = e.target.closest('[data-tema]'); if (tb) { tema = Number(tb.dataset.tema); redesenhar(); return; }
   if (a === 'copiar') { const b = e.target.closest('button'); const alvo = b.closest('li')?.querySelector('[data-txt]') || b.closest('.body').querySelector('.msg'); copiar(b, alvo); return; }
   const tk = e.target.closest('.task');
