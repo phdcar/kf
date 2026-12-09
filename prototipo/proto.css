@@ -11,6 +11,8 @@
 --elev:light-dark(#ffffff,#2a201b);--sel:light-dark(#ffffff,#4a3a31);--z:1}
 /* Aparência: Automático segue o sistema; Claro e Escuro forçam (HIG pede respeitar o sistema por padrão) */
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* escolha feita nos Ajustes vence a do visualizador */
+html:root[data-aparencia=light]{color-scheme:light!important}html:root[data-aparencia=dark]{color-scheme:dark!important}
 :root{--bg:light-dark(#ffffff,#120d0b)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}

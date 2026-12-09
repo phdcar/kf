@@ -33,10 +33,10 @@ let aba = 'renata', tema = 0, adiando = null, motivo = '', busca = '';
 const PK = 'kf-proto-prefs';
 let P = { tema: 'auto', texto: 1, foco: false };
 try { Object.assign(P, JSON.parse(localStorage.getItem(PK)) || {}); } catch (e) {}
-const escuro = () => P.tema === 'dark' || (P.tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+const escuro = () => P.tema === 'dark' || (P.tema === 'auto' && (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches));
 function aplicarPrefs() {
   const r = document.documentElement;
-  if (P.tema === 'auto') delete r.dataset.theme; else r.dataset.theme = P.tema;
+  if (P.tema === 'auto') delete r.dataset.aparencia; else r.dataset.aparencia = P.tema;
   r.style.setProperty('--z', P.texto);
   document.querySelector('meta[name=theme-color]').content = escuro() ? '#120d0b' : '#ffffff';
   for (const b of document.querySelectorAll('[data-tema-ui]')) b.setAttribute('aria-checked', b.dataset.temaUi === P.tema);
