@@ -259,7 +259,7 @@ window.DEMO = {
     ] },
     { tema: 'Medo', itens: [
       ['Tenho medo de dor.', 'É muito comum sentir isso 🌷 O que mais te preocupa? Te conto como a Dra. Kamila cuida desse momento.'],
-      ['Dói? Vai ficar roxo?', 'Sou sincera com você: durante o procedimento, a anestesia local deixa tudo bem tranquilo. No dia seguinte, algumas pessoas têm um pouco de inchaço ou roxinho, que costuma passar em alguns dias. Cada organismo responde de um jeito, e a Dra. Kamila te orienta em tudo.'],
+      ['Dói? Vai ficar roxo?', 'Sou sincera com você: existe um incômodo, sim, e por isso a Dra. Kamila aplica anestesia. A sensação é só a da aplicação dela. Pode ficar roxo, e a Dra. te explica tudo na consulta. O que mais te preocupa?'],
     ] },
     { tema: 'Decisão', itens: [
       ['Vou pensar.', 'Claro, a decisão é sua 🌷 O que pesa mais para você agora?'],
