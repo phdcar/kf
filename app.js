@@ -55,6 +55,8 @@ const abertos = new Set();
 let adiando = null, motivo = '', voltaEm = 1, dataVolta = null, modoAdiar = 'adiar', notaAdiar = '', pendAdiar = true;
 // mudar o que o sistema sugeriu (Carlos, 10/12): prioridade ou mensagem, sempre com o porquê
 let mudando = null, mudCampo = 'nivel', mudValor = '', mudPorque = '', mudPedir = false;
+let desfazendo = null, desPorque = '';
+const MOTIVOS_DES = ['Marquei por engano', 'Ainda não fiz', 'Ela não respondeu'];
 let ocupado = 0, ultimaCarga = 0;
 
 async function rpc(fn, body) {
@@ -67,7 +69,7 @@ async function rpc(fn, body) {
   const j = await r.json().catch(() => null);
   if (!r.ok) {
     const e = new Error((j && j.message) || 'erro');
-    e.negado = j && j.code === '28000';
+    e.negado = j && j.code === '28000'; e.code = j && j.code;
     throw e;
   }
   return j;
@@ -182,6 +184,23 @@ function formMudar(t) {
   h += `<p class="nota-f">Fica registrado quem mudou, a hora e o porquê. A sugestão original continua visível.</p><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Salvar mudança</button><button class="link" type="button" data-a="mudar-cancelar">Cancelar</button></div></form>`;
   return h;
 }
+function formDesfazer(t, p) {
+  const ok = desPorque.trim().length >= 5;
+  return `<form class="mudarf desfazerf"><label for="desp">Por que desfazer? (obrigatório)</label><div class="campo"><input id="desp" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Ex.: marquei a paciente errada" value="${esc(desPorque)}">${MIC('desp')}</div><div class="rapidos">${MOTIVOS_DES.map(m => `<button type="button" class="mq${desPorque === m ? ' on' : ''}" data-dmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><p class="nota-f">Volta para aberta${p.id !== D.eu.id ? ` na lista da ${esc(p.nome)}` : ''}. Fica registrado quem desfez, a hora e o porquê; a marcação de ${hora(t.raw.marcado_em)} continua no histórico.</p><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Desfazer</button><button class="link" type="button" data-a="desfazer-cancelar">Cancelar</button></div></form>`;
+}
+async function desfazerItem(id) {
+  const [t, p] = acharV(id); const raw = p?.tarefas.find(x => x.id === id);
+  if (!t || !raw) return;
+  const q = desPorque.trim(); if (q.length < 5) return;
+  ocupado++;
+  try { Object.assign(raw, await rpc('tarefas_desfazer', { p_chave: chave, p_id: id, p_porque: q })); }
+  catch (e) {
+    toast(e.negado ? 'Este link não vale mais.' : e.code === 'PGRST202' ? 'O Desfazer ainda não foi liberado no banco.' : /não está feita/.test(e.message) ? 'Este item já não está marcado como feito.' : 'Não salvou: confira a internet e toque de novo.');
+    return;
+  } finally { ocupado--; }
+  desfazendo = null; desPorque = ''; abertos.add(id); redesenhar();
+  toast(p.id !== D.eu.id ? `Desfeito. Voltou para a lista da ${p.nome}.` : 'Desfeito. Voltou para aberta.');
+}
 async function ajustar(id) {
   const [t, p] = acharV(id); const raw = p?.tarefas.find(x => x.id === id);
   if (!t || !raw) return;
@@ -215,7 +234,7 @@ async function avaliar(id, aval) {
 
 // ---------- cartão de tarefa (mesmo desenho do plano original) ----------
 function tarefa(t, c, p) {
-  const feita = t.estado === 'feita', adiada = t.estado === 'adiada', marca = podeMarcar(p);
+  const feita = t.estado === 'feita', adiada = t.estado === 'adiada', marca = podeMarcar(p), desfaz = feita && (marca || souDono());
   const cls = ['task', feita && 'done', adiada && 'adiada', abertos.has(t.id) && 'open'].filter(Boolean).join(' ');
   let selo = '';
   const quem = souDono() && !marca && t.raw.marcado_por ? ` · ${esc(t.raw.marcado_por)}` : '';
@@ -224,7 +243,7 @@ function tarefa(t, c, p) {
   else if (t.combinado) selo = `<span class="prazo">combinado para hoje</span>`;
   else if (t.atraso) selo = `<span class="atr${t.atraso > 1 ? ' forte' : ''}">${quando(t.atraso)}</span>`;
   else if (t.h) selo = `<span class="prazo">${esc(t.h)}</span>`;
-  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">Adiada antes: ${esc(t.motivo_ontem)}</span>` : '');
+  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">Adiada antes: ${esc(t.motivo_ontem)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
   let b = '';
   const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
   if (t.tema && !t.atraso) chips.unshift(`<span class="tag c-brn">${esc(t.tema)}</span>`);
@@ -242,13 +261,15 @@ function tarefa(t, c, p) {
   if (marca && !feita && !adiada && adiando !== t.id) bts.push('<button class="link" data-a="adiar">Adiar</button>');
   if (marca && !feita && mudando !== t.id && (!t.atraso || t.m)) bts.push('<button class="link" data-a="mudar">Mudar</button>');
   if (marca && adiada) bts.push('<button class="link" data-a="hoje">Voltar para hoje</button>');
+  if (desfaz && desfazendo !== t.id) bts.push('<button class="link" data-a="desfazer">Desfazer</button>');
   if (bts.length) b += `<div class="acoes">${bts.join('')}</div>`;
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('')}</ul>`;
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
   if (marca && adiando === t.id) b += `<form class="adiar"><label>O que fazer?</label><div class="rapidos">${[['adiar', 'Só adiar'], ['reagendar', 'Reagendar'], ['nota', 'Criar nota']].map(([m, l]) => `<button type="button" class="mq${modoAdiar === m ? ' on' : ''}" data-modo="${m}">${l}</button>`).join('')}</div><label>Volta quando?</label><div class="rapidos">${VOLTAS.map(([n, l]) => `<button type="button" class="mq${!dataVolta && voltaEm === n ? ' on' : ''}" data-volta="${n}">${l}</button>`).join('')}</div>${modoAdiar !== 'adiar' ? `<label>Gerar pendência para o Carlos?</label><div class="rapidos"><button type="button" class="mq${pendAdiar ? ' on' : ''}" data-pend="1">Sim, para ele avaliar</button><button type="button" class="mq${!pendAdiar ? ' on' : ''}" data-pend="0">Não</button></div>` : ''}<div class="campo"><input type="date" id="dtv" min="${diaVolta(D.data, 1)}" max="${diaVolta(D.data, 60)}" value="${esc(dataVolta || '')}" aria-label="Escolher a data no calendário"></div>${modoAdiar === 'nota' ? `<label for="nota">Nota para o retorno</label><div class="campo"><textarea id="nota" rows="3" maxlength="500" placeholder="O que lembrar na hora de retornar">${esc(notaAdiar)}</textarea>${MIC('nota')}</div>` : ''}<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Adiar</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
   if (marca && mudando === t.id) b += formMudar(t);
-  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
+  if (desfaz && desfazendo === t.id) b += formDesfazer(t, p);
+  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca || desfaz ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
 }
 
 // ---------- panorama do topo: anel + contadores por prioridade ----------
@@ -571,7 +592,7 @@ async function carregar(silencioso) {
     ultimaCarga = Date.now();
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = 'ao vivo';
     escolherAba();
-    if (primeira) { render(); carregarFontes(); } else if (!adiando && !mudando) redesenhar();
+    if (primeira) { render(); carregarFontes(); } else if (!adiando && !mudando && !desfazendo) redesenhar();
   } catch (e) {
     if (e.negado) { try { localStorage.removeItem('kf-plano-chave'); } catch (x) {} telaSemChave('Este link não vale mais. Peça um novo ao Carlos.'); return; }
     $('live').hidden = false; $('live').classList.add('off'); $('live').lastChild.textContent = 'sem conexão';
@@ -587,10 +608,10 @@ async function carregarFontes() {
   if (!chave || !D) return;
   try { F = await funcao({ acao: 'fontes' }); fontesEm = Date.now(); }
   catch (e) { if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
-  if (!adiando && !mudando) redesenhar();
+  if (!adiando && !mudando && !desfazendo) redesenhar();
 }
-addEventListener('hashchange', () => { if (!D) return; if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; vista = 'fazer'; render(); scrollTo(0, 0); });
-setInterval(() => { if (document.visibilityState === 'visible' && !adiando && !mudando) carregar(true); }, CFG.atualizarSegundos * 1000);
+addEventListener('hashchange', () => { if (!D) return; if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; vista = 'fazer'; render(); scrollTo(0, 0); });
+setInterval(() => { if (document.visibilityState === 'visible' && !adiando && !mudando && !desfazendo) carregar(true); }, CFG.atualizarSegundos * 1000);
 setInterval(() => { if (document.visibilityState === 'visible') carregarFontes(); }, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
@@ -776,7 +797,13 @@ document.addEventListener('click', e => {
   if (a === 'copiar') { copiar(e.target.closest('button'), tk.querySelector('.msg')); return; }
   if (a === 'copiar-se') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   if (a === 'ia-t') { abrirIA({ n: t.n, x: t.x, s: t.s, i: t.i }); return; }
-  if (a === 'marcar') { if (podeMarcar(p)) mudar(id, t.estado === 'feita' ? 'aberta' : 'feita'); return; }
+  if (a === 'marcar' || a === 'desfazer') {
+    if (t.estado === 'feita' && (podeMarcar(p) || souDono())) { desfazendo = id; desPorque = ''; adiando = null; mudando = null; abertos.add(id); render(); setTimeout(() => $('desp')?.focus(), 50); return; }
+    if (a === 'marcar' && podeMarcar(p)) mudar(id, 'feita');
+    return;
+  }
+  if (a === 'desfazer-cancelar') { desfazendo = null; desPorque = ''; render(); return; }
+  const dm = e.target.closest('[data-dmot]'); if (dm) { desPorque = dm.dataset.dmot; render(); return; }
   const vb = e.target.closest('[data-volta]'); if (vb) { voltaEm = Number(vb.dataset.volta); dataVolta = null; render(); return; }
   const mo = e.target.closest('[data-modo]'); if (mo) { modoAdiar = mo.dataset.modo; render(); return; }
   const pd = e.target.closest('[data-pend]'); if (pd) { pendAdiar = pd.dataset.pend === '1'; render(); return; }
@@ -803,6 +830,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'dtv') { dataVolta = e.target.value || null; if (dataVolta) { voltaEm = 0; render(); } return; }
   if (e.target.id === 'nota') { notaAdiar = e.target.value; const f = e.target.closest('form'); if (f) f.querySelector('[type=submit]').disabled = motivo.trim().length < 3 || notaAdiar.trim().length < 3; return; }
+  if (e.target.id === 'desp') { desPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = desPorque.trim().length < 5; return; }
   const mf = e.target.closest?.('.mudarf');
   if (mf) {
     if (e.target.id === 'mudm') mudValor = e.target.value;
@@ -819,6 +847,8 @@ document.addEventListener('input', e => {
   e.target.closest('form').querySelector('[type=submit]').disabled = motivo.trim().length < 3;
 });
 document.addEventListener('submit', e => {
+  const df = e.target.closest('.desfazerf');
+  if (df) { e.preventDefault(); if (!df.querySelector('[type=submit]').disabled) desfazerItem(Number(df.closest('.task').dataset.id)); return; }
   const mf = e.target.closest('.mudarf');
   if (mf) { e.preventDefault(); if (!mf.querySelector('[type=submit]').disabled) ajustar(Number(mf.closest('.task').dataset.id)); return; }
   const f = e.target.closest('.adiar');
