@@ -14,6 +14,7 @@ const SRK = env('SUPABASE_SERVICE_ROLE_KEY');
 const FACCIA = 'https://haqgxpytunycaaptkqmf.supabase.co/functions/v1/api-gateway';
 const KOMMO = 'https://kfclnc979.kommo.com';
 const TTL = 300;          // 5 min: Faccia aceita 3.000 chamadas/dia e é dividido com o Painel KF
+const TTL_SINAIS = 120;  // 2 min: lead novo e resposta pendente aparecem logo (Kommo, só leitura)
 const IA_POR_DIA = 80;    // por pessoa
 
 async function rpc(fn: string, body: unknown) {
@@ -208,7 +209,8 @@ async function sinais() {
     if (e.type === 'incoming_chat_message') o.dentro = Math.max(o.dentro, e.created_at); else o.fora = Math.max(o.fora, e.created_at);
     ult.set(k, o);
   }
-  const esperando = [...ult.values()].filter(o => o.dentro > o.fora && seg - o.dentro >= 2 * 3600);
+  // quem escreveu por último e ainda não teve resposta: há 2h ou mais (alerta) e há menos de 2h ("chegou agora")
+  const esperando = [...ult.values()].filter(o => o.dentro > o.fora);
   // contato -> lead mais recente
   const cIds = esperando.filter(o => o.tipo === 'contact').map(o => o.id);
   const leadDoContato = new Map<number, number>(), nomeContato = new Map<number, string>();
@@ -251,14 +253,17 @@ async function sinais() {
     const nome = nomeBonito((!n || /^(autolead: )?lead #/i.test(n) || /^#\d+$/.test(n)) && cn ? cn : n) || `Lead ${l.id}`;
     return { id: l.id, nome, etapa: f?.etapas.get(l.status_id) || '', dono, fechado: l.status_id === 142 || l.status_id === 143 };
   };
-  const semRetorno = esperando.map(o => {
+  const todosEsperando = esperando.map(o => {
     const lid = o.tipo === 'lead' ? o.id : leadDoContato.get(o.id);
     const l = lid ? leads.get(lid) : null;
     const base = l ? info(l) : { id: null, nome: nomeBonito(nomeContato.get(o.id) || '') || 'Contato sem nome', etapa: '', dono: 'carlos', fechado: false };
-    return { ...base, desde: new Date(o.dentro * 1000).toISOString(), horas: Math.floor((seg - o.dentro) / 3600) };
-  }).filter(x => !x.fechado).sort((a, b) => b.horas - a.horas);
+    return { ...base, desde: new Date(o.dentro * 1000).toISOString(), horas: Math.floor((seg - o.dentro) / 3600), minutos: Math.floor((seg - o.dentro) / 60),
+      novo: !!l && seg - (l.created_at || 0) < 24 * 3600 };
+  }).filter(x => !x.fechado).map(({ fechado, ...x }) => x);
+  const semRetorno = todosEsperando.filter(x => x.minutos >= 120).sort((a, b) => b.minutos - a.minutos);
+  const aguardando = todosEsperando.filter(x => x.minutos < 120).sort((a, b) => a.minutos - b.minutos);
   const sp = semPasso.map(info).map(({ fechado, ...x }) => x);
-  return { semRetorno: semRetorno.map(({ fechado, ...x }) => x), semPasso: sp, em: agora };
+  return { semRetorno, aguardando, semPasso: sp, em: agora };
 }
 
 // ---------- Pergunte à IA ----------
@@ -371,7 +376,7 @@ Deno.serve(async (req: Request) => {
     if (!eu) return json({ erro: 'acesso negado' }, 403);
 
     if (q.acao === 'fontes') {
-      const [ag, pe, si] = await Promise.allSettled([comCache('faccia-agenda-v2', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias), comCache('kommo-sinais-v1', TTL, sinais)]);
+      const [ag, pe, si] = await Promise.allSettled([comCache('faccia-agenda-v2', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias), comCache('kommo-sinais-v1', TTL_SINAIS, sinais)]);
       const out: any = {};
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
       if (pe.status === 'fulfilled') {
@@ -380,7 +385,7 @@ Deno.serve(async (req: Request) => {
       } else out.pendenciasErro = 'Não consegui ler as pendências do Kommo agora.';
       if (si.status === 'fulfilled') {
         const v = si.value as any, meu = (t: any) => eu.papel === 'dono' || t.dono === eu.id;
-        out.sinais = { semRetorno: (v.semRetorno || []).filter(meu), semPasso: (v.semPasso || []).filter(meu), em: v.em };
+        out.sinais = { semRetorno: (v.semRetorno || []).filter(meu), aguardando: (v.aguardando || []).filter(meu), semPasso: (v.semPasso || []).filter(meu), em: v.em };
       } else console.error('kf-tarefas sinais', String((si.reason as Error)?.message || si.reason));
       return json(out);
     }

@@ -489,3 +489,7 @@ details.ajs .msg{opacity:.8}
 .task.novo{animation:kf-novo 6s ease-out}
 @keyframes kf-novo{0%,30%{box-shadow:0 0 0 2px var(--lil);background:var(--lilbg)}100%{box-shadow:0 0 0 0 transparent}}
 @media (prefers-reduced-motion:reduce){.task.novo{animation:none;box-shadow:0 0 0 2px var(--lil)}}
+/* responder agora: quem escreveu e espera resposta, ao vivo do Kommo */
+.idade.nova{background:var(--lilbg);color:var(--lil)}
+.responder:not(.vivo){background:var(--lilbg)}.responder:not(.vivo)>h2{color:var(--lil)}
+.responder .pz-n .tag{vertical-align:2px;margin-left:4px}
