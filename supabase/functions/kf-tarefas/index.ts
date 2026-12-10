@@ -6,6 +6,7 @@
 // Chaves das APIs ficam nos segredos das Edge Functions (FACCIA_API_KEY, KOMMO_TOKEN, ANTHROPIC_API_KEY).
 // Implantar com "Verify JWT" desligado.
 import Anthropic from 'npm:@anthropic-ai/sdk@1.19.0';
+import webpush from 'npm:web-push@3.6.7';
 
 const env = (k: string) => Deno.env.get(k) || '';
 const URL_DB = env('SUPABASE_URL');
@@ -328,6 +329,24 @@ async function perguntarIA(eu: any, pergunta: string, ctx: any) {
   try { return { r: JSON.parse(txt.slice(a, z + 1)) }; } catch { return { texto: txt }; }
 }
 
+// ---------- lembretes no celular (pg_cron às 9h e às 15h chama com o segredo guardado no banco) ----------
+async function lembrete(segredo: string, quando: string) {
+  const d = await rpc('tarefas_srv_push', { p_segredo: segredo });
+  webpush.setVapidDetails('https://phdcar.github.io/kf/', d.vapid_pub, d.vapid_priv);
+  let enviados = 0, removidos = 0;
+  for (const s of d.subs || []) {
+    if (!s.abertas) continue;
+    const nome = String(s.nome || '').split(' ')[0];
+    const coisas = s.abertas === 1 ? 'Falta 1 coisa' : `Faltam ${s.abertas} coisas`;
+    const corpo = quando === '15h'
+      ? `${coisas} de hoje, ${nome}. Dá tempo de resolver antes das 16h30.`
+      : `Bom dia, ${nome}. ${coisas} de hoje${s.atrasadas ? `, ${s.atrasadas === 1 ? '1 veio' : s.atrasadas + ' vieram'} de ontem: comece por ${s.atrasadas === 1 ? 'ela' : 'elas'}` : ''}.`;
+    try { await webpush.sendNotification(s.sub, JSON.stringify({ titulo: 'Plano do dia', corpo, url: './' }), { TTL: 3600 }); enviados++; }
+    catch (e) { const st = (e as any)?.statusCode; if (st === 404 || st === 410) { await rpc('tarefas_srv_push_apagar', { p_segredo: segredo, p_endpoint: s.sub?.endpoint }).catch(() => null); removidos++; } else console.error('kf-tarefas push', st, String((e as Error)?.message || e).slice(0, 200)); }
+  }
+  return { enviados, removidos };
+}
+
 // ---------- servidor ----------
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -337,6 +356,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ erro: 'use POST' }, 405);
   try {
     const q = await req.json().catch(() => ({}));
+    if (q.acao === 'lembrete') return json(await lembrete(req.headers.get('x-kf-cron') || '', String(q.quando || '')));
     const eu = typeof q.chave === 'string' && q.chave.length >= 12 ? await rpc('tarefas_srv_quem', { p_chave: q.chave }) : null;
     if (!eu) return json({ erro: 'acesso negado' }, 403);
 
@@ -353,6 +373,13 @@ Deno.serve(async (req: Request) => {
         out.sinais = { semRetorno: (v.semRetorno || []).filter(meu), semPasso: (v.semPasso || []).filter(meu), em: v.em };
       } else console.error('kf-tarefas sinais', String((si.reason as Error)?.message || si.reason));
       return json(out);
+    }
+
+    if (q.acao === 'vapid') {
+      // chave pública dos lembretes; o par é gerado aqui na primeira vez e fica só no banco
+      let r = await rpc('tarefas_srv_vapid', {});
+      if (!r?.pub) { const k = webpush.generateVAPIDKeys(); r = await rpc('tarefas_srv_vapid', { p_pub: k.publicKey, p_priv: k.privateKey }); }
+      return json({ pub: r.pub });
     }
 
     if (q.acao === 'kommo') {
