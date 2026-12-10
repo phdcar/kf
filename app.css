@@ -501,3 +501,7 @@ details.ajs .msg{opacity:.8}
 ul.avd{list-style:none;margin:0;padding:0}ul.avd li{padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}ul.avd li:first-child{border-top:0}
 ul.avd li span{display:block;font-size:14px}ul.avd .g{color:var(--grn)}ul.avd .r{color:var(--red)}
 .av .fx b{display:inline;font-size:inherit}
+/* responder agora: quem escreveu e espera resposta, ao vivo do Kommo */
+.idade.nova{background:var(--lilbg);color:var(--lil)}
+.responder:not(.vivo){background:var(--lilbg)}.responder:not(.vivo)>h2{color:var(--lil)}
+.responder .pz-n .tag{vertical-align:2px;margin-left:4px}
