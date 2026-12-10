@@ -603,7 +603,7 @@ p.ag-dia{color:var(--soft)}
 .qa>.q-copy{background:var(--accent);border-color:transparent;color:#fff}
 .qa>.q-copy.ok{background:var(--grn)}
 .qa>.q-feito{color:var(--grn);border-color:color-mix(in srgb,var(--grn) 40%,transparent)}
-.qa>.q-transf{color:var(--brn,#6b3a22);border-color:color-mix(in srgb,var(--brn,#6b3a22) 40%,transparent)}
+.qa>.q-transf{color:var(--brown);border-color:color-mix(in srgb,var(--brown) 45%,transparent)}
 .sos-box .qa>button:not(.q-copy),.sos-box .qa>a{background:var(--bg)}
 .task.adiada .qa{opacity:.85}
 @media(min-width:600px){.qa>button,.qa>a{padding:0 14px;font-size:13.5px}.qa{gap:8px}}

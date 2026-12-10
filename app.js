@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 36;
+const VERSAO = 37;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -379,7 +379,7 @@ function linhaTempo(l) {
     }
     for (const a of t.ajustes) {
       const nota = a.campo === 'agenda' && (a.para || '').startsWith('nota');
-      const o = a.campo === 'pessoa' ? `mandou ${a.de && a.quem !== QUEM[a.de] ? `da lista da ${esc(QUEM[a.de] || a.de)} ` : ''}para a ${esc(QUEM[a.para] || a.para)}` : a.campo === 'nivel' ? `mudou a prioridade: ${esc(rotNivel(a.de))} → ${esc(rotNivel(a.para))}` : a.campo === 'm' ? 'reescreveu a mensagem' : nota ? 'adiou com nota' : `reagendou para ${esc(dataCurta((a.para || '').replace('reagendar:', '')))}`;
+      const o = a.campo === 'pessoa' ? `transferiu ${a.de && a.quem !== QUEM[a.de] ? `da lista da ${esc(QUEM[a.de] || a.de)} ` : ''}para a ${esc(QUEM[a.para] || a.para)}` : a.campo === 'nivel' ? `mudou a prioridade: ${esc(rotNivel(a.de))} → ${esc(rotNivel(a.para))}` : a.campo === 'm' ? 'reescreveu a mensagem' : nota ? 'adiou com nota' : `reagendou para ${esc(dataCurta((a.para || '').replace('reagendar:', '')))}`;
       const av = a.pendencia ? (a.aval === 'ok' ? 'Carlos concordou' : a.aval === 'nao' ? `Carlos não concordou${a.aval_porque ? ': ' + a.aval_porque : ''}` : 'Espera a avaliação do Carlos') : '';
       itens.push({ em: a.em, c: 'l', h: `${esc(a.quem)} ${o}`, d: a.porque, x: nota ? `Nota: ${a.para.replace(/^nota:\s*/, '')}` : '', av });
     }
@@ -573,7 +573,7 @@ function tarefa(t, c, p) {
   else if (t.combinado) selo = `<span class="prazo">combinado para hoje</span>`;
   else if (t.atraso) selo = `<span class="atr${t.atraso > 1 ? ' forte' : ''}">${quando(t.atraso)}</span>`;
   else if (t.h) selo = `<span class="prazo">${esc(t.h)}</span>`;
-  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (t.recebida ? `<span class="mot mand">Veio da ${esc(QUEM[t.recebida.de] || t.recebida.de)}${t.recebida.quem !== (QUEM[t.recebida.de] || '') ? ` (mandada por ${esc(t.recebida.quem)})` : ''}, ${t.recebida.em && dia(t.recebida.em) !== D.data ? esc(dataCurta(dia(t.recebida.em))) + ' ' : ''}${hora(t.recebida.em)}: ${esc(t.recebida.porque)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
+  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (t.recebida ? `<span class="mot mand">Veio da ${esc(QUEM[t.recebida.de] || t.recebida.de)}${t.recebida.quem !== (QUEM[t.recebida.de] || '') ? ` (transferida por ${esc(t.recebida.quem)})` : ''}, ${t.recebida.em && dia(t.recebida.em) !== D.data ? esc(dataCurta(dia(t.recebida.em))) + ' ' : ''}${hora(t.recebida.em)}: ${esc(t.recebida.porque)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
   let b = '';
   const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
   const nl = notaLead(t), nc = nl ? null : notaCasa(t);
@@ -1165,8 +1165,8 @@ function novidades(velho, novo) {
     const nv = novo.pessoas.flatMap(p => p.tarefas).flatMap(t => t.ajustes || []).filter(a => a.aval && avs.has(a.id) && avs.get(a.id) !== a.aval);
     if (nv.length) partes.push(nv.some(a => a.aval === 'nao') ? 'o Carlos não concordou com uma mudança sua (veja no cartão)' : `o Carlos concordou com ${nv.length > 1 ? nv.length + ' mudanças suas' : 'uma mudança sua'}`);
   }
-  for (const [q, n] of Object.entries(recebeu)) partes.push(`${q} mandou ${n === 1 ? '1 paciente' : n + ' pacientes'} para você (veja em Recebidas)`);
-  if (novo.eu.papel === 'dono') { const ja = new Set((velho.mandadas || []).map(x => x.id)); const nm = (novo.mandadas || []).filter(x => !ja.has(x.id)); for (const x of nm) partes.push(`${x.quem} mandou ${x.n || 'uma paciente'} para a ${QUEM[x.para] || x.para}`); }
+  for (const [q, n] of Object.entries(recebeu)) partes.push(`${q} transferiu ${n === 1 ? '1 paciente' : n + ' pacientes'} para você (veja em Recebidas)`);
+  if (novo.eu.papel === 'dono') { const ja = new Set((velho.mandadas || []).map(x => x.id)); const nm = (novo.mandadas || []).filter(x => !ja.has(x.id)); for (const x of nm) partes.push(`${x.quem} transferiu ${x.n || 'uma paciente'} para a ${QUEM[x.para] || x.para}`); }
   if (chegaram) partes.push(`${chegaram === 1 ? 'Chegou 1 tarefa nova' : `Chegaram ${chegaram} tarefas novas`}`);
   const n = ids.length + sumiram + ((novo.avaliar || []).length !== (velho.avaliar || []).length ? 1 : 0);
   return { n, ids, msg: partes.length ? `Atualizado: ${partes.join(' · ')}.` : '' };
