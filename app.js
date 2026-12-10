@@ -306,11 +306,18 @@ function listaDoDia(p) {
   if (!ts.length) h += '<p class="vazio">O plano deste dia ainda não foi gravado.</p>';
   return h;
 }
+// Placar do dia (Carlos, 10/12): cada uma vê só o próprio, sem comparação. A aba do Carlos segue com a equipe toda.
+function placar(p) {
+  const ts = lista(p); if (!ts.length) return '';
+  const fim = diaEncerrado();
+  const fe = ts.filter(t => t.estado === 'feita').length, ad = ts.filter(t => t.estado === 'adiada').length, ab = ts.filter(aberta).length;
+  return `<section class="placar" aria-label="Seu dia"><h2>${p.id === D.eu.id ? 'Seu dia' : 'Dia da ' + esc(p.nome)}</h2><div class="cn"><i class="g">${fe}<small>feitas</small></i><i class="a">${ad}<small>adiadas</small></i><i class="${fim && ab ? 'r' : ''}">${ab}<small>${fim ? 'esquecidas' : 'em aberto'}</small></i></div></section>`;
+}
 function telaEquipe(p) {
   const meu = p.id === D.eu.id;
   let h = `<h1>${esc(meu ? (p.plano?.titulo || 'Bom dia, ' + p.nome) : p.nome)}</h1><p class="sub">${esc(frase(p))}</p>`;
   if (!meu) h += `<p class="ver">Você está vendo a lista da ${esc(p.nome)} como ela vê. Só ela marca.</p>`;
-  h += heroi(p) + contadores(p) + (meu ? IA_LINHA : '');
+  h += heroi(p) + contadores(p) + placar(p) + (meu ? IA_LINHA : '');
   const np = pendDe(p).filter(t => t.atraso >= 0).length;
   h += abasHTML(vista, [['fazer', 'Fazer'], ['panorama', `Panorama${np ? ` <span class="nb">${np}</span>` : ''}`], ['mais', 'Mais']], 'vista');
   if (vista === 'fazer') h += listaDoDia(p);
