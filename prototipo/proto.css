@@ -377,3 +377,7 @@ h1::after{content:'';display:block;width:36px;height:4px;border-radius:2px;backg
 .radar .acoes{flex-direction:column;align-items:stretch;gap:4px}
 .radar .copy{text-align:left}
 .radar .link{align-self:flex-start}
+
+.aviso-fechada{display:block;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--ambbg);color:var(--ink);font-size:13.5px;line-height:1.45}
+.aviso-fechada b{color:var(--amb)}
+.aviso-fechada i{font-style:normal;font-weight:600}

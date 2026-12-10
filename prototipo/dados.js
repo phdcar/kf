@@ -210,7 +210,7 @@ window.DEMO = {
     { dia: 'Ontem, 09/12', quem: 'renata', ok: true, n: 'Patrícia', x: 'Pagou a primeira consulta', m: 'Patrícia, recebi seu pagamento, obrigada 🌷\nTenho terça às 10h ou quinta às 15h com a Dra. Kamila. Qual fica melhor para você?' },
     { dia: 'Ontem, 09/12', quem: 'renata', ok: true, n: 'Marina', x: 'Respondeu e pediu para falar hoje', m: 'Marina, como combinamos, passei para saber de você 🌷\nConseguiu conversar em casa? O que vocês pensaram?' },
     { dia: 'Ontem, 09/12', quem: 'renata', ok: false, n: 'Fernanda', x: 'Confirmação não foi enviada', m: 'Fernanda, amanhã é o seu dia 🌷\nA Dra. Kamila te espera às 10h. Me confirma aqui com um “sim”?' },
-    { dia: 'Ontem, 09/12', quem: 'deise', ok: true, n: 'Márcia', x: 'Primeira consulta atendida', m: 'Márcia, foi um prazer te receber ontem 🌷\nComo você saiu da consulta? Ficou alguma dúvida sobre o plano da Dra. Kamila?' },
+    { dia: 'Ontem, 09/12', quem: 'deise', ok: true, n: 'Márcia', x: 'Primeira consulta atendida', m: 'Márcia, foi um prazer te receber ontem 🌷\nComo você saiu da consulta? Que dúvida ficou sobre o plano da Dra. Kamila?' },
     { dia: 'Ontem, 09/12', quem: 'deise', ok: true, n: 'Sandra', x: 'Procedimento feito, retorno marcado', m: 'Sandra, passando para saber como você acordou hoje 🌷\nComo está se sentindo?' },
     { dia: 'Ontem, 09/12', quem: 'deise', ok: false, n: 'Rita', x: 'Contrato não foi enviado', m: 'Rita, falta só um passo para sexta 🌷\nTe mandei o contrato para assinar pelo celular. Leva um minuto.' },
     { dia: 'Anteontem, 08/12', quem: 'renata', ok: true, n: '6 leads novas', x: 'Todas responderam até 9h' },
