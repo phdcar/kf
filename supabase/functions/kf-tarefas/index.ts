@@ -85,10 +85,19 @@ async function agenda() {
       st: ST[a.status] || a.status || '',
       pg: fs === 'paid' || a.paid === true ? 'paga' : fs === 'partial' ? 'parcial' : fs ? 'a receber' : '',
       q: ['comercial', 'recepcao'].map(s => qs.find(x => x.source === s)).filter(Boolean).map((x: any) => COR[x.value]).filter(Boolean),
-      t: ms,
+      t: ms, id: String(a.id || ''),
     };
-  }).filter(x => x.st !== 'cancelada').sort((x, y) => x.t - y.t).map(({ t, ...x }) => ({ ...x, ini: t }));
-  return { hoje, itens, em: agora };
+  }).filter(x => x.st !== 'cancelada').sort((x, y) => x.t - y.t);
+  // Tipo visto da primeira vez para cada atendimento: avisa quando muda (ex.: revisão que virou procedimento)
+  const vc = await rpc('tarefas_srv_cache', { p_k: 'faccia-tipos-vistos', p_dados: null }).catch(() => null);
+  const vistos: Record<string, string> = { ...(vc?.dados?.m || {}) };
+  let novo = false;
+  for (const x of itens) if (x.id) { if (!vistos[x.id]) { vistos[x.id] = x.tipo; novo = true; } else if (vistos[x.id] !== x.tipo) (x as any).antes = vistos[x.id]; }
+  if (novo) {
+    if (Object.keys(vistos).length > 2000) { const ids = new Set(itens.map(x => x.id)); for (const k of Object.keys(vistos)) if (!ids.has(k)) delete vistos[k]; }
+    await rpc('tarefas_srv_cache', { p_k: 'faccia-tipos-vistos', p_dados: { m: vistos } }).catch(() => null);
+  }
+  return { hoje, itens: itens.map(({ t, id, ...x }) => ({ ...x, ini: t })), em: agora };
 }
 
 // ---------- Kommo (só GET) ----------
