@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 27;
+const VERSAO = 28;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -860,7 +860,7 @@ function render() {
   const p = pessoa(aba);
   if (!p) return;
   $('app').innerHTML = p.papel === 'dono' ? telaCarlos(p) : telaEquipe(p);
-  $('dia').textContent = dataLonga(D.data);
+  $('dia').innerHTML = `${esc(dataLonga(D.data))} <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>`;
   document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {
     $('nav').hidden = false;
