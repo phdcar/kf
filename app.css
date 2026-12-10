@@ -489,3 +489,15 @@ details.ajs .msg{opacity:.8}
 .task.novo{animation:kf-novo 6s ease-out}
 @keyframes kf-novo{0%,30%{box-shadow:0 0 0 2px var(--lil);background:var(--lilbg)}100%{box-shadow:0 0 0 0 transparent}}
 @media (prefers-reduced-motion:reduce){.task.novo{animation:none;box-shadow:0 0 0 2px var(--lil)}}
+/* fila do Carlos (item 3) */
+.abas.n5{grid-template-columns:repeat(5,minmax(0,1fr))}.abas.n5 button{font-size:13px;padding-left:2px;padding-right:2px}
+.abas.n5 .nb{margin-left:2px;min-width:18px;padding:1px 5px}
+.av .tp{font:700 11.5px/1.2 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--lil)!important;margin-bottom:2px}
+.av .fx{margin:6px 0 0;font-size:15px;color:var(--ink)}.av .fx .de{color:var(--soft)}
+.av .msg{margin-top:6px}
+.av .naof{margin-top:4px}
+.fila-ch{width:100%;text-align:left;margin:18px 0 0;padding:14px 16px;border:0;border-radius:18px;background:var(--lilbg);font:inherit;cursor:pointer}
+.fila-ch b{color:var(--lil)}
+ul.avd{list-style:none;margin:0;padding:0}ul.avd li{padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}ul.avd li:first-child{border-top:0}
+ul.avd li span{display:block;font-size:14px}ul.avd .g{color:var(--grn)}ul.avd .r{color:var(--red)}
+.av .fx b{display:inline;font-size:inherit}

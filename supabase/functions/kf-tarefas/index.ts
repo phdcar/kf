@@ -340,10 +340,20 @@ async function lembrete(segredo: string, quando: string) {
       // Carlos: resumo da equipe (atrasadas e quem espera resposta), só para ele
       const eq = (s.equipe || []).map((e: any) => `${String(e.nome).split(' ')[0]}: ${e.atrasadas ? `${e.atrasadas} atrasada${e.atrasadas > 1 ? 's' : ''}, ` : ''}${e.abertas} em aberto`).join(' · ');
       const esp = (d.esperando || []).length;
-      const av = Number(s.avaliar || 0);
+      const av = Number(s.avaliar || 0); // a lista vem no aviso "Para você avaliar"
       const corpo = `${eq || 'Sem plano gravado hoje.'}${esp ? ` · ${esp} esperando resposta há 2h ou mais` : ''}${av ? ` · ${av} ${av > 1 ? 'mudanças' : 'mudança'} da equipe para você avaliar` : ''}.`;
-      try { await webpush.sendNotification(s.sub, JSON.stringify({ titulo: quando === '15h' ? 'Equipe às 15h' : 'Equipe às 9h', corpo, url: './' }), { TTL: 3600 }); enviados++; }
-      catch (e) { const st = (e as any)?.statusCode; if (st === 404 || st === 410) { await rpc('tarefas_srv_push_apagar', { p_segredo: segredo, p_endpoint: s.sub?.endpoint }).catch(() => null); removidos++; } else console.error('kf-tarefas push', st, String((e as Error)?.message || e).slice(0, 200)); }
+      try { await webpush.sendNotification(s.sub, JSON.stringify({ titulo: quando === '15h' ? 'Equipe às 15h' : 'Equipe às 9h', corpo, url: './', tag: 'kf-lembrete' }), { TTL: 3600 }); enviados++; }
+      catch (e) { const st = (e as any)?.statusCode; if (st === 404 || st === 410) { await rpc('tarefas_srv_push_apagar', { p_segredo: segredo, p_endpoint: s.sub?.endpoint }).catch(() => null); removidos++; continue; } else console.error('kf-tarefas push', st, String((e as Error)?.message || e).slice(0, 200)); }
+      // fila do Carlos (item 3): um aviso à parte listando o que espera a avaliação dele
+      const fila = (s.fila || []) as any[];
+      if (fila.length) {
+        const curto = (n: string) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0] || 'paciente'; };
+        const tipo = (a: any) => a.campo === 'nivel' ? 'prioridade' : a.campo === 'm' ? (a.regra && /valor|promessa/.test(a.regra) ? 'valor na mensagem' : 'mensagem') : String(a.para || '').startsWith('nota') ? 'nota' : 'reagendou';
+        const linhas = fila.slice(0, 4).map(a => `${String(a.quem || '').split(' ')[0]} · ${curto(a.n)}: ${tipo(a)}`);
+        const corpoF = linhas.join('\n') + (fila.length > 4 ? `\ne mais ${fila.length - 4}` : '');
+        try { await webpush.sendNotification(s.sub, JSON.stringify({ titulo: `Para você avaliar · ${fila.length}`, corpo: corpoF, url: './#carlos', tag: 'kf-fila' }), { TTL: 3600 }); enviados++; }
+        catch (e) { console.error('kf-tarefas push fila', (e as any)?.statusCode); }
+      }
       continue;
     }
     if (!s.abertas) continue;

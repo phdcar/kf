@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 20;
+const VERSAO = 21;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -173,8 +173,10 @@ function blocoAjustes(t) {
   const orig = [];
   if (t.aj.some(a => a.campo === 'nivel')) orig.push(`<p><b>Prioridade sugerida:</b> ${esc(rotNivel(t.nivelSug))}</p>`);
   if (t.aj.some(a => a.campo === 'm') && t.mSug) orig.push(`<p><b>Mensagem sugerida:</b></p><div class="msg">${esc(t.mSug)}</div>`);
-  const hist = t.aj.map(a => `<li><b>${esc(a.quem)}</b>, ${hora(a.em)}: ${descAj(a)}<span class="mot">${esc(a.porque)}</span>${a.pendencia ? `<span class="pd">${a.aval === 'ok' ? 'Carlos concordou' : a.aval === 'nao' ? 'Carlos não concordou' : 'Carlos vai avaliar'}</span>` : ''}</li>`).join('');
-  return `<details class="ajs"><summary>Mudado por ${esc(ult.quem)} às ${hora(ult.em)} · ver a sugestão original</summary>${orig.join('')}<ul>${hist}</ul></details>`;
+  const hist = t.aj.map(a => `<li><b>${esc(a.quem)}</b>, ${hora(a.em)}: ${descAj(a)}<span class="mot">${esc(a.porque)}</span>${a.pendencia ? `<span class="pd">${a.aval === 'ok' ? 'Carlos concordou' : a.aval === 'nao' ? `Carlos não concordou${a.aval_porque ? `: ${esc(a.aval_porque)}` : ''}` : 'Carlos vai avaliar'}</span>` : ''}</li>`).join('');
+  const nao = [...t.aj].reverse().find(a => a.aval === 'nao');
+  const aviso = nao && souDono() === false ? `<p class="warn">Carlos não concordou com ${descAj(nao)}${nao.aval_porque ? `: ${esc(nao.aval_porque)}` : '.'}</p>` : '';
+  return `${aviso}<details class="ajs"${nao ? ' open' : ''}><summary>Mudado por ${esc(ult.quem)} às ${hora(ult.em)} · ver a sugestão original</summary>${orig.join('')}<ul>${hist}</ul></details>`;
 }
 function formMudar(t) {
   const regra = regraAjuste(t);
@@ -222,18 +224,56 @@ async function ajustar(id) {
     toast(e.negado ? 'Este link não vale mais.' : /nada mudou/.test(e.message) ? 'Nada mudou.' : 'Não salvou: confira a internet e toque de novo.');
   } finally { ocupado--; }
 }
-// aba do Carlos: o que a equipe mudou e o que espera a avaliação dele
-function paraAvaliar() {
-  const l = D.avaliar || [];
-  if (!l.length) return '';
-  return `<section class="emalerta avaliar" id="avaliar"><h2>Para você avaliar<span class="cont">${l.length}</span></h2>${l.map(a => `<div class="av" data-aj="${a.id}"><div><b>${a.lead ? nomeK(a.n || '', a.lead) : esc(a.n || '')}</b><span>${esc(a.quem)}, ${a.data !== D.data ? `${esc(dataCurta(a.data))} ` : ''}${hora(a.em)} · ${descAj(a)}</span>${a.campo === 'm' ? `<details class="ajs"><summary>Ver antes e depois</summary><p><b>Sugerida:</b></p><div class="msg">${esc(a.de || '')}</div><p><b>Nova:</b></p><div class="msg">${esc(a.para)}</div></details>` : ''}<span class="mot">Por quê: ${esc(a.porque)}</span><span class="pd">${esc(a.regra || '')}</span></div><div class="acoes"><button class="link grn" data-aval="ok">Concordo</button><button class="link" data-aval="nao">Não concordo</button></div></div>`).join('')}</section>`;
+// ---------- fila do Carlos (item 3, 10/12): tudo que pede a avaliação dele, num lugar só ----------
+// Entra aqui o que a equipe marcou como pendência: prioridade que baixou, mensagem com valor ou promessa,
+// pedido de avaliação, reagendamento e nota. Concordo / Não concordo; o "não concordo" pede o porquê, que ela vê no cartão.
+let reprovando = null, reprPorque = '';
+const MOTIVOS_NAO = ['Não fale de valor por mensagem', 'Mantenha a prioridade', 'Retome antes dessa data', 'Vamos conversar'];
+const REGRA_MODO = ['reagendar', 'nota'];
+const TIPO_FILA = a => a.campo === 'nivel' ? 'Prioridade' : a.campo === 'm' ? 'Mensagem' : (a.para || '').startsWith('nota') ? 'Nota' : 'Reagendamento';
+function corpoFila(a) {
+  if (a.campo === 'nivel') return `<p class="fx"><span class="de">${esc(rotNivel(a.de))}</span> → <b>${esc(rotNivel(a.para))}</b></p>`;
+  if (a.campo === 'm') return `<details class="ajs" open><summary>Antes e depois</summary><p><b>Sugerida:</b></p><div class="msg">${esc(a.de || '')}</div><p><b>Nova:</b></p><div class="msg">${esc(a.para)}</div></details>`;
+  if ((a.para || '').startsWith('nota')) return `<div class="msg">${esc((a.nota || a.para.replace(/^nota:\s*/, '')) || '—')}</div>${a.volta ? `<p class="fx">Volta ${esc(diaSemana(a.volta))}, ${esc(dataCurta(a.volta))}</p>` : ''}`;
+  const v = (a.para || '').replace('reagendar:', '') || a.volta;
+  return v ? `<p class="fx">Volta <b>${esc(diaSemana(v))}, ${esc(dataCurta(v))}</b>${D?.data ? ` <span class="de">(daqui a ${difDias(v, D.data)} dia${difDias(v, D.data) === 1 ? '' : 's'})</span>` : ''}</p>` : '';
 }
-async function avaliar(id, aval) {
-  try { await rpc('tarefas_avaliar', { p_chave: chave, p_ajuste: id, p_aval: aval }); }
-  catch (e) { toast('Não salvou: confira a internet e toque de novo.'); return; }
+function itemFila(a) {
+  const quando = `${a.data !== D.data ? `${esc(dataCurta(a.data))}, ` : ''}${hora(a.em)}`;
+  const nao = reprovando === a.id;
+  const ok = reprPorque.trim().length >= 5;
+  return `<div class="av" data-aj="${a.id}"><div><span class="tp">${TIPO_FILA(a)}${a.regra && !REGRA_MODO.includes(a.regra) ? ` · ${esc(a.regra)}` : ''}</span><b>${a.lead ? nomeK(a.n || '', a.lead) : esc(a.n || '')}</b><span>${esc(a.quem)}, ${quando}${a.x ? ` · ${esc(a.x)}` : ''}</span>${corpoFila(a)}<span class="mot">Por quê: ${esc(a.porque)}</span></div>${nao
+    ? `<form class="mudarf naof"><label for="naop">Por que não? (ela vai ver no cartão)</label><div class="campo"><input id="naop" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: não mande valor por mensagem, chame para avaliação" value="${esc(reprPorque)}">${MIC('naop')}</div><div class="rapidos">${MOTIVOS_NAO.map(m => `<button type="button" class="mq${reprPorque === m ? ' on' : ''}" data-nmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Não concordo</button><button class="link" type="button" data-a="nao-cancelar">Cancelar</button></div></form>`
+    : `<div class="acoes"><button class="link grn" data-aval="ok">Concordo</button><button class="link" data-aval="nao">Não concordo</button></div>`}</div>`;
+}
+function filaCarlos() {
+  const l = D.avaliar || [], feitas = D.avaliadas || [];
+  let h = `<section class="emalerta avaliar" id="avaliar"><h2>Para você avaliar<span class="cont">${l.length || 'nada'}</span></h2>`;
+  h += l.length ? `<p>Mudanças, notas, valores e reagendamentos que a equipe deixou para você. Do mais antigo para o mais novo.</p>${l.map(itemFila).join('')}` : '<p class="vazio-p">Nada esperando a sua avaliação 🌷</p>';
+  h += '</section>';
+  if (feitas.length) h += `<details class="mais" data-det="avaliadas"${abertos.has('avaliadas') ? ' open' : ''}><summary><span><b>Avaliadas nas últimas horas</b><small>${feitas.length}</small></span><span class="chev">›</span></summary><div class="mais-c"><ul class="avd">${feitas.map(a => `<li><b>${esc(a.n || '')}</b> · ${esc(a.quem)} · ${TIPO_FILA(a).toLowerCase()}<span class="${a.aval === 'ok' ? 'g' : 'r'}">${a.aval === 'ok' ? 'Você concordou' : 'Você não concordou'}${a.aval_em ? `, ${hora(a.aval_em)}` : ''}${a.aval_porque ? `: ${esc(a.aval_porque)}` : ''}</span></li>`).join('')}</ul></div></details>`;
+  return h;
+}
+// chamada curta na aba Equipe quando há fila
+function chamadaFila() {
+  const n = (D.avaliar || []).length;
+  return n ? `<button type="button" class="al al-lil fila-ch" data-vista-c="avaliar"><i></i><div><b>${n} ${n > 1 ? 'itens esperam' : 'item espera'} a sua avaliação</b><span>Toque para ver a fila.</span></div></button>` : '';
+}
+async function avaliar(id, aval, porque) {
+  const corpo = { p_chave: chave, p_ajuste: id, p_aval: aval, ...(porque ? { p_porque: porque } : {}) };
+  let r;
+  try { r = await rpc('tarefas_avaliar', corpo); }
+  catch (e) {
+    // banco ainda sem o "porquê" (migração do item 3 não aplicada): salva a avaliação sem ele
+    if (e.code === 'PGRST202' && porque) { try { delete corpo.p_porque; r = await rpc('tarefas_avaliar', corpo); toast('Avaliação salva. O porquê fica guardado quando o banco for atualizado.'); } catch (x) { toast('Não salvou: confira a internet e toque de novo.'); return; } }
+    else { toast(/porquê/.test(e.message) ? 'Diga o porquê.' : 'Não salvou: confira a internet e toque de novo.'); return; }
+  }
+  const item = (D.avaliar || []).find(a => a.id === id);
   D.avaliar = (D.avaliar || []).filter(a => a.id !== id);
-  for (const p of D.pessoas) for (const t of p.tarefas) for (const a of t.ajustes || []) if (a.id === id) a.aval = aval;
-  redesenhar(); toast(aval === 'ok' ? 'Anotado: você concordou.' : 'Anotado: você não concordou. Vale falar com ela.');
+  if (item) D.avaliadas = [{ ...item, aval, aval_porque: r?.aval_porque ?? porque ?? null, aval_em: r?.aval_em || new Date().toISOString() }, ...(D.avaliadas || [])];
+  for (const p of D.pessoas) for (const t of p.tarefas) for (const a of t.ajustes || []) if (a.id === id) Object.assign(a, { aval, aval_porque: porque || null });
+  reprovando = null; reprPorque = '';
+  redesenhar(); toast(aval === 'ok' ? 'Anotado: você concordou.' : 'Anotado: você não concordou. Ela vê o porquê no cartão.');
 }
 
 // ---------- cartão de tarefa (mesmo desenho do plano original) ----------
@@ -541,11 +581,12 @@ function telaCarlos(p) {
   const kv = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3 && !t.antiga).length;
   const primeiro = al[0];
   const nav = (D.avaliar || []).length;
-  let h = `<h1>Ao vivo</h1><p class="sub">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="sub-l" data-vista-c="equipe">${nav} ${nav > 1 ? "mudanças" : "mudança"} para você avaliar</button>` : ''}${kv ? ` ${kv} pendência${kv > 1 ? 's' : ''} do Kommo parada${kv > 1 ? 's' : ''} há 3 dias ou mais.` : ''}</p>`;
+  let h = `<h1>Ao vivo</h1><p class="sub">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="sub-l" data-vista-c="avaliar">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>` : ''}${kv ? ` ${kv} pendência${kv > 1 ? 's' : ''} do Kommo parada${kv > 1 ? 's' : ''} há 3 dias ou mais.` : ''}</p>`;
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no panorama</button>` : ''}</div></article>`;
   h += IA_LINHA;
-  h += abasHTML(vistaC, [['equipe', 'Equipe'], ['meu', 'Meu dia'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
-  if (vistaC === 'equipe') h += paraAvaliar() + cartas() + resumoDia();
+  h += abasHTML(vistaC, [['avaliar', `Avaliar${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['equipe', 'Equipe'], ['meu', 'Meu dia'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
+  if (vistaC === 'avaliar') h += filaCarlos();
+  if (vistaC === 'equipe') h += chamadaFila() + cartas() + resumoDia();
   if (vistaC === 'meu') h += `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + contadores(p) + listaDoDia(p);
   if (vistaC === 'clinica') {
     const av = avisosFaccia();
@@ -570,7 +611,7 @@ function render() {
     $('nav').innerHTML = ordem.map(x => {
       let s;
       if (x.papel === 'equipe') { const f = faltam(x).length, a = atrasadas(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
-      else { const a = D.pessoas.reduce((n, y) => n + (y.papel === 'equipe' ? atrasadas(y).length : 0), 0); s = a ? `<span class="bad sos">${a} em alerta</span>` : `<span class="bad vivo">ao vivo</span>`; }
+      else { const a = D.pessoas.reduce((n, y) => n + (y.papel === 'equipe' ? atrasadas(y).length : 0), 0); const nf = (D.avaliar || []).length; s = a ? `<span class="bad sos">${a} em alerta</span>` : nf ? `<span class="bad">${nf} para avaliar</span>` : `<span class="bad vivo">ao vivo</span>`; }
       return `<a href="#${x.id}" class="${x.id === aba ? 'on' : ''}"><b>${esc(x.nome)}</b>${s}</a>`;
     }).join('');
   }
@@ -610,7 +651,7 @@ async function carregar(silencioso) {
     else if (!silencioso) toast('Sem conexão. Tentando de novo…');
   }
 }
-const formAberto = () => !!(adiando || mudando || desfazendo);
+const formAberto = () => !!(adiando || mudando || desfazendo || reprovando);
 // O que mudou desde a última leitura, feito por outra pessoa (ou pelo Claude ao gravar o plano).
 const assinatura = t => `${t.estado}|${t.marcado_em || ''}|${(t.ajustes || []).length}|${(t.ajustes || []).map(a => a.aval || '').join('')}|${t.nota || ''}|${JSON.stringify(t.dados).length}`;
 function novidades(velho, novo) {
@@ -636,6 +677,11 @@ function novidades(velho, novo) {
     for (const [q, n] of Object.entries(adiados)) partes.push(`${q} adiou ${n}`);
     const av = (novo.avaliar || []).length - (velho.avaliar || []).length;
     if (av > 0) partes.push(`${av} ${av > 1 ? 'mudanças novas' : 'mudança nova'} para avaliar`);
+  }
+  if (novo.eu.papel !== 'dono') {
+    const avs = new Map(); for (const p of velho.pessoas) for (const t of p.tarefas) for (const a of t.ajustes || []) avs.set(a.id, a.aval || '');
+    const nv = novo.pessoas.flatMap(p => p.tarefas).flatMap(t => t.ajustes || []).filter(a => a.aval && avs.has(a.id) && avs.get(a.id) !== a.aval);
+    if (nv.length) partes.push(nv.some(a => a.aval === 'nao') ? 'o Carlos não concordou com uma mudança sua (veja no cartão)' : `o Carlos concordou com ${nv.length > 1 ? nv.length + ' mudanças suas' : 'uma mudança sua'}`);
   }
   if (chegaram) partes.push(`${chegaram === 1 ? 'Chegou 1 tarefa nova' : `Chegaram ${chegaram} tarefas novas`}`);
   const n = ids.length + sumiram + ((novo.avaliar || []).length !== (velho.avaliar || []).length ? 1 : 0);
@@ -866,7 +912,10 @@ document.addEventListener('click', e => {
     if (a === 'feito-hero') { mudar(id, 'feita'); return; }
     if (a === 'abrir-hero') { if (souDono() && aba === D.eu.id) vistaC = 'meu'; else vista = 'fazer'; abertos.add(id); redesenhar(); document.querySelector(`.task[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   }
-  const avb = e.target.closest('[data-aval]'); if (avb) { avaliar(Number(avb.closest('[data-aj]').dataset.aj), avb.dataset.aval); return; }
+  const avb = e.target.closest('[data-aval]');
+  if (avb) { const id = Number(avb.closest('[data-aj]').dataset.aj); if (avb.dataset.aval === 'nao') { reprovando = id; reprPorque = ''; redesenhar(); setTimeout(() => $('naop')?.focus({ preventScroll: true }), 30); } else avaliar(id, 'ok'); return; }
+  if (a === 'nao-cancelar') { reprovando = null; reprPorque = ''; redesenhar(); return; }
+  const nm = e.target.closest('[data-nmot]'); if (nm) { reprPorque = nm.dataset.nmot; redesenhar(); return; }
   const tk = e.target.closest('.task');
   if (!tk || !D) return;
   const id = Number(tk.dataset.id), [t, p] = acharV(id);
@@ -907,6 +956,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'dtv') { dataVolta = e.target.value || null; if (dataVolta) { voltaEm = 0; render(); } return; }
   if (e.target.id === 'nota') { notaAdiar = e.target.value; const f = e.target.closest('form'); if (f) f.querySelector('[type=submit]').disabled = motivo.trim().length < 3 || notaAdiar.trim().length < 3; return; }
+  if (e.target.id === 'naop') { reprPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = reprPorque.trim().length < 5; return; }
   if (e.target.id === 'desp') { desPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = desPorque.trim().length < 5; return; }
   const mf = e.target.closest?.('.mudarf');
   if (mf) {
@@ -924,6 +974,8 @@ document.addEventListener('input', e => {
   e.target.closest('form').querySelector('[type=submit]').disabled = motivo.trim().length < 3;
 });
 document.addEventListener('submit', e => {
+  const nf = e.target.closest('.naof');
+  if (nf) { e.preventDefault(); if (!nf.querySelector('[type=submit]').disabled) avaliar(Number(nf.closest('[data-aj]').dataset.aj), 'nao', reprPorque.trim()); return; }
   const df = e.target.closest('.desfazerf');
   if (df) { e.preventDefault(); if (!df.querySelector('[type=submit]').disabled) desfazerItem(Number(df.closest('.task').dataset.id)); return; }
   const mf = e.target.closest('.mudarf');
