@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 27;
+const VERSAO = 28;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -576,10 +576,13 @@ function resumoTopo(p) {
   if (at) partes.push(n(pl(at, 'atrasada', 'atrasadas'), 'atrasadas', 'r'));
   if (esp) partes.push(n(`${esp} esperando resposta`, 'responder', 'r'));
   if (fz.length) partes.push(n(fim ? pl(fz.length, 'esquecida', 'esquecidas') : `${fz.length} para fazer`, ir, fim ? 'r' : ''));
+  const kh = p.papel === 'dono' ? 0 : kommoHoje(p).length;
+  if (kh) partes.push(`<button type="button" class="rs-n" data-pv-ir="hoje">${kh} do Kommo vence${kh > 1 ? 'm' : ''} hoje</button>`);
   if (pe) partes.push(n(`${pe} pode${pe > 1 ? 'm' : ''} esperar`, 'semana'));
   const lista1 = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
   const feito = [fe && pl(fe, 'feita', 'feitas'), ad && pl(ad, 'adiada', 'adiadas')].filter(Boolean).join(', ');
-  const frase1 = lista1 ? `${lista1}.` : '<span class="g">Tudo resolvido.</span>';
+  // "Tudo resolvido" só depois de conferir o Kommo (regra de 10/12)
+  const frase1 = lista1 ? `${lista1}.` : `<span class="g">${p.papel === 'dono' || kommoLido() ? 'Tudo resolvido.' : 'Plano feito. Conferindo o Kommo…'}</span>`;
   return `<p class="rtopo">${frase1}${feito ? ` <span class="rs-f">${feito}.</span>` : ''}</p>`;
 }
 
