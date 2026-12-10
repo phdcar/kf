@@ -227,8 +227,21 @@ function pendDe(p) {
   const it = F?.pendencias?.itens || [];
   return p.papel === 'dono' ? it : it.filter(t => t.dono === p.id);
 }
+// ---------- avisos do Faccia de hoje (só leitura): sem pagamento e tipo que mudou ----------
+const hAg = a => a.h.replace(':00', 'h').replace(':', 'h');
+function avisosFaccia() {
+  if (!F?.agenda) return [];
+  const out = [];
+  for (const a of F.agenda.itens.filter(a => a.dia === F.agenda.hoje && a.p && a.p !== 'Reserva' && !['atendida', 'faltou'].includes(a.st))) {
+    if (a.antes) out.push({ c: 'amb', n: `${a.p}: ${a.antes} virou ${a.tipo}`, x: `Hoje às ${hAg(a)}. Conferir orçamento e pagamento no Faccia antes do atendimento.` });
+    if (a.tipo === '1ª consulta' && a.pg !== 'paga') out.push({ c: 'red', n: `${a.p}: 1ª consulta sem pagamento`, x: `Hoje às ${hAg(a)}. A consulta é paga antes; conferir no Faccia.` });
+    else if (a.pg === 'a receber' || a.pg === 'parcial') out.push({ c: 'amb', n: `${a.p}: pagamento ${a.pg === 'parcial' ? 'parcial' : 'pendente'}`, x: `${a.tipo} hoje às ${hAg(a)}. Conferir no Faccia.` });
+  }
+  return out;
+}
 function alertasDe(p) {
   const al = [...(p.plano?.alertas || [])];
+  if (CONFIRMA.includes(p.id)) al.push(...avisosFaccia());
   const velhas = pendDe(p).filter(t => t.atraso >= 3 && !t.antiga).sort((a, b) => b.atraso - a.atraso);
   if (velhas.length) al.push({ c: 'red', n: `${velhas.length} pendência${velhas.length > 1 ? 's' : ''} do Kommo parada${velhas.length > 1 ? 's' : ''} há 3 dias ou mais`, x: (() => { const nm = velhas.map(t => t.lead ? t.lead.nome : '').filter(n => n && !/^(auto)?lead[: #]/i.test(n)); return nm.length ? nm.slice(0, 3).join(', ') + (velhas.length > 3 ? ' e outras. Veja no Panorama.' : '.') : 'Veja quem está esperando no Panorama.'; })(), go: 'panorama' });
   return al;
@@ -366,6 +379,26 @@ function cartas() {
       <div class="cl">${at ? `<span class="r">${at} atrasada${at > 1 ? 's' : ''}</span>` : '<span>em dia</span>'}${ts.some(t => t.obrig) ? ` · <span class="${ob ? 'r' : 'g'}">${ob ? `dia não encerrado (${ob})` : 'obrigatórias feitas'}</span>` : ''}${F?.pendencias ? ` · Kommo ${k.length}${ka ? ` (<span class="r">${ka} atrasada${ka > 1 ? 's' : ''}</span>)` : ''}` : ''}</div></a>`;
   }).join('')}</div>`;
 }
+// ---------- resumo do fim do dia: só na aba do Carlos (Carlos, 10/12) ----------
+function resumoDia() {
+  const eq = D.pessoas.filter(p => p.papel === 'equipe');
+  const fim = diaEncerrado();
+  const blocos = eq.map(p => {
+    const ts = lista(p);
+    if (!ts.length) return `<div class="rs"><b>${esc(p.nome)}</b><p>Sem plano gravado.</p></div>`;
+    const fe = ts.filter(t => t.estado === 'feita'), ad = ts.filter(t => t.estado === 'adiada'), ab = ts.filter(aberta);
+    const ob = ts.filter(t => t.obrig && t.estado !== 'feita');
+    const nomes = l => l.slice(0, 6).map(t => esc(t.n)).join(', ') + (l.length > 6 ? ` e mais ${l.length - 6}` : '');
+    let h = `<div class="rs"><b>${esc(p.nome)}</b><p>${fe.length} feita${fe.length === 1 ? '' : 's'}, ${ad.length} adiada${ad.length === 1 ? '' : 's'}, ${ab.length} ${fim ? (ab.length === 1 ? 'esquecida' : 'esquecidas') : 'em aberto'}. ${ob.length ? `<span class="r">Dia não encerrado: ${nomes(ob)}.</span>` : ts.some(t => t.obrig) ? 'Obrigatórias feitas.' : ''}</p>`;
+    if (ad.length) h += `<ul>${ad.map(t => `<li>${esc(t.n)}<span class="mot">${esc(t.raw.motivo || '')}</span></li>`).join('')}</ul>`;
+    if (fim && ab.length) h += `<p class="r">Ficaram sem marcar: ${nomes(ab)}.</p>`;
+    return h + '</div>';
+  });
+  const av = avisosFaccia();
+  const ka = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3 && !t.antiga).length;
+  const extra = [av.length ? `${av.length} aviso${av.length > 1 ? 's' : ''} do Faccia hoje` : '', ka ? `${ka} pendência${ka > 1 ? 's' : ''} do Kommo parada${ka > 1 ? 's' : ''} há 3 dias ou mais` : ''].filter(Boolean).join(' · ');
+  return `<details class="mais resumo" data-det="resumo"${fim || abertos.has('resumo') ? ' open' : ''}><summary><span><b>${fim ? 'Resumo do dia' : 'Resumo até agora'}</b><small>Só você vê</small></span><span class="chev">›</span></summary><div class="mais-c">${blocos.join('')}${extra ? `<p class="nota-f">${extra}.</p>` : ''}</div></details>`;
+}
 function feitoHoje() {
   const ev = D.pessoas.filter(p => p.papel === 'equipe').flatMap(p => p.tarefas.filter(t => t.marcado_em).map(t => [t, p])).sort((a, b) => b[0].marcado_em.localeCompare(a[0].marcado_em));
   if (!ev.length) return '<p>Nada marcado ainda.</p>';
@@ -380,9 +413,11 @@ function telaCarlos(p) {
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no panorama</button>` : ''}</div></article>`;
   h += IA_LINHA;
   h += abasHTML(vistaC, [['equipe', 'Equipe'], ['meu', 'Meu dia'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
-  if (vistaC === 'equipe') h += cartas();
+  if (vistaC === 'equipe') h += cartas() + resumoDia();
   if (vistaC === 'meu') h += `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + contadores(p) + listaDoDia(p);
   if (vistaC === 'clinica') {
+    const av = avisosFaccia();
+    if (av.length) h += `<section class="emalerta"><h2>Faccia hoje<span class="cont">${av.length}</span></h2>${av.map(a => `<div class="al al-${a.c}"><i></i><div><b>${esc(a.n)}</b><span>${esc(a.x)}</span></div></div>`).join('')}</section>`;
     h += `<section><h2>Na clínica hoje<span class="cont">Faccia, só leitura</span></h2>${agendaHoje()}</section>`;
     h += `<section><h2>Feito hoje pela equipe</h2>${feitoHoje()}</section>`;
   }
