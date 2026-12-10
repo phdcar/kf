@@ -5,12 +5,14 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 24;
+const VERSAO = 26;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MIC = id => `<button type="button" class="mic" data-mic="${id}" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>`;
 const MOTIVOS = ['Pediu um tempo', 'Aguarda a paciente', 'Sem resposta', 'Sem horário livre'];
+// motivos da Deise (pacientes da casa): retorno, recorrência, rechamada e resgate
+const MOTIVOS_CASA = ['Pediu um tempo', 'Sem resposta', 'Sem horário na agenda', 'Ainda não é a hora', 'Aguarda a Dra. Kamila'];
 const PEDIU_TEMPO = /(pediu|preciso|precisa|quer) (de )?(um )?tempo|vou pensar|vai pensar|entr[ao] em contato|te (aviso|chamo|retorno)|mais (pra|para) frente|o mais breve/i;
 const VOLTAS = [[1, 'Amanhã'], [2, 'Em 2 dias'], [7, 'Em 1 semana']];
 const diaVolta = (base, n) => { const d = new Date(base + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -56,7 +58,7 @@ let D = null;            // resposta de tarefas_abrir
 let F = null, fontesEm = 0;  // agenda do Faccia e pendências do Kommo
 let aba = null, vista = 'fazer', vistaC = 'equipe', pv = 'atr';
 const abertos = new Set();
-let adiando = null, motivo = '', voltaEm = 1, dataVolta = null, modoAdiar = 'adiar', notaAdiar = '', pendAdiar = true;
+let adiando = null, motivo = '', voltaEm = 1, dataVolta = null, modoAdiar = 'adiar', notaAdiar = '', pendAdiar = true, sugAdiar = '';
 // mudar o que o sistema sugeriu (Carlos, 10/12): prioridade ou mensagem, sempre com o porquê
 let mudando = null, mudCampo = 'nivel', mudValor = '', mudPorque = '', mudPedir = false;
 let desfazendo = null, desPorque = '';
@@ -129,15 +131,20 @@ function vis(t, p) {
   const nivelSug = d.nivel || NIVEL_COR[g.c] || 'hoje';
   const aj = t.ajustes || [], ult = c => [...aj].reverse().find(a => a.campo === c);
   const an = ult('nivel'), am = ult('m');
-  return { ...d, id: t.id, raw: t, estado: t.estado, atraso, obrig: t.obrigatoria, nivel: an ? an.para : nivelSug, m: am ? am.para : d.m, nivelSug, mSug: d.m, aj, tema: g.l || '' };
+  const v = { ...d, id: t.id, raw: t, estado: t.estado, atraso, obrig: t.obrigatoria, nivel: an ? an.para : nivelSug, m: am ? am.para : d.m, nivelSug, mSug: d.m, aj, tema: g.l || '' };
+  v.ct = CASA.includes(p.id) ? tipoCasa(v) : null;
+  return v;
 }
 const lista = p => p.tarefas.map(t => vis(t, p));
 const aberta = t => t.estado === 'aberta';
 // Ordem fixa (Carlos, 10/12): urgente (confirmações) > respostas às pacientes > o resto, mantendo a ordem do plano.
+// Deise (Carlos, 10/12: "Renata lida com leads, Deise com pacientes da casa"): confirmações > comece > retorno >
+// recorrência > rechamada > resgate > o resto. A Renata segue: confirmações > comece > respostas > o resto.
 const RESP = ['comece', 'responder', 'primeira'];
-const rank = t => /confirm/i.test(`${t.raw.grupo} ${t.raw.k} ${t.x || ''}`) ? 0 : t.raw.grupo === 'comece' ? 1 : RESP.includes(t.raw.grupo) ? 2 : 3;
-// Chance de agendar (regra aprovada pelo Carlos em 10/12): leads com nota maior sobem dentro da mesma faixa.
-const porNota = (a, b) => (notaLead(b)?.total ?? -1) - (notaLead(a)?.total ?? -1);
+const rank = t => /confirm/i.test(`${t.raw.grupo} ${t.raw.k} ${t.x || ''}`) ? 0 : t.raw.grupo === 'comece' ? 1 : t.ct ? TIPO_CASA[t.ct][3] : RESP.includes(t.raw.grupo) ? 2 : 6;
+// Chance de agendar (leads da Renata, aprovada em 10/12) ou chance de voltar (pacientes da Deise): nota maior sobe na mesma faixa.
+const notaDe = t => notaLead(t) || notaCasa(t);
+const porNota = (a, b) => (notaDe(b)?.total ?? -1) - (notaDe(a)?.total ?? -1);
 const doGrupo = (ts, g) => ts.filter(t => !t.obrig && g.f(t)).map((t, i) => [t, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || porNota(a[0], b[0]) || a[1] - b[1]).map(x => x[0]);
 const faltam = p => lista(p).filter(t => (t.obrig || t.nivel !== 'semana') && aberta(t));
 const atrasadas = p => lista(p).filter(t => t.atraso && aberta(t));
@@ -174,6 +181,96 @@ function notaLead(t) {
   if (n.freio) { total = 0; partes.push([String(n.freio), 0]); }
   return { total, partes, origem: o, faixa: total >= 65 ? 'grn' : total >= 40 ? 'amb' : 'brn' };
 }
+
+// ---------- pacientes da casa (Deise, Carlos 10/12): retorno, recorrência, rechamada e resgate ----------
+// A Deise não recebe a fila de leads. Na lista dela entram pacientes que já vieram à clínica; o Faccia tem o histórico.
+// dados.casa vem do Faccia na hora de montar o plano (nada disso fica no repositório):
+// { tipo: 'retorno'|'recorrencia'|'rechamada'|'resgate', procedimento, ultima: 'AAAA-MM-DD' (última visita), visitas,
+//   intervalo: dias entre visitas para esse procedimento, saldo: tem saldo ou pacote para usar, orcamento: aprovado e não feito,
+//   respondeu: ISO da última mensagem dela, bairro, casa_bairro: bairro 🏠, freio: 'Mudou de cidade' ... (vai para o fim) }
+// Chance de voltar (proposta, até 100): momento até 35 · vínculo (visitas) até 20 · saldo 20 ou orçamento 15 · resposta até 15 · 🏠 10.
+const CASA = ['deise'];
+// tipo: [rótulo, cor, intervalo padrão em dias, ordem na fila]
+const TIPO_CASA = { retorno: ['Retorno', 'lil', 30, 2], recorrencia: ['Recorrência', 'grn', 120, 3], rechamada: ['Rechamada', 'amb', 90, 4], resgate: ['Resgate', 'brn', 180, 5] };
+const normTxt = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function tipoCasa(t) {
+  const k = normTxt(t.casa?.tipo);
+  if (TIPO_CASA[k]) return k;
+  const g = t.raw?.grupo;
+  if (g === 'acompanhar') return 'retorno';
+  if (g === 'reativar') return 'resgate';
+  const s = normTxt(`${t.x || ''} ${t.tema || ''} ${t.raw?.k || ''}`);
+  if (/recorr/.test(s)) return 'recorrencia';
+  if (/recham/.test(s)) return 'rechamada';
+  if (/resgat|reativ/.test(s)) return 'resgate';
+  if (/retorno/.test(s)) return 'retorno';
+  return null;
+}
+const haQuanto = d => d >= 60 ? `${Math.round(d / 30)} meses` : d === 1 ? '1 dia' : `${d} dias`;
+function notaCasa(t) {
+  const c = t.casa;
+  if (!c || typeof c !== 'object' || !D) return null;
+  const tp = TIPO_CASA[t.ct] || null, partes = [];
+  const iv = Number(c.intervalo) || (tp ? tp[2] : 0);
+  let mom = 0, mt = 'sem data da última visita';
+  if (c.ultima) {
+    const d = Math.max(0, difDias(D.hoje, String(c.ultima).slice(0, 10))), r = iv ? d / iv : 0, q = haQuanto(d);
+    if (!iv) { mom = 10; mt = `última visita há ${q}`; }
+    else if (r < 0.75) { mom = 5; mt = `ainda cedo (${q} de ${iv} dias)`; }
+    else if (r < 0.9) { mom = 20; mt = `chegando a hora (${q})`; }
+    else if (r <= 1.3) { mom = 35; mt = `na hora certa (${q})`; }
+    else if (r <= 2) { mom = 25; mt = `passou da hora (${q})`; }
+    else { mom = 10; mt = `sem vir há ${q}`; }
+  }
+  partes.push([mt, mom]);
+  const v = Number(c.visitas) || 0;
+  if (v) partes.push([`${v} visita${v > 1 ? 's' : ''}`, v >= 5 ? 20 : v >= 3 ? 15 : v === 2 ? 10 : 5]);
+  if (c.saldo) partes.push(['tem saldo para usar', 20]);
+  else if (c.orcamento) partes.push(['orçamento aprovado', 15]);
+  if (c.respondeu) {
+    const h = (Date.now() - Date.parse(c.respondeu)) / 36e5;
+    if (h >= 0 && h <= 24) partes.push(['respondeu nas últimas 24h', 15]);
+    else if (h <= 48) partes.push(['respondeu há 1 a 2 dias', 10]);
+    else if (h > 48) partes.push(['sem resposta há mais de 2 dias', 3]);
+  }
+  if (c.casa_bairro && c.bairro) partes.push([`🏠 ${c.bairro}`, 10]);
+  let total = Math.max(0, Math.min(100, partes.reduce((a, [, x]) => a + x, 0)));
+  if (c.freio) { total = 0; partes.push([String(c.freio), 0]); }
+  return { total, partes, rot: 'Chance de voltar', faixa: total >= 65 ? 'grn' : total >= 40 ? 'amb' : 'brn' };
+}
+// linha curta do Faccia no cartão: última visita, quantas vezes veio, procedimento, saldo ou orçamento
+function linhaCasa(t) {
+  const c = t.casa; if (!c || typeof c !== 'object') return '';
+  const p = [];
+  if (c.ultima && D) { const u = String(c.ultima).slice(0, 10); p.push(`Última visita ${dataCurta(u)}/${u.slice(2, 4)} (há ${haQuanto(Math.max(0, difDias(D.hoje, u)))})`); }
+  if (c.visitas) p.push(`${c.visitas} visita${c.visitas > 1 ? 's' : ''}`);
+  if (c.procedimento) p.push(String(c.procedimento));
+  if (c.saldo) p.push('tem saldo');
+  else if (c.orcamento) p.push('orçamento aprovado');
+  return p.length ? `<p class="casa-i">Faccia: ${esc(p.join(' · '))}</p>` : '';
+}
+// agenda do Faccia (só leitura) de um dia, para a Deise ver antes de sugerir horário
+const agMax = () => F?.agenda ? diaVolta(F.agenda.hoje, 7) : null;
+function agendaDia(dia) {
+  if (!F?.agenda) return `<p class="ag-dia">${esc(F?.agendaErro || 'Lendo a agenda do Faccia…')}</p>`;
+  if (dia > agMax()) return `<p class="ag-dia">A agenda do Faccia aparece aqui só até ${esc(diaSemana(agMax()))}, ${esc(dataCurta(agMax()))}. Para ${esc(dataCurta(dia))}, confira no Faccia.</p>`;
+  const it = F.agenda.itens.filter(a => a.dia === dia);
+  if (!it.length) return `<p class="ag-dia">Faccia, ${esc(diaSemana(dia))} ${esc(dataCurta(dia))}: nada marcado ainda.</p>`;
+  return `<div class="ag-dia"><p>Faccia, ${esc(diaSemana(dia))} ${esc(dataCurta(dia))}: ${it.length} marcado${it.length > 1 ? 's' : ''} (só leitura)</p><ul>${it.map(a => `<li><time>${esc(a.h)}${a.fim ? '–' + esc(a.fim) : ''}</time> ${esc(a.p === 'Reserva' ? 'Reserva' : a.tipo)}</li>`).join('')}</ul></div>`;
+}
+// no histórico: o que o Faccia mostra dela (próximos 7 dias) e os dados da casa vindos do plano
+const tokens = n => normTxt(String(n || '').replace(/\s*\(.*?\)\s*/g, ' ')).split(/\s+/).filter(x => x.length > 1 && !['da', 'de', 'do', 'das', 'dos'].includes(x));
+const mesmoNome = (a, b) => { const x = tokens(a), y = tokens(b); if (!x.length || !y.length) return false; const [m, M] = x.length <= y.length ? [x, y] : [y, x]; return m.every(w => M.includes(w)); };
+function facciaDe(n) {
+  if (!ehPaciente(n)) return '';
+  let h = '';
+  if (F?.agenda) {
+    const ag = F.agenda.itens.filter(a => a.p && mesmoNome(a.p, n));
+    h += ag.length ? `<p class="hist-fac"><b>No Faccia:</b> ${ag.slice(0, 3).map(a => `${esc(a.dia === F.agenda.hoje ? 'hoje' : diaSemana(a.dia) + ' ' + dataCurta(a.dia))} às ${esc(a.h)}, ${esc(a.tipo)}${a.st ? ` (${esc(a.st)})` : ''}`).join(' · ')}</p>` : `<p class="hist-fac"><b>No Faccia:</b> nada marcado até ${esc(dataCurta(agMax()))}.</p>`;
+  }
+  for (const p of D?.pessoas || []) for (const t of p.tarefas) if (t.dados?.casa && mesmoNome(t.dados.n, n)) { const l = linhaCasa({ casa: t.dados.casa }); if (l) return h + l; }
+  return h;
+}
 // objeção que ela falou: a do plano (dados.obj) ou a que aparece no que ela disse; textos só da base aprovada (objecoes.js)
 function objecaoDe(t) {
   const lista = window.OBJECOES || [];
@@ -196,9 +293,9 @@ function blocoObjecao(t) {
   return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p><p class="obj-c">${esc(o.conduta)}</p><ul class="if">${ab}</ul>${o.nao_diga ? `<p class="warn">Não diga: ${esc(Array.isArray(o.nao_diga) ? o.nao_diga.join(' · ') : o.nao_diga)}</p>` : ''}</div>`;
 }
 function blocoNota(t) {
-  const r = notaLead(t);
+  const r = notaDe(t);
   if (!r) return '';
-  return `<div class="nota-l"><span class="tag c-${r.faixa}">Chance de agendar ${r.total}</span><span class="nota-p">${r.partes.map(([l, v]) => `${esc(l)} <b>${v > 0 ? '+' : ''}${v}</b>`).join(' · ')}</span></div>`;
+  return `<div class="nota-l"><span class="tag c-${r.faixa}">${r.rot || 'Chance de agendar'} ${r.total}</span><span class="nota-p">${r.partes.map(([l, v]) => `${esc(l)} <b>${v > 0 ? '+' : ''}${v}</b>`).join(' · ')}</span></div>`;
 }
 
 // ---------- tocar no nome abre a conversa no Kommo (Carlos, 10/12) ----------
@@ -224,7 +321,7 @@ function abrirHist(lead, n) {
   histAtual = { lead, n };
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
   $('hh').textContent = n || 'Histórico';
-  $('histc').innerHTML = `<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div>`;
+  $('histc').innerHTML = `<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div>`;
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
   const eu = ++histCtl;
@@ -396,11 +493,13 @@ function tarefa(t, c, p) {
   const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
   let b = '';
   const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
-  const nl = notaLead(t);
+  const nl = notaLead(t), nc = nl ? null : notaCasa(t);
   if (nl) { chips.unshift(`<span class="tag c-${nl.origem[2]}">${esc(nl.origem[0])}</span>`); if (t.nota.casa && t.nota.bairro && !chips.some(c => c.includes('🏠'))) chips.push(`<span class="tag c-grn">🏠 Prioridade · ${esc(t.nota.bairro)}</span>`); }
+  if (t.ct) { const tp = TIPO_CASA[t.ct]; chips.unshift(`<span class="tag c-${tp[1]}">${tp[0]}</span>`); if (t.casa?.casa_bairro && t.casa.bairro && !chips.some(c => c.includes('🏠'))) chips.push(`<span class="tag c-grn">🏠 Prioridade · ${esc(t.casa.bairro)}</span>`); }
   if (t.tema && !t.atraso) chips.unshift(`<span class="tag c-brn">${esc(t.tema)}</span>`);
   b += chips.length ? `<div class="tags">${chips.join('')}</div>` : '';
   b += blocoNota(t);
+  b += linhaCasa(t);
   b += t.s ? `<p class="said">${esc(t.s)}</p>` : '';
   b += t.i ? `<p class="note">${esc(t.i)}</p>` : '';
   if (t.m) b += `<div class="msg" data-txt>${esc(t.m)}</div>`;
@@ -420,25 +519,32 @@ function tarefa(t, c, p) {
   if (!feita) b += blocoObjecao(t);
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
-  if (marca && adiando === t.id) b += formAdiar(t);
+  if (marca && adiando === t.id) b += formAdiar(t, p);
   if (marca && mudando === t.id) b += formMudar(t);
   if (desfaz && desfazendo === t.id) b += formDesfazer(t, p);
-  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca || desfaz ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${nl ? `<span class="nota-x c-${nl.faixa}">${nl.total}</span>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
+  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca || desfaz ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${nl || nc ? `<span class="nota-x c-${(nl || nc).faixa}">${(nl || nc).total}</span>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
 }
 
 // ---------- adiar, reagendar ou criar nota (itens 2 e 5): a data escolhida no calendário traz a tarefa de volta ----------
 // No dia escolhido ela entra em "Agora" como combinada para hoje (com o porquê e a nota) e chega um aviso no celular às 9h.
-function formAdiar(t) {
+function formAdiar(t, p) {
   const v = dataVolta || diaVolta(D.data, voltaEm), n = difDias(v, D.data);
+  const casa = CASA.includes(p?.id), mots = casa ? MOTIVOS_CASA : MOTIVOS;
   const rot = { adiar: 'Adiar', reagendar: 'Reagendar', nota: 'Criar nota' }[modoAdiar];
   const ok = motivo.trim().length >= 3 && (modoAdiar !== 'nota' || notaAdiar.trim().length >= 3);
   let h = `<form class="adiar"><label>O que fazer?</label><div class="rapidos">${[['adiar', 'Só adiar'], ['reagendar', 'Reagendar'], ['nota', 'Criar nota']].map(([m, l]) => `<button type="button" class="mq${modoAdiar === m ? ' on' : ''}" data-modo="${m}">${l}</button>`).join('')}</div>`;
   h += `<label>Volta quando?</label><div class="rapidos">${VOLTAS.map(([d, l]) => `<button type="button" class="mq${!dataVolta && voltaEm === d ? ' on' : ''}" data-volta="${d}">${l}</button>`).join('')}</div>`;
   h += `<label for="dtv" class="sub-lb">ou escolha no calendário (até 60 dias)</label><div class="campo cal${dataVolta ? ' on' : ''}"><input type="date" id="dtv" min="${diaVolta(D.data, 1)}" max="${diaVolta(D.data, 60)}" value="${esc(dataVolta || '')}"></div>`;
   h += `<p class="volta-em">Volta <b>${esc(diaSemana(v))}, ${esc(dataCurta(v))}</b>${n > 1 ? ` (daqui a ${n} dias)` : ' (amanhã)'}. Nesse dia aparece em Agora, com o porquê${modoAdiar === 'nota' ? ' e a nota' : ''}, e chega um aviso no celular.</p>`;
+  // Deise: vê a agenda do Faccia do dia escolhido e pode deixar um horário para sugerir à paciente. A página não mexe na agenda.
+  if (casa && modoAdiar !== 'adiar') {
+    h += agendaDia(v);
+    if (t.ct === 'resgate') h += `<p class="nota-f">Resgate: na primeira mensagem, sem sugerir horário nem preço.</p>`;
+    else h += `<label for="sug">Horário para sugerir à paciente (opcional)</label><div class="campo"><input id="sug" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Ex.: qui 14h ou sex de manhã" value="${esc(sugAdiar)}">${MIC('sug')}</div><p class="nota-f">É só uma sugestão: volta junto com a tarefa. Marcar ou mudar a agenda continua no Faccia.</p>`;
+  }
   if (modoAdiar === 'nota') h += `<label for="nota">Nota para o retorno</label><div class="campo"><textarea id="nota" rows="3" maxlength="500" placeholder="O que lembrar na hora de retornar">${esc(notaAdiar)}</textarea>${MIC('nota')}</div>`;
   if (modoAdiar !== 'adiar') h += `<label>Gerar pendência para o Carlos?</label><div class="rapidos"><button type="button" class="mq${pendAdiar ? ' on' : ''}" data-pend="1">Sim, para ele avaliar</button><button type="button" class="mq${!pendAdiar ? ' on' : ''}" data-pend="0">Não</button></div>`;
-  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
+  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${casa ? 'Ex.: ela pediu para falar depois do dia 15' : 'Ex.: ela pediu para falar amanhã'}" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${mots.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
   return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>${rot}</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
 }
 // combinadas para os próximos dias (adiadas, reagendadas e notas que ainda vão voltar)
@@ -1096,7 +1202,7 @@ document.addEventListener('click', e => {
   const mo = e.target.closest('[data-modo]'); if (mo) { modoAdiar = mo.dataset.modo; render(); return; }
   const pd = e.target.closest('[data-pend]'); if (pd) { pendAdiar = pd.dataset.pend === '1'; render(); return; }
   const mtv = e.target.closest('[data-mot]'); if (mtv) { motivo = mtv.dataset.mot; render(); return; }
-  if (a === 'adiar') { adiando = id; voltaEm = 1; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = ''; pendAdiar = true; motivo = PEDIU_TEMPO.test(`${t.s || ''} ${t.x || ''} ${t.i || ''}`) ? 'Pediu um tempo' : ''; abertos.add(id); render(); return; }
+  if (a === 'adiar') { adiando = id; voltaEm = 1; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = ''; pendAdiar = true; sugAdiar = ''; motivo = PEDIU_TEMPO.test(`${t.s || ''} ${t.x || ''} ${t.i || ''}`) ? 'Pediu um tempo' : ''; abertos.add(id); render(); return; }
   if (a === 'cancelar') { adiando = null; motivo = ''; render(); return; }
   if (a === 'hoje') { mudar(id, 'aberta'); return; }
   if (a === 'mudar') { mudando = id; adiando = null; mudCampo = t.atraso ? 'm' : 'nivel'; mudValor = mudCampo === 'm' ? (t.m || '') : ''; mudPorque = ''; mudPedir = false; abertos.add(id); render(); return; }
@@ -1118,6 +1224,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'dtv') { const v = e.target.value || null; if (v && (v < diaVolta(D.data, 1) || v > diaVolta(D.data, 60))) { toast('Escolha uma data de amanhã até 60 dias.'); return; } dataVolta = v; if (dataVolta) { voltaEm = 0; render(); } return; }
   if (e.target.id === 'nota') { notaAdiar = e.target.value; const f = e.target.closest('form'); if (f) f.querySelector('[type=submit]').disabled = motivo.trim().length < 3 || notaAdiar.trim().length < 3; return; }
+  if (e.target.id === 'sug') { sugAdiar = e.target.value; return; }
   if (e.target.id === 'naop') { reprPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = reprPorque.trim().length < 5; return; }
   if (e.target.id === 'desp') { desPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = desPorque.trim().length < 5; return; }
   const mf = e.target.closest?.('.mudarf');
@@ -1149,10 +1256,13 @@ document.addEventListener('submit', e => {
   const id = Number(f.closest('.task').dataset.id), m = motivo.trim();
   if (m.length < 3) return;
   const v = dataVolta || diaVolta(D.data, voltaEm);
-  const nt = modoAdiar === 'nota' ? notaAdiar.trim() : '';
-  if (modoAdiar === 'nota' && nt.length < 3) return;
+  const nt0 = modoAdiar === 'nota' ? notaAdiar.trim() : '';
+  if (modoAdiar === 'nota' && nt0.length < 3) return;
+  // horário sugerido pela Deise vai junto na nota (a agenda do Faccia não é mexida por aqui)
+  const sg = modoAdiar !== 'adiar' && $('sug') ? sugAdiar.trim() : '';
+  const nt = sg ? `Sugerir ${sg}${nt0 ? ' · ' + nt0 : ''}` : nt0;
   const modo = modoAdiar, pend = modo !== 'adiar' ? pendAdiar : null;
-  adiando = null; motivo = ''; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = ''; pendAdiar = true;
+  adiando = null; motivo = ''; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = ''; pendAdiar = true; sugAdiar = '';
   mudar(id, 'adiada', m, false, v, nt, modo, pend);
 });
 
