@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 32;
+const VERSAO = 33;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -69,7 +69,11 @@ let vendoAj = null;  // gaveta com a sugestão original e o porquê de cada muda
 const MOTIVOS_DES = ['Marquei por engano', 'Ainda não fiz', 'Ela não respondeu'];
 let ocupado = 0, ultimaCarga = 0;
 
+// texto escrito pela equipe (porquê, motivo, nota, mensagem) sai com a primeira letra maiúscula e sem espaços sobrando
+const caprichar = x => { const s = String(x).replace(/[ \t]+/g, ' ').replace(/ +([,.;:!?])/g, '$1').trim(); return s ? s[0].toLocaleUpperCase('pt-BR') + s.slice(1) : s; };
 async function rpc(fn, body) {
+  if (body) for (const k of ['p_porque', 'p_motivo', 'p_nota']) if (typeof body[k] === 'string') body[k] = caprichar(body[k]);
+  if (body && body.p_campo === 'm' && typeof body.p_valor === 'string') body.p_valor = caprichar(body.p_valor);
   const r = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, {
     method: 'POST',
     headers: { apikey: CFG.key, 'Content-Type': 'application/json' },
@@ -122,7 +126,7 @@ function diaEncerrado() {
 const NIVEL_COR = { red: 'agora', lil: 'hoje', amb: 'hoje', grn: 'semana', brn: 'semana' };
 const GRUPOS = [
   { id: 'atrasadas', l: 'Atrasadas', c: 'red', d: 'Eram para ontem ou antes. Resolva primeiro.', f: t => t.atraso },
-  { id: 'recebidas', l: 'Recebidas', c: 'lil', d: 'Mandadas para você hoje, com quem mandou e o porquê.', f: t => !t.atraso && t.rec },
+  { id: 'recebidas', l: 'Recebidas', c: 'lil', d: 'Transferidas para você hoje, com quem transferiu e o porquê.', f: t => !t.atraso && t.rec },
   { id: 'agora', l: 'Agora', c: 'red', d: 'Não pode esperar.', f: t => !t.atraso && !t.rec && t.nivel === 'agora' },
   { id: 'hoje', l: 'Ainda hoje', c: 'amb', d: 'Antes de encerrar o dia.', f: t => !t.atraso && !t.rec && t.nivel === 'hoje' },
   { id: 'semana', l: 'Pode esperar', c: 'grn', d: 'Para esta semana, quando sobrar tempo.', f: t => !t.atraso && !t.rec && t.nivel === 'semana' },
@@ -131,8 +135,19 @@ const grupoId = id => GRUPOS.find(g => g.id === id);
 const pessoa = id => D.pessoas.find(p => p.id === id);
 const souDono = () => D.eu.papel === 'dono';
 const podeMarcar = p => p.id === D.eu.id;
+// nome de pessoa com a inicial maiúscula em cada palavra, menos de, da, do, das, dos, e (Carlos, 10/12)
+const PARTICULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'di', 'du', 'del', 'van', 'von']);
+function nomeBonito(n) {
+  const s = String(n || '').trim().replace(/\s+/g, ' ');
+  if (!s) return s;
+  return s.split(' ').map((w, i) => {
+    const lw = w.toLocaleLowerCase('pt-BR');
+    if (i > 0 && PARTICULAS.has(lw)) return lw;
+    return lw.replace(/(^|[-'’])(\p{L})/gu, (_, c, l) => c + l.toLocaleUpperCase('pt-BR'));
+  }).join(' ');
+}
 function vis(t, p) {
-  const d = t.dados || {};
+  const d0 = t.dados || {}, d = t.lead || d0.lead ? { ...d0, n: nomeBonito(d0.n) } : d0;
   const g = (p.plano?.grupos || []).find(x => x.id === t.grupo) || {};
   const atraso = t.atrasada_de && !d.combinado ? Math.max(1, difDias(D.data, t.atrasada_de)) : 0;
   const nivelSug = d.nivel || NIVEL_COR[g.c] || 'hoje';
@@ -402,15 +417,15 @@ function formMudar(t) {
   const campos = [!t.atraso && ['nivel', 'Prioridade'], t.m && ['m', 'Mensagem']].filter(Boolean);
   let h = `<form class="mudarf"><label>O que mudar?</label><div class="rapidos">${campos.map(([c, l]) => `<button type="button" class="mq${mudCampo === c ? ' on' : ''}" data-mcampo="${c}">${l}</button>`).join('')}</div>`;
   if (mudCampo === 'nivel') h += `<label>Nova prioridade</label><div class="rapidos">${NIVEIS.map(([v, l]) => `<button type="button" class="mq${mudValor === v ? ' on' : ''}${t.nivel === v ? ' atual' : ''}" data-mnivel="${v}"${t.nivel === v ? ' disabled' : ''}>${l}${t.nivel === v ? ' (agora)' : ''}</button>`).join('')}</div>`;
-  else h += `<label for="mudm">Nova mensagem</label><div class="campo"><textarea id="mudm" rows="6" maxlength="2000">${esc(mudValor)}</textarea>${MIC('mudm')}</div>`;
-  h += `<label for="mudp">Por quê? (obrigatório)</label><div class="campo"><input id="mudp" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela já respondeu e pediu para falar à tarde" value="${esc(mudPorque)}">${MIC('mudp')}</div>`;
+  else h += `<label for="mudm">Nova mensagem</label><div class="campo"><textarea id="mudm" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" rows="6" maxlength="2000">${esc(mudValor)}</textarea>${MIC('mudm')}</div>`;
+  h += `<label for="mudp">Por quê? (obrigatório)</label><div class="campo"><input id="mudp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela já respondeu e pediu para falar à tarde" value="${esc(mudPorque)}">${MIC('mudp')}</div>`;
   h += regra ? `<p class="pd-aviso">${esc(regra)}: o Carlos recebe para avaliar.</p>` : `<label class="pedir"><input type="checkbox" id="mudpedir"${mudPedir ? ' checked' : ''}> Pedir para o Carlos avaliar</label>`;
   h += `<p class="nota-f">Fica registrado quem mudou, a hora e o porquê. A sugestão original continua visível.</p><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Salvar mudança</button><button class="link" type="button" data-a="mudar-cancelar">Cancelar</button></div></form>`;
   return h;
 }
 function formDesfazer(t, p) {
   const ok = desPorque.trim().length >= 5;
-  return `<form class="mudarf desfazerf"><label for="desp">Por que desfazer? (obrigatório)</label><div class="campo"><input id="desp" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Ex.: marquei a paciente errada" value="${esc(desPorque)}">${MIC('desp')}</div><div class="rapidos">${MOTIVOS_DES.map(m => `<button type="button" class="mq${desPorque === m ? ' on' : ''}" data-dmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><p class="nota-f">Volta para aberta${p.id !== D.eu.id ? ` na lista da ${esc(p.nome)}` : ''}. Fica registrado quem desfez, a hora e o porquê; a marcação de ${hora(t.raw.marcado_em)} continua no histórico.</p><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Desfazer</button><button class="link" type="button" data-a="desfazer-cancelar">Cancelar</button></div></form>`;
+  return `<form class="mudarf desfazerf"><label for="desp">Por que desfazer? (obrigatório)</label><div class="campo"><input id="desp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Ex.: marquei a paciente errada" value="${esc(desPorque)}">${MIC('desp')}</div><div class="rapidos">${MOTIVOS_DES.map(m => `<button type="button" class="mq${desPorque === m ? ' on' : ''}" data-dmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><p class="nota-f">Volta para aberta${p.id !== D.eu.id ? ` na lista da ${esc(p.nome)}` : ''}. Fica registrado quem desfez, a hora e o porquê; a marcação de ${hora(t.raw.marcado_em)} continua no histórico.</p><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Desfazer</button><button class="link" type="button" data-a="desfazer-cancelar">Cancelar</button></div></form>`;
 }
 async function desfazerItem(id) {
   const [t, p] = acharV(id); const raw = p?.tarefas.find(x => x.id === id);
@@ -456,7 +471,7 @@ function formMandar(t, p) {
   let h = '<form class="mudarf mandarf">';
   h += ds.length > 1 ? `<label>Para quem?</label><div class="rapidos">${ds.map(x => `<button type="button" class="mq${para === x ? ' on' : ''}" data-mpara="${x}">${esc(QUEM[x])}</button>`).join('')}</div>` : '';
   h += `<p class="nota-f">${esc(PAPEL_EQUIPE[para] || '')}</p>`;
-  h += `<label for="mandp">Por quê? (obrigatório)</label><div class="campo"><input id="mandp" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="${para === 'deise' ? 'Ex.: já é paciente, quer marcar o retorno' : 'Ex.: é lead novo, nunca veio à clínica'}" value="${esc(mandPorque)}">${MIC('mandp')}</div>`;
+  h += `<label for="mandp">Por quê? (obrigatório)</label><div class="campo"><input id="mandp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="${para === 'deise' ? 'Ex.: já é paciente, quer marcar o retorno' : 'Ex.: é lead novo, nunca veio à clínica'}" value="${esc(mandPorque)}">${MIC('mandp')}</div>`;
   h += `<div class="rapidos">${(MOTIVOS_MANDAR[para] || []).map(m => `<button type="button" class="mq${mandPorque === m ? ' on' : ''}" data-mandmot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
   h += `<p class="nota-f">Sai da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(QUEM[p.id] || p.nome)} e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o porquê. Fica no histórico da paciente. A agenda do Faccia e o Kommo não mudam.</p>`;
   return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Transferir para a ${esc(QUEM[para])}</button><button class="link" type="button" data-a="mandar-cancelar">Cancelar</button></div></form>`;
@@ -470,7 +485,7 @@ async function mandarItem(id) {
   ocupado++;
   try { r = await rpc('tarefas_mandar', { p_chave: chave, p_id: id, p_para: para, p_porque: q }); }
   catch (e) {
-    toast(e.negado ? 'Este link não vale mais.' : e.code === 'PGRST202' ? 'O Mandar ainda não foi liberado no banco.' : /aberta/.test(e.message) ? 'Só dá para mandar o que ainda está aberto.' : /lista dela/.test(e.message) ? `Já está na lista da ${QUEM[para]}.` : 'Não mandou: confira a internet e toque de novo.');
+    toast(e.negado ? 'Este link não vale mais.' : e.code === 'PGRST202' ? 'A transferência ainda não foi liberada no banco.' : /aberta/.test(e.message) ? 'Só dá para transferir o que ainda está aberto.' : /lista dela/.test(e.message) ? `Já está na lista da ${QUEM[para]}.` : 'Não transferiu: confira a internet e toque de novo.');
     return;
   } finally { ocupado--; }
   // sai da lista de quem mandou; o Carlos vê a tarefa na lista de quem recebeu
@@ -480,14 +495,14 @@ async function mandarItem(id) {
   D.mandadas = [{ id: 0, tarefa: id, n: t.n, lead: t.lead || null, de: p.id, para, agora_com: para, estado: 'aberta', porque: q, em: new Date().toISOString(), quem: D.eu.nome }, ...(D.mandadas || [])];
   mandando = null; mandPara = null; mandPorque = ''; abertos.delete(id);
   redesenhar();
-  toast(`Mandada para a ${QUEM[para]}. Ela vê quem mandou e o porquê.`);
+  toast(`Transferida para a ${QUEM[para]}. Ela vê quem transferiu e o porquê.`);
 }
 // o que esta pessoa mandou hoje (saiu da lista dela): para onde foi e se já foi feito
 function blocoMandadas(p) {
   const it = (D.mandadas || []).filter(x => x.de === p.id);
   if (!it.length) return '';
   const st = x => x.agora_com !== x.para ? (x.agora_com === D.eu.id ? 'voltou para você' : `voltou para a ${esc(QUEM[x.agora_com] || x.agora_com)}`) : x.estado === 'feita' ? `a ${esc(QUEM[x.para])} já fez` : x.estado === 'adiada' ? `a ${esc(QUEM[x.para])} adiou` : `com a ${esc(QUEM[x.para])}`;
-  return `<details class="mais mandadas" data-det="mandadas"${abertos.has('mandadas') ? ' open' : ''}><summary><span><b>Mandadas hoje</b><small>${it.length} · saíram da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(p.nome)}</small></span><span class="chev">›</span></summary><div class="mais-c"><ul class="avd">${it.map(x => `<li><time>${hora(x.em)}</time> <b>${x.lead ? nomeK(x.n || '', x.lead) : nomeK(x.n || '')}</b> · ${st(x)}${x.quem && x.quem !== QUEM[x.de] ? ` · mandada por ${esc(x.quem)}` : ''}<span class="mot">${esc(x.porque || '')}</span></li>`).join('')}</ul></div></details>`;
+  return `<details class="mais mandadas" data-det="mandadas"${abertos.has('mandadas') ? ' open' : ''}><summary><span><b>Transferidas hoje</b><small>${it.length} · ${it.length === 1 ? 'saiu' : 'saíram'} da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(p.nome)}</small></span><span class="chev">›</span></summary><div class="mais-c"><ul class="avd">${it.map(x => `<li><time>${hora(x.em)}</time> <b>${x.lead ? nomeK(x.n || '', x.lead) : nomeK(x.n || '')}</b> · ${st(x)}${x.quem && x.quem !== QUEM[x.de] ? ` · transferida por ${esc(x.quem)}` : ''}<span class="mot">${esc(x.porque || '')}</span></li>`).join('')}</ul></div></details>`;
 }
 
 // ---------- fila do Carlos (item 3, 10/12): tudo que pede a avaliação dele, num lugar só ----------
@@ -509,7 +524,7 @@ function itemFila(a) {
   const nao = reprovando === a.id;
   const ok = reprPorque.trim().length >= 5;
   return `<div class="av" data-aj="${a.id}"><div><span class="tp">${TIPO_FILA(a)}${a.regra && !REGRA_MODO.includes(a.regra) ? ` · ${esc(a.regra)}` : ''}</span><b>${a.lead ? nomeK(a.n || '', a.lead) : esc(a.n || '')}</b><span>${esc(a.quem)}, ${quando}${a.x ? ` · ${esc(a.x)}` : ''}</span>${corpoFila(a)}<span class="mot">Por quê: ${esc(a.porque)}</span></div>${nao
-    ? `<form class="mudarf naof"><label for="naop">Por que não? (ela vai ver no cartão)</label><div class="campo"><input id="naop" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: não mande valor por mensagem, chame para avaliação" value="${esc(reprPorque)}">${MIC('naop')}</div><div class="rapidos">${MOTIVOS_NAO.map(m => `<button type="button" class="mq${reprPorque === m ? ' on' : ''}" data-nmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Não concordo</button><button class="link" type="button" data-a="nao-cancelar">Cancelar</button></div></form>`
+    ? `<form class="mudarf naof"><label for="naop">Por que não? (ela vai ver no cartão)</label><div class="campo"><input id="naop" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: não mande valor por mensagem, chame para avaliação" value="${esc(reprPorque)}">${MIC('naop')}</div><div class="rapidos">${MOTIVOS_NAO.map(m => `<button type="button" class="mq${reprPorque === m ? ' on' : ''}" data-nmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Não concordo</button><button class="link" type="button" data-a="nao-cancelar">Cancelar</button></div></form>`
     : `<div class="acoes"><button class="link grn" data-aval="ok">Concordo</button><button class="link" data-aval="nao">Não concordo</button></div>`}</div>`;
 }
 function filaCarlos() {
@@ -606,11 +621,11 @@ function formAdiar(t, p) {
   if (casa && modoAdiar !== 'adiar') {
     h += agendaDia(v);
     if (t.ct === 'resgate') h += `<p class="nota-f">Resgate: na primeira mensagem, sem sugerir horário nem preço.</p>`;
-    else h += `<label for="sug">Horário para sugerir à paciente (opcional)</label><div class="campo"><input id="sug" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Ex.: qui 14h ou sex de manhã" value="${esc(sugAdiar)}">${MIC('sug')}</div><p class="nota-f">É só uma sugestão: volta junto com a tarefa. Marcar ou mudar a agenda continua no Faccia.</p>`;
+    else h += `<label for="sug">Horário para sugerir à paciente (opcional)</label><div class="campo"><input id="sug" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Ex.: qui 14h ou sex de manhã" value="${esc(sugAdiar)}">${MIC('sug')}</div><p class="nota-f">É só uma sugestão: volta junto com a tarefa. Marcar ou mudar a agenda continua no Faccia.</p>`;
   }
-  if (modoAdiar === 'nota') h += `<label for="nota">Nota para o retorno</label><div class="campo"><textarea id="nota" rows="3" maxlength="500" placeholder="O que lembrar na hora de retornar">${esc(notaAdiar)}</textarea>${MIC('nota')}</div>`;
+  if (modoAdiar === 'nota') h += `<label for="nota">Nota para o retorno</label><div class="campo"><textarea id="nota" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" rows="3" maxlength="500" placeholder="O que lembrar na hora de retornar">${esc(notaAdiar)}</textarea>${MIC('nota')}</div>`;
   if (modoAdiar !== 'adiar') h += `<label>Gerar pendência para o Carlos?</label><div class="rapidos"><button type="button" class="mq${pendAdiar ? ' on' : ''}" data-pend="1">Sim, para ele avaliar</button><button type="button" class="mq${!pendAdiar ? ' on' : ''}" data-pend="0">Não</button></div>`;
-  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${casa ? 'Ex.: ela pediu para falar depois do dia 15' : 'Ex.: ela pediu para falar amanhã'}" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${mots.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
+  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${casa ? 'Ex.: ela pediu para falar depois do dia 15' : 'Ex.: ela pediu para falar amanhã'}" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${mots.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
   return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>${rot}</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
 }
 // combinadas para os próximos dias (adiadas, reagendadas e notas que ainda vão voltar)
@@ -618,12 +633,18 @@ function voltamDe(p) { return (D.voltam || []).filter(x => p.papel === 'dono' ||
 function blocoVoltam(lista, comDono) {
   if (!lista.length) return '';
   const it = [...lista].sort((a, b) => a.volta.localeCompare(b.volta));
-  return `<details class="mais voltam" data-det="voltam"${abertos.has('voltam') ? ' open' : ''}><summary><span><b>Combinadas para os próximos dias</b><small>${it.length} · voltam sozinhas no dia marcado</small></span><span class="chev">›</span></summary><div class="mais-c"><ul class="avd">${it.map(x => `<li><time>${esc(diaSemana(x.volta))}, ${esc(dataCurta(x.volta))}</time> <b>${x.lead ? nomeK(x.n || '', x.lead) : esc(x.n || '')}</b>${comDono ? ` · ${esc(QUEM[x.pessoa] || x.pessoa)}` : ''}<span class="mot">${esc(x.motivo || '')}</span>${x.nota ? `<span>Nota: ${esc(x.nota)}</span>` : ''}</li>`).join('')}</ul></div></details>`;
+  return `<details class="mais voltam" data-det="voltam"${abertos.has('voltam') ? ' open' : ''}><summary><span><b>Combinadas para os próximos dias</b><small>${it.length} · ${it.length === 1 ? "volta sozinha" : "voltam sozinhas"} no dia marcado</small></span><span class="chev">›</span></summary><div class="mais-c"><ul class="avd">${it.map(x => `<li><time>${esc(diaSemana(x.volta))}, ${esc(dataCurta(x.volta))}</time> <b>${x.lead ? nomeK(x.n || '', x.lead) : esc(x.n || '')}</b>${comDono ? ` · ${esc(QUEM[x.pessoa] || x.pessoa)}` : ''}<span class="mot">${esc(x.motivo || '')}</span>${x.nota ? `<span>Nota: ${esc(x.nota)}</span>` : ''}</li>`).join('')}</ul></div></details>`;
 }
 
 // ---------- resumo do topo (item 4, 10/12): uma frase no lugar do anel e dos contadores ----------
 // Ex.: "2 atrasadas, 6 esperando resposta e 12 para fazer. 4 feitas, 1 adiada." Cada número leva à sua seção.
 const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+// lista de nomes em bom português: "Ana", "Ana e Bia", "Ana, Bia e Carla", "Ana, Bia, Carla e mais 2"
+function listaNomes(ns, max = 3) {
+  const a = ns.slice(0, max), resto = ns.length - a.length;
+  if (resto > 0) return `${a.join(', ')} e mais ${resto}`;
+  return a.length > 1 ? `${a.slice(0, -1).join(', ')} e ${a[a.length - 1]}` : (a[0] || '');
+}
 function resumoTopo(p) {
   const ts = lista(p);
   if (!ts.length) return '';
@@ -644,7 +665,7 @@ function resumoTopo(p) {
   if (kh) partes.push(`<button type="button" class="rs-n" data-pv-ir="hoje">${kh} do Kommo vence${kh > 1 ? 'm' : ''} hoje</button>`);
   if (pe) partes.push(n(`${pe} pode${pe > 1 ? 'm' : ''} esperar`, 'semana'));
   const lista1 = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
-  const feito = [fe && pl(fe, 'feita', 'feitas'), ad && pl(ad, 'adiada', 'adiadas')].filter(Boolean).join(', ');
+  const feito = [fe && pl(fe, 'feita', 'feitas'), ad && pl(ad, 'adiada', 'adiadas')].filter(Boolean).join(' e ');
   // "Tudo resolvido" só depois de conferir o Kommo (regra de 10/12)
   const frase1 = lista1 ? `${lista1}.` : `<span class="g">${p.papel === 'dono' || kommoLido() ? 'Tudo resolvido.' : 'Plano feito. Conferindo o Kommo…'}</span>`;
   return `<p class="rtopo">${frase1}${feito ? ` <span class="rs-f">${feito}.</span>` : ''}</p>`;
@@ -711,8 +732,8 @@ function heroi(p) {
   const pr = proxima(p);
   // plano feito, mas o Kommo mostra paciente esperando resposta: o dia não acabou (Carlos, 10/12)
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
-  if (!pr && !esp.length && kh.length) return `<article class="hero"><span class="hero-k">Plano feito · falta o Kommo de hoje</span><h3>${kh.length} ${kh.length > 1 ? 'tarefas do Kommo vencem' : 'tarefa do Kommo vence'} hoje</h3><p class="hero-x">${esc(kh.slice(0, 3).map(t => t.lead?.nome || t.texto).filter(Boolean).join(', '))}${kh.length > 3 ? ' e outras' : ''}.</p><div class="hero-a"><button class="copy" data-pv-ir="hoje">Ver no Panorama</button></div></article>`;
-  if (!pr && esp.length) return `<article class="hero urg"><span class="hero-k">Plano feito · falta responder</span><h3>${esp.length} ${esp.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta</h3><p class="hero-x">${esc(esp.slice(0, 3).map(x => x.nome).filter(Boolean).join(', '))}${esp.length > 3 ? ' e outras' : ''}. Escreveram e ainda não tiveram resposta no Kommo.</p><div class="hero-a"><button class="copy" data-vai="responder">Ver quem é</button></div></article>`;
+  if (!pr && !esp.length && kh.length) return `<article class="hero"><span class="hero-k">Plano feito · falta o Kommo de hoje</span><h3>${kh.length} ${kh.length > 1 ? 'tarefas do Kommo vencem' : 'tarefa do Kommo vence'} hoje</h3><p class="hero-x">${esc(listaNomes(kh.map(t => t.lead?.nome || t.texto).filter(Boolean)))}.</p><div class="hero-a"><button class="copy" data-pv-ir="hoje">Ver no Panorama</button></div></article>`;
+  if (!pr && esp.length) return `<article class="hero urg"><span class="hero-k">Plano feito · falta responder</span><h3>${esp.length} ${esp.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta</h3><p class="hero-x">${esc(listaNomes(esp.map(x => x.nome).filter(Boolean)))}. ${esp.length > 1 ? 'Escreveram e ainda não tiveram' : 'Escreveu e ainda não teve'} resposta no Kommo.</p><div class="hero-a"><button class="copy" data-vai="responder">${esp.length > 1 ? 'Ver quem são' : 'Ver quem é'}</button></div></article>`;
   if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Conferindo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
   const [t, g] = pr, m = t.m || '';
@@ -798,7 +819,7 @@ function alertasDe(p) {
   if (CONFIRMA.includes(p.id)) al.push(...avisosFaccia());
   // quem espera resposta tem bloco próprio, ao vivo ("Responder agora")
   const velhas = pendDe(p).filter(t => t.atraso >= 3 && !t.antiga).sort((a, b) => b.atraso - a.atraso);
-  if (velhas.length) al.push({ c: 'red', n: `${velhas.length} pendência${velhas.length > 1 ? 's' : ''} do Kommo parada${velhas.length > 1 ? 's' : ''} há 3 dias ou mais`, x: (() => { const nm = velhas.map(t => t.lead ? t.lead.nome : '').filter(n => n && !/^(auto)?lead[: #]/i.test(n)); return nm.length ? nm.slice(0, 3).join(', ') + (velhas.length > 3 ? ' e outras. Veja no Panorama.' : '.') : 'Veja quem está esperando no Panorama.'; })(), go: 'panorama' });
+  if (velhas.length) al.push({ c: 'red', n: `${velhas.length} pendência${velhas.length > 1 ? 's' : ''} do Kommo parada${velhas.length > 1 ? 's' : ''} há 3 dias ou mais`, x: (() => { const nm = velhas.map(t => t.lead ? t.lead.nome : '').filter(n => n && !/^(auto)?lead[: #]/i.test(n)); return nm.length ? listaNomes(nm) + (nm.length > 3 ? '. Veja no Panorama.' : '.') : 'Veja quem está esperando no Panorama.'; })(), go: 'panorama' });
   return al;
 }
 function blocoAlertas(p) {
@@ -963,7 +984,7 @@ function resumoDia() {
     if (!ts.length) return `<div class="rs"><b>${esc(p.nome)}</b><p>Sem plano gravado.</p></div>`;
     const fe = ts.filter(t => t.estado === 'feita'), ad = ts.filter(t => t.estado === 'adiada'), ab = ts.filter(aberta);
     const ob = ts.filter(t => t.obrig && t.estado !== 'feita');
-    const nomes = l => l.slice(0, 6).map(t => esc(t.n)).join(', ') + (l.length > 6 ? ` e mais ${l.length - 6}` : '');
+    const nomes = l => listaNomes(l.map(t => esc(t.n)), 6);
     let h = `<div class="rs"><b>${esc(p.nome)}</b><p>${fe.length} feita${fe.length === 1 ? '' : 's'}, ${ad.length} adiada${ad.length === 1 ? '' : 's'}, ${ab.length} ${fim ? (ab.length === 1 ? 'esquecida' : 'esquecidas') : 'em aberto'}. ${ob.length ? `<span class="r">Dia não encerrado: ${nomes(ob)}.</span>` : ts.some(t => t.obrig) ? 'Obrigatórias feitas.' : ''}</p>`;
     if (ad.length) h += `<ul>${ad.map(t => `<li>${esc(t.n)}<span class="mot">${esc(t.raw.motivo || '')}</span></li>`).join('')}</ul>`;
     if (fim && ab.length) h += `<p class="r">Ficaram sem marcar: ${nomes(ab)}.</p>`;
@@ -992,7 +1013,7 @@ function telaCarlos(p) {
   const primeiro = al[0];
   const nav = (D.avaliar || []).length;
   let h = `<h1>Ao vivo</h1><p class="sub">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="sub-l" data-vista-c="avaliar">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>` : ''}${kv ? ` ${kv} pendência${kv > 1 ? 's' : ''} do Kommo parada${kv > 1 ? 's' : ''} há 3 dias ou mais.` : ''}</p>`;
-  h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no panorama</button>` : ''}</div></article>`;
+  h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no Panorama</button>` : ''}</div></article>`;
   h += IA_LINHA;
   h += abasHTML(vistaC, [['avaliar', `Avaliar${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['equipe', 'Equipe'], ['meu', 'Meu dia'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
   if (vistaC === 'avaliar') h += filaCarlos();
@@ -1183,10 +1204,18 @@ function escolherAba() {
   const h = location.hash.slice(1);
   aba = souDono() && pessoa(h) ? h : D.eu.id;
 }
+// nomes vindos do Faccia e do Kommo sempre com a inicial maiúscula
+function arrumarNomes(f) {
+  if (!f) return f;
+  for (const a of f.agenda?.itens || f.agenda?.consultas || []) if (a && a.p && a.p !== 'Reserva') a.p = nomeBonito(a.p);
+  for (const t of f.pendencias?.itens || []) if (t.lead?.nome) t.lead.nome = nomeBonito(t.lead.nome);
+  for (const k of ['semRetorno', 'aguardando', 'semPasso']) for (const x of f.sinais?.[k] || []) if (x.nome && x.nome !== 'Contato sem nome') x.nome = nomeBonito(x.nome);
+  return f;
+}
 async function carregarFontes() {
   if (!chave || !D) return;
   const antes = F?.sinais ? new Set(esperandoIds()) : null;
-  try { F = await funcao({ acao: 'fontes' }); fontesEm = Date.now(); }
+  try { F = arrumarNomes(await funcao({ acao: 'fontes' })); fontesEm = Date.now(); }
   catch (e) { if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
   if (!formAberto()) redesenhar();
   // mensagem nova no Kommo para quem está com a página aberta: aviso curto com o nome
@@ -1240,7 +1269,7 @@ async function mudar(id, estado, mot, semAviso, volta, nota, modo, pend) {
   if (estado !== 'feita') return;
   document.querySelector(`.task[data-id="${id}"]`)?.classList.add('pulse');
   try { navigator.vibrate?.(12); } catch (e) {}
-  if (antesFalta && !faltam(p).length) { const sr = esperandoDe(p).length, kh = kommoHoje(p).length; return sr || kh ? toast(`Plano de hoje feito. ${sr ? `Ainda ${sr > 1 ? `${sr} pacientes esperam` : '1 paciente espera'} resposta: veja em Responder agora.` : `Faltam ${kh} do Kommo que vencem hoje.`}`, false, undo) : !kommoLido() ? toast('Plano de hoje feito. Falta conferir o Kommo.', false, undo) : toast(`Dia encerrado, ${p.nome}. Obrigado 🌷`, true, undo); }
+  if (antesFalta && !faltam(p).length) { const sr = esperandoDe(p).length, kh = kommoHoje(p).length; return sr || kh ? toast(`Plano de hoje feito. ${sr ? `Ainda ${sr > 1 ? `${sr} pacientes esperam` : '1 paciente espera'} resposta: veja em Responder agora.` : (kh === 1 ? 'Falta 1 tarefa do Kommo que vence hoje.' : `Faltam ${kh} tarefas do Kommo que vencem hoje.`)}`, false, undo) : !kommoLido() ? toast('Plano de hoje feito. Falta conferir o Kommo.', false, undo) : toast(`Dia encerrado, ${p.nome}. Obrigado 🌷`, true, undo); }
   if (antesAt && !atrasadas(p).length) return toast('Nada mais atrasado. Respira 🌷', true, undo);
   toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'Ela'), false, undo);
 }
@@ -1436,7 +1465,7 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.al[data-vista]')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('input', e => {
-  if (e.target.id === 'dtv') { const v = e.target.value || null; if (v && (v < diaVolta(D.data, 1) || v > diaVolta(D.data, 60))) { toast('Escolha uma data de amanhã até 60 dias.'); return; } dataVolta = v; if (dataVolta) { voltaEm = 0; render(); } return; }
+  if (e.target.id === 'dtv') { const v = e.target.value || null; if (v && (v < diaVolta(D.data, 1) || v > diaVolta(D.data, 60))) { toast('Escolha uma data entre amanhã e daqui a 60 dias.'); return; } dataVolta = v; if (dataVolta) { voltaEm = 0; render(); } return; }
   if (e.target.id === 'nota') { notaAdiar = e.target.value; const f = e.target.closest('form'); if (f) f.querySelector('[type=submit]').disabled = motivo.trim().length < 3 || notaAdiar.trim().length < 3; return; }
   if (e.target.id === 'sug') { sugAdiar = e.target.value; return; }
   if (e.target.id === 'naop') { reprPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = reprPorque.trim().length < 5; return; }
