@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=32">
+<link rel="stylesheet" href="app.css?v=33">
 <script>try{var p=JSON.parse(localStorage.getItem('kf-plano-prefs')||'{}');if(p.tema==='light'||p.tema==='dark')document.documentElement.dataset.aparencia=p.tema;if(p.texto)document.documentElement.style.setProperty('--z',p.texto)}catch(e){}</script>
 </head>
 <body>
@@ -39,7 +39,7 @@
   <div class="fh"><h2 id="iah">Pergunte à IA</h2><button class="link" data-a="ia-fechar">Fechar</button></div>
   <div id="iactx"></div>
   <label class="ia-l" for="iaq">O que ela respondeu?</label>
-  <div class="campo"><textarea id="iaq" rows="3" maxlength="2000" placeholder="Cole, digite ou fale a mensagem da paciente"></textarea><button type="button" class="mic" data-mic="iaq" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button></div>
+  <div class="campo"><textarea id="iaq" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" rows="3" maxlength="2000" placeholder="Cole, digite ou fale a mensagem da paciente"></textarea><button type="button" class="mic" data-mic="iaq" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button></div>
   <div id="iaex"></div>
   <button class="copy ia-go" data-a="ia-ir" id="iago">Ver conduta</button>
   <div id="iares" aria-live="polite"></div>
@@ -64,6 +64,6 @@
 <noscript>Ative o JavaScript para ver o plano do dia.</noscript>
 <script src="config.js?v=14"></script>
 <script src="objecoes.js?v=14"></script>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
