@@ -217,11 +217,9 @@ function blocoManha(p) {
 }
 const ST = { 'Agendado': 'brn', 'Confirmado': 'lil', 'Chegou': 'amb', 'Em atendimento': 'red', 'Finalizado': 'grn' };
 const agendaHTML = () => `<div class="agenda">${D.clinica.map(a => `<div class="ag"><time>${esc(a.h)}</time><div><b>${esc(nomeF(a.n))}</b><span>${cod(a.n)}${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</span></div><span class="st c-${ST[a.st] || 'brn'}">${esc(a.st)}</span></div>`).join('')}</div>`;
-const TEMA_CURTO = { 'Agenda e distância': 'Agenda', 'Medo e resultado': 'Medo', 'Comparação e confiança': 'Confiança', 'Pacientes da casa': 'Da casa' };
-if (window.OBJECOES) D.respostas = [...new Set(window.OBJECOES.map(o => o.tema))].map(t => ({ tema: TEMA_CURTO[t] || t, itens: window.OBJECOES.filter(o => o.tema === t).map(o => [o.titulo, o.abordagens[o.recomendada || 0].mensagem]) }));
 function respostasHTML() {
   const r = D.respostas;
-  return `<div class="seg" role="tablist">${r.map((x, i) => `<button role="tab" aria-selected="${i === tema}" data-tema="${i}">${esc(x.tema)}</button>`).join('')}</div><ul class="if">${r[tema].itens.map(([q, a]) => `<li><b>${q.startsWith('Paciente') ? esc(q) : 'Se disser: ' + esc(q)}</b><br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar">Copiar</button></li>`).join('')}</ul>`;
+  return `<div class="seg" role="tablist">${r.map((x, i) => `<button role="tab" aria-selected="${i === tema}" data-tema="${i}">${esc(x.tema)}</button>`).join('')}</div><ul class="if">${r[tema].itens.map(([q, a]) => `<li><b>${q.startsWith('Paciente') ? esc(q) : 'Se disser: ' + esc(q)}</b><br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar">Copiar</button>${avisoHTML(a)}</li>`).join('')}</ul>`;
 }
 
 let vista = 'fazer', vistaC = 'equipe';
@@ -304,6 +302,29 @@ function render() {
 function abrirFolha() { $('veu').hidden = false; $('folha').hidden = false; requestAnimationFrame(() => { $('veu').classList.add('on'); $('folha').classList.add('on'); }); $('folha').querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); }
 function fecharFolha() { $('veu').classList.remove('on'); $('folha').classList.remove('on'); setTimeout(() => { $('veu').hidden = true; $('folha').hidden = true; }, 250); document.querySelector('.ajb').focus({ preventScroll: true }); }
 
+
+// ---------- Alerta de pergunta fechada (resposta só sim ou não) ----------
+function fechadaAviso(t) {
+  const s = (t || '').trim();
+  if (s.length < 3 || !/\?\s*$/.test(s)) return null;
+  const abre = /^(voc[êe]|quer|pode|posso|vai|vou|tem|t[áa]|[ée]\b|est[áa]|faz|gostaria|consegue|sabe|sente|foi|ficou|vale|d[áa]|conseguiu|prefere|j[áa]|seria|ser[áa])\b/i;
+  if (!abre.test(s)) return null;
+  if (/\b(o que|como|qual|quais|quando|onde|quem|quanto|por que|porque|em que|que dia|que hor[aá]rio|que tipo)\b/i.test(s)) return null;
+  const low = s.toLowerCase(); let ex = 'O que você acha disso?';
+  if (/agend|hor[aá]rio|dia/.test(low)) ex = 'Qual dia e horário ficam melhor para você?';
+  else if (/valor|pre[çc]o|custa|caro|investi/.test(low)) ex = 'O que você gostaria de entender sobre o valor?';
+  else if (/marido|esposa|conversar|falar com/.test(low)) ex = 'O que você pensa em conversar com ele?';
+  else if (/pensar|decid/.test(low)) ex = 'O que está pesando na sua decisão?';
+  else if (/d[oó]i|dor/.test(low)) ex = 'O que mais te preocupa sobre a dor?';
+  else if (/mostrar|ver |conhecer/.test(low)) ex = 'O que você gostaria de ver?';
+  return { ex };
+}
+function avisoHTML(t) {
+  const a = fechadaAviso(t);
+  return a ? `<div class="aviso-fechada" role="status"><b>Pergunta fechada.</b> Ela pode responder só com sim ou não. Reescreva com o que, como ou qual, para a paciente falar mais.<br>Exemplo: <i>${esc(a.ex)}</i></div>` : '';
+}
+$('iaq').addEventListener('input', () => { $('iaaviso').innerHTML = avisoHTML($('iaq').value); });
+
 // ---------- Pergunte à IA (conduta diante da resposta da paciente) ----------
 const REGRAS = `Você é o assistente de conduta da Clínica KF (harmonização facial, Dra. Kamila Figueiredo, Horto Florestal, Salvador; clínica premium). Quem pergunta é da equipe: Renata (comercial: leads que nunca fecharam nada) ou Deise (recepção e gerente: quem já fez qualquer procedimento, orçamentos, pós e financeiro).
 REGRAS QUE NUNCA SE QUEBRAM:
@@ -319,6 +340,14 @@ JEITO DE ESCREVER A MENSAGEM:
 - Estrutura para objeção: acolher, resposta curta, pergunta aberta. Usar a palavra dela. "A decisão é sua" quando ela hesita.
 - Tom caloroso e elegante, português do Brasil, sem gíria, 🌷 no fim de uma frase no máximo uma vez.
 - Palavras proibidas: "cara" (nem "cara de feita"), "se fizer sentido", "taxa", "lead", "a melhor", "fico à disposição". Nunca prometer resultado nem prazo de recuperação.
+GANCHOS (para começar ou continuar a conversa; escolha um que use algo que a paciente já disse ou fez, nunca invente):
+- Retomar um assunto que ela contou (um compromisso, uma viagem, algo da rotina): "Lembrei do que você me contou sobre [assunto]. Como ficou?"
+- Depois da consulta: "Como foi ver o planejamento? Que dúvida ficou depois da consulta?"
+- Quando ela quer pensar: "Sem pressa. Quando quiser retomar, eu fico por aqui. O que você gostaria de ver com mais calma?"
+- Data ou evento que ela citou (aniversário, casamento, viagem): "Você comentou do [evento]. Como você imagina o tempo que tem até lá?"
+- Caso parecido, só com autorização da paciente e sem dados pessoais: "Tenho um caso de alguém com um rosto parecido com o seu. O que você mais gostaria de ver nele?"
+- Próximo passo com data, para poupar esforço: "Já deixo [dia e hora] reservado para você. Se preferir outro horário, me avisa."
+- Nunca usar gancho falso, elogio exagerado nem "tudo bem por aí?" sem assunto.
 REFERÊNCIAS PARA AS ABORDAGENS (use só as que servem ao caso e diga qual usou):
 - Chris Voss (Never Split the Difference): rotular a emoção ("parece que...") e perguntas calibradas ("o que", "como").
 - Neil Rackham (SPIN Selling): perguntas de implicação e de benefício dito por ela.

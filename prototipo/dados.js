@@ -210,7 +210,7 @@ window.DEMO = {
     { dia: 'Ontem, 09/12', quem: 'renata', ok: true, n: 'Patrícia', x: 'Pagou a primeira consulta', m: 'Patrícia, recebi seu pagamento, obrigada 🌷\nTenho terça às 10h ou quinta às 15h com a Dra. Kamila. Qual fica melhor para você?' },
     { dia: 'Ontem, 09/12', quem: 'renata', ok: true, n: 'Marina', x: 'Respondeu e pediu para falar hoje', m: 'Marina, como combinamos, passei para saber de você 🌷\nConseguiu conversar em casa? O que vocês pensaram?' },
     { dia: 'Ontem, 09/12', quem: 'renata', ok: false, n: 'Fernanda', x: 'Confirmação não foi enviada', m: 'Fernanda, amanhã é o seu dia 🌷\nA Dra. Kamila te espera às 10h. Me confirma aqui com um “sim”?' },
-    { dia: 'Ontem, 09/12', quem: 'deise', ok: true, n: 'Márcia', x: 'Primeira consulta atendida', m: 'Márcia, foi um prazer te receber ontem 🌷\nComo você saiu da consulta? Ficou alguma dúvida sobre o plano da Dra. Kamila?' },
+    { dia: 'Ontem, 09/12', quem: 'deise', ok: true, n: 'Márcia', x: 'Primeira consulta atendida', m: 'Márcia, foi um prazer te receber ontem 🌷\nComo você saiu da consulta? Que dúvida ficou sobre o plano da Dra. Kamila?' },
     { dia: 'Ontem, 09/12', quem: 'deise', ok: true, n: 'Sandra', x: 'Procedimento feito, retorno marcado', m: 'Sandra, passando para saber como você acordou hoje 🌷\nComo está se sentindo?' },
     { dia: 'Ontem, 09/12', quem: 'deise', ok: false, n: 'Rita', x: 'Contrato não foi enviado', m: 'Rita, falta só um passo para sexta 🌷\nTe mandei o contrato para assinar pelo celular. Leva um minuto.' },
     { dia: 'Anteontem, 08/12', quem: 'renata', ok: true, n: '6 leads novas', x: 'Todas responderam até 9h' },
@@ -243,24 +243,58 @@ window.DEMO = {
     { h: '16:00', tipo: 'Procedimento', n: 'Rosana', st: 'Confirmado', pg: 'A receber' },
   ],
 
-  // Respostas prontas. Os textos finais virão dos scripts oficiais aprovados pelo Carlos.
+  // Respostas prontas. Aprendidas das transcrições de consultas e atendimentos (27/11 e 09/12), sem dados de pacientes.
+  // Textos finais virão dos scripts oficiais aprovados pelo Carlos. Medicina (dor, pós) a validar com a Dra. Kamila.
   respostas: [
     { tema: 'Valor', itens: [
-      ['Quanto custa?', 'O valor depende do que a Dra. Kamila indicar para o seu rosto, por isso tudo começa na consulta. Quer que eu veja os horários desta semana?'],
+      ['Quanto custa?', '[nome], quero te passar o valor certinho, e antes preciso entender o seu momento. Me conta: como foi a sua experiência com harmonização até hoje? (Depois: casos do mesmo tratamento, valor emocional e só então o valor oficial.)'],
       ['Achei caro.', 'Entendo 🌷 O que você mais quer garantir no resultado? Assim te explico o que está incluído.'],
+      ['Achei caro (com gancho).', 'Entendo, [nome]. Você mencionou [o que ela busca]. É isso que a gente quer garantir no seu caso. O que você gostaria de ver na consulta sobre isso?'],
+      ['Não tenho condição agora.', 'Entendo 🌷 Não precisa decidir hoje. Vou ver com a equipe as opções de pagamento e te mostro. Quando você prefere que eu retorne?'],
     ] },
     { tema: 'Resultado', itens: [
-      ['Vai ficar artificial?', 'Esse cuidado é o que a Dra. Kamila mais leva a sério. Ela trabalha para realçar o que já é seu. Quer ver como ela avalia isso na consulta?'],
+      ['Vai ficar artificial?', 'Esse cuidado é o que a Dra. Kamila mais leva a sério. Ela trabalha para realçar o que já é seu. O que você gostaria de entender melhor sobre isso na consulta?'],
+      ['Tenho medo do resultado.', 'É o receio mais comum, e faz todo sentido 🌷 O que você mais teme que aconteça? Assim a Dra. Kamila já mostra, na consulta, como evita isso.'],
+      ['Quero ver resultados de outras pessoas.', 'Claro. Posso te mostrar casos parecidos com o seu, para você ver a naturalidade, e não só o antes e depois. Qual região te interessa mais?'],
     ] },
     { tema: 'Medo', itens: [
       ['Tenho medo de dor.', 'É muito comum sentir isso 🌷 O que mais te preocupa? Te conto como a Dra. Kamila cuida desse momento.'],
-    ] },
-    { tema: 'Agenda', itens: [
-      ['Não tenho tempo agora.', 'Sem problema. Qual semana fica mais tranquila para você? Eu guardo o horário.'],
+      ['Dói? Vai ficar roxo?', 'Sou sincera com você: durante o procedimento, a anestesia local deixa tudo bem tranquilo. No dia seguinte, algumas pessoas têm um pouco de inchaço ou roxinho, que costuma passar em alguns dias. Cada organismo responde de um jeito, e a Dra. Kamila te orienta em tudo.'],
     ] },
     { tema: 'Decisão', itens: [
       ['Vou pensar.', 'Claro, a decisão é sua 🌷 O que pesa mais para você agora?'],
-      ['Preciso falar com meu marido.', 'Faz todo sentido. Quer que eu mande um resumo para vocês olharem juntos?'],
+      ['Vou pensar (com gancho).', 'Faz todo sentido, [nome]. Você comentou que [o que ela disse]. Quando você quiser retomar esse ponto, como prefere que eu te procure?'],
+      ['Preciso falar com meu marido.', 'Faz todo sentido 🌷 Antes de falar com ele, o que do planejamento ainda ficou menos claro para você? E o que vocês precisam ver num resumo para conversar juntos?'],
+      ['Quero deixar para depois.', 'Combinado 🌷 Fico no seu aguardo. Quando seria um bom momento para eu te procurar?'],
+    ] },
+    { tema: 'Dúvidas', itens: [
+      ['Vocês atendem homens?', 'Atendemos sim 🌷 Me conta o que está incomodando você nesse momento?'],
+      ['Preciso saber o valor aproximado para ver se consigo.', 'Claro, você quer saber se cabe antes de sair de casa 🌷 Já te passo o valor do procedimento. Antes, me conta: como foi a sua experiência com harmonização até hoje? (Depois: casos do mesmo tratamento, valor emocional e só então o valor oficial.)'],
+    ] },
+    { tema: 'Agenda', itens: [
+      ['Não tenho tempo agora.', 'Sem problema. Em que semana fica mais tranquilo para você? Eu guardo o horário.'],
+      ['Não tenho tempo agora (com gancho).', 'Imagino a correria, [nome] 🌷 Quando a rotina dá uma folga, qual dia da semana costuma ser mais tranquilo?'],
+      ['Vou ver a escala de plantão.', 'Claro 🌷 Quando você confirmar a escala, me diz um dia, e eu vejo se seguro o horário para você.'],
+      ['Tem horário mais cedo?', 'Nesta época a agenda está bem disputada. Tenho [dia e hora] ou [dia e hora]. Como fica a sua agenda entre essas opções?'],
+      ['Quero remarcar.', 'Claro. Pelas nossas regras, a remarcação precisa ser avisada com 24 horas de antecedência. Vou ver com a gerência o que consigo fazer por você.'],
+    ] },
+    { tema: 'Pagamento', itens: [
+      ['Não tenho como pagar hoje.', 'Sem problema 🌷 Me diz quando você consegue, e eu anoto para te chamar nesse dia.'],
+      ['Por que preciso pagar antes?', 'Porque o horário fica exclusivo para você, e a agenda está bem disputada. Assim que o comprovante chegar, eu confirmo o horário.'],
+      ['Quais formas de pagamento vocês aceitam?', 'Aceitamos [formas aprovadas pelo Carlos]. O que você gostaria de confirmar sobre o valor na consulta?'],
+    ] },
+    { tema: 'Retomar', itens: [
+      ['Sem resposta há alguns dias.', 'Oi, [nome]! Lembrei de você ao [assunto que a pessoa comentou]. Como ficou? 🌷'],
+      ['Depois de um tempo sem falar.', 'Oi, [nome] 🌷 Passei por aqui porque ainda lembro do que você me contou sobre [assunto]. Como você está?'],
+    ] },
+    { tema: 'Ganchos', itens: [
+      ['Depois da consulta.', 'Oi, [nome]. Como foi ver o planejamento? Que dúvida ficou depois da consulta?'],
+      ['Data ou evento que ela citou.', 'Você comentou do [evento]. Vamos pensar juntas no tempo que você tem até lá?'],
+      ['Caso parecido (com autorização).', 'Tenho um caso de alguém com um rosto parecido com o seu. O que você imagina para o seu rosto? Só com autorização da paciente, sem dados pessoais.'],
+      ['Próximo passo com data.', 'Já deixo [dia e hora] reservado para você. Se preferir outro horário, me avisa.'],
+    ] },
+    { tema: 'Fora do que fazemos', itens: [
+      ['Quero fazer [procedimento que não realizamos].', 'Esse procedimento a gente não realiza aqui 🌷 Se quiser, te mostro o que a Dra. Kamila faz e que pode te ajudar. O que você mais procura hoje?'],
     ] },
     { tema: 'Reclamação', itens: [
       ['Paciente insatisfeita', 'Obrigada por me contar 🌷 Sinto muito por isso. Vou resolver com você: [o que vai ser feito] até [hora de hoje]. Qualquer coisa antes, me chame aqui.'],
