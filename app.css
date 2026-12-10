@@ -522,3 +522,15 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 .hist-dia .linha li>div>span{display:block;font-size:14px;color:var(--soft)}.hist-dia .linha li>div>span.mot{color:var(--amb)}.hist-dia .linha li>div>span.pd{color:var(--lil)}
 .hv-g b{color:var(--grn)}.hv-a b{color:var(--amb)}.hv-r b{color:var(--red)}.hv-l b{color:var(--lil)}.hv-base b{color:var(--soft);font-weight:500}
 .hist-fim{margin:8px 0 0;font-size:14px;color:var(--amb);font-weight:600}
+
+/* chance de agendar e objeção no cartão (10/12) */
+.nota-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:0 0 8px}
+.nota-l .tag{margin:0}
+.nota-p{font-size:13px;color:var(--soft);line-height:1.45}
+.nota-p b{color:var(--brown);font-weight:600}
+.nota-x{display:inline-block;min-width:26px;text-align:center;font-size:11.5px;font-weight:700;border-radius:7px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+.obj{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--lilbg)}
+.obj-t{margin:0 0 4px;font-size:14px;color:var(--lil)}
+.obj-c{margin:0;font-size:13.5px;color:var(--soft)}
+.obj .if li.rec b{color:var(--grn)}
+.obj-t b,.obj .if li b{display:inline}

@@ -45,6 +45,11 @@ exigem a chave pessoal; o banco guarda apenas o hash da chave. Link vazado: troc
   Formato: `{"data":"AAAA-MM-DD","pessoas":{"renata":{"titulo","sub","dica":{t,no,yes},"alertas":[{n,x,c}],
   "grupos":[{"id","l","c","d","obrigatoria":bool,"it":[{"k","n","x","s","m","se","w","h","tags","i","nt"}]}]}}}`.
   O grupo com `"obrigatoria": true` vai para a faixa "Antes de encerrar o dia". Cores: red, lil, amb, grn, brn.
+  Leads da Renata podem levar `"lead"` (#id do Kommo), `"obj"` (id de uma objeção de `objecoes.js`) e `"nota"`:
+  `{"origem":"bio"|"patrocinado"|"indicacao"|"","interesse":0-40,"interesse_porque","ultima":"ISO da última mensagem dela",
+  "bairro","casa":bool,"fora":bool,"adiou":bool,"freio":"Perfil errado"}`. A página soma a chance de agendar
+  (origem até 20, interesse até 40, resposta até 25 contada ao vivo, bairro 🏠 15, adiou −15, mora fora −10, freio = 0),
+  ordena por ela dentro de cada faixa e mostra a nota, o motivo e a quebra da objeção nos três tons da base.
 - `tarefas.levar_pendentes(de, para)`: o que ficou aberto ou adiado vira "Atrasadas de ontem" (só equipe).
 - `tarefas.nova_chave('renata'|'deise'|'carlos')`: gera chave nova e invalida o link antigo.
 
