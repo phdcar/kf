@@ -7,7 +7,11 @@ const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MIC = id => `<button type="button" class="mic" data-mic="${id}" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>`;
-const MOTIVOS = ['Aguarda a paciente', 'Sem resposta', 'Sem horário livre'];
+const MOTIVOS = ['Pediu um tempo', 'Aguarda a paciente', 'Sem resposta', 'Sem horário livre'];
+const PEDIU_TEMPO = /(pediu|preciso|precisa|quer) (de )?(um )?tempo|vou pensar|vai pensar|entr[ao] em contato|te (aviso|chamo|retorno)|mais (pra|para) frente|o mais breve/i;
+const VOLTAS = [[1, 'Amanhã'], [2, 'Em 2 dias'], [3, 'Em 3 dias']];
+const diaVolta = (base, n) => { const d = new Date(base + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const rotVolta = (v, base) => { if (!v) return 'amanhã'; const n = difDias(v, base); return n <= 1 ? 'amanhã' : `${diaSemana(v)}, ${dataCurta(v)}`; };
 const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷'];
 
 // ---------- chave pessoal ----------
@@ -38,7 +42,7 @@ let D = null;            // resposta de tarefas_abrir
 let F = null, fontesEm = 0;  // agenda do Faccia e pendências do Kommo
 let aba = null, vista = 'fazer', vistaC = 'equipe', pv = 'atr';
 const abertos = new Set();
-let adiando = null, motivo = '';
+let adiando = null, motivo = '', voltaEm = 1;
 let ocupado = 0, ultimaCarga = 0;
 
 async function rpc(fn, body) {
@@ -103,7 +107,7 @@ const podeMarcar = p => p.id === D.eu.id;
 function vis(t, p) {
   const d = t.dados || {};
   const g = (p.plano?.grupos || []).find(x => x.id === t.grupo) || {};
-  const atraso = t.atrasada_de ? Math.max(1, difDias(D.data, t.atrasada_de)) : 0;
+  const atraso = t.atrasada_de && !d.combinado ? Math.max(1, difDias(D.data, t.atrasada_de)) : 0;
   return { ...d, id: t.id, raw: t, estado: t.estado, atraso, obrig: t.obrigatoria, nivel: d.nivel || NIVEL_COR[g.c] || 'hoje', tema: g.l || '' };
 }
 const lista = p => p.tarefas.map(t => vis(t, p));
@@ -139,10 +143,11 @@ function tarefa(t, c, p) {
   let selo = '';
   const quem = souDono() && !marca && t.raw.marcado_por ? ` · ${esc(t.raw.marcado_por)}` : '';
   if (feita) selo = `<span class="hora">✓ ${hora(t.raw.marcado_em)}${quem}</span>`;
-  else if (adiada) selo = `<span class="hora am">amanhã</span>`;
+  else if (adiada) selo = `<span class="hora am">volta ${esc(rotVolta(t.raw.volta, D.data))}</span>`;
+  else if (t.combinado) selo = `<span class="prazo">combinado para hoje</span>`;
   else if (t.atraso) selo = `<span class="atr${t.atraso > 1 ? ' forte' : ''}">${quando(t.atraso)}</span>`;
   else if (t.h) selo = `<span class="prazo">${esc(t.h)}</span>`;
-  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '');
+  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">Adiada antes: ${esc(t.motivo_ontem)}</span>` : '');
   let b = '';
   const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
   if (t.tema && !t.atraso) chips.unshift(`<span class="tag c-brn">${esc(t.tema)}</span>`);
@@ -156,13 +161,13 @@ function tarefa(t, c, p) {
   else if (ehPaciente(t.n)) bts.push(`<button class="link" data-kommo="${esc(t.n)}">Abrir no Kommo</button>`);
   if (marca && !feita) bts.push('<button class="link grn" data-a="marcar">Feito</button>');
   if (marca && !feita) bts.push('<button class="link lil" data-a="ia-t">Perguntar à IA</button>');
-  if (marca && !feita && !adiada && adiando !== t.id) bts.push('<button class="link" data-a="adiar">Deixar para amanhã</button>');
+  if (marca && !feita && !adiada && adiando !== t.id) bts.push('<button class="link" data-a="adiar">Adiar</button>');
   if (marca && adiada) bts.push('<button class="link" data-a="hoje">Voltar para hoje</button>');
   if (bts.length) b += `<div class="acoes">${bts.join('')}</div>`;
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('')}</ul>`;
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
-  if (marca && adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
+  if (marca && adiando === t.id) b += `<form class="adiar"><label>Volta quando?</label><div class="rapidos">${VOLTAS.map(([n, l]) => `<button type="button" class="mq${voltaEm === n ? ' on' : ''}" data-volta="${n}">${l}</button>`).join('')}</div><label for="mot">Por quê?</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Adiar</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
   return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
 }
 
@@ -516,16 +521,16 @@ function toast(m, festa, undo) {
   desfazer = undo || null; $('tdes').hidden = !undo;
   el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => { el.classList.remove('on'); desfazer = null; }, undo ? 5000 : 3200);
 }
-async function mudar(id, estado, mot, semAviso) {
+async function mudar(id, estado, mot, semAviso, volta) {
   const [, p] = acharV(id); const t = p?.tarefas.find(x => x.id === id);
   if (!t) return;
   const antesFalta = faltam(p).length, antesAt = atrasadas(p).length;
   const antes = { estado: t.estado, marcado_em: t.marcado_em, marcado_por: t.marcado_por, motivo: t.motivo };
-  Object.assign(t, { estado, marcado_em: estado === 'aberta' ? null : new Date().toISOString(), marcado_por: estado === 'aberta' ? null : D.eu.nome, motivo: estado === 'adiada' ? mot : null });
+  Object.assign(t, { estado, marcado_em: estado === 'aberta' ? null : new Date().toISOString(), marcado_por: estado === 'aberta' ? null : D.eu.nome, motivo: estado === 'adiada' ? mot : null, volta: estado === 'adiada' ? (volta || null) : null });
   redesenhar();
   ocupado++;
   try {
-    const r = await rpc('tarefas_marcar', { p_chave: chave, p_id: id, p_estado: estado, p_motivo: mot || null });
+    const r = await rpc('tarefas_marcar', { p_chave: chave, p_id: id, p_estado: estado, p_motivo: mot || null, ...(estado === 'adiada' && volta ? { p_volta: volta } : {}) });
     Object.assign(t, r);
   } catch (e) {
     Object.assign(t, antes); redesenhar();
@@ -534,7 +539,7 @@ async function mudar(id, estado, mot, semAviso) {
   } finally { ocupado--; }
   if (semAviso) return;
   const undo = () => mudar(id, antes.estado, antes.motivo, true).then(() => toast('Desfeito.'));
-  if (estado === 'adiada') return toast('Fica para amanhã. O Carlos vê o motivo.', false, undo);
+  if (estado === 'adiada') return toast(`Volta ${rotVolta(volta, D.data)}. O Carlos vê o motivo.`, false, undo);
   if (estado !== 'feita') return;
   document.querySelector(`.task[data-id="${id}"]`)?.classList.add('pulse');
   try { navigator.vibrate?.(12); } catch (e) {}
@@ -687,8 +692,9 @@ document.addEventListener('click', e => {
   if (a === 'copiar-se') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   if (a === 'ia-t') { abrirIA({ n: t.n, x: t.x, s: t.s, i: t.i }); return; }
   if (a === 'marcar') { if (podeMarcar(p)) mudar(id, t.estado === 'feita' ? 'aberta' : 'feita'); return; }
+  const vb = e.target.closest('[data-volta]'); if (vb) { voltaEm = Number(vb.dataset.volta); render(); return; }
   const mtv = e.target.closest('[data-mot]'); if (mtv) { motivo = mtv.dataset.mot; render(); return; }
-  if (a === 'adiar') { adiando = id; motivo = ''; abertos.add(id); render(); return; }
+  if (a === 'adiar') { adiando = id; voltaEm = 1; motivo = PEDIU_TEMPO.test(`${t.s || ''} ${t.x || ''} ${t.i || ''}`) ? 'Pediu um tempo' : ''; abertos.add(id); render(); return; }
   if (a === 'cancelar') { adiando = null; motivo = ''; render(); return; }
   if (a === 'hoje') { mudar(id, 'aberta'); return; }
   if (e.target.closest('.adiar')) return;
@@ -714,8 +720,9 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const id = Number(f.closest('.task').dataset.id), m = motivo.trim();
   if (m.length < 3) return;
+  const v = diaVolta(D.data, voltaEm);
   adiando = null; motivo = '';
-  mudar(id, 'adiada', m);
+  mudar(id, 'adiada', m, false, v);
 });
 
 // ---------- lembretes no celular (9h e 15h) ----------
