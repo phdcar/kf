@@ -61,7 +61,13 @@ const TIPO: Record<string, string> = { 'Primeira Consulta': '1ª consulta', 'Con
 const TIPO_CAT: Record<string, string> = { consulta: '1ª consulta', recorrencia: 'Recorrência', procedimento: 'Procedimento', retorno: 'Retorno' };
 const ST: Record<string, string> = { scheduled: 'marcada', confirmed: 'confirmada', in_progress: 'em atendimento', completed: 'atendida', no_show: 'faltou', cancelled: 'cancelada' };
 const COR: Record<string, string> = { green: 'grn', yellow: 'amb', red: 'red' };
-const nomeBonito = (s: string) => String(s || '').trim().toLowerCase().replace(/(^|\s|-)(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g, m => m.toLowerCase());
+// REGRA DA CASA (Carlos, 10/12): primeira letra de cada palavra maiúscula, o resto minúsculo; de, da, do, das, dos, e minúsculos.
+// A mesma regra está na página (app.js) e no banco (tarefas.nome_bonito).
+const PARTICULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+const nomeBonito = (s: string) => String(s || '').trim().replace(/\s+/g, ' ').split(' ').filter(Boolean).map((w, i) => {
+  const lw = w.toLocaleLowerCase('pt-BR');
+  return i > 0 && PARTICULAS.has(lw) ? lw : lw.replace(/(^|[-'’])(\p{L})/gu, (_, c, l) => c + l.toLocaleUpperCase('pt-BR'));
+}).join(' ');
 
 async function agenda() {
   const agora = Date.now(), hoje = ymd(agora), fim = addDia(hoje, 8);
