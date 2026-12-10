@@ -174,13 +174,31 @@ details>summary::-webkit-details-marker{display:none}
 .linha li:first-child{border-top:0}
 .ev-feita b{color:var(--grn)}.ev-adiada b{color:var(--amb)}.ev-aberta b{color:var(--soft)}
 
-nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,minmax(0,196px));justify-content:center;gap:6px;z-index:5}
-nav a{display:grid;place-items:center;gap:1px;min-height:52px;border-radius:12px;text-decoration:none;color:var(--soft);font-size:13px;font-weight:600}
-nav a b{font:600 17px/1 Inter,system-ui,sans-serif}
-nav a.on{background:var(--card);color:var(--brown)}
+/* barra das abas (v35, 10/12): pílula de vidro no estilo "liquid glass" do iOS 26, presa ao pé da tela.
+   Camada própria (translateZ) para o Safari não arrastar a barra junto com a rolagem; o app.js ainda corrige
+   o deslocamento que o Safari do iPhone causa quando a barra de endereço encolhe ou o teclado fecha (--nav-dy). */
+nav{--glass:light-dark(rgb(246 245 242/.62),rgb(40 40 46/.52));--glass-edge:light-dark(rgb(255 255 255/.85),rgb(255 255 255/.16));--glass-sh:light-dark(rgb(30 20 10/.16),rgb(0 0 0/.55));
+  position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,calc(env(safe-area-inset-bottom,0px) - 8px));z-index:5;
+  max-width:540px;margin:0 auto;padding:6px;border-radius:30px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;isolation:isolate;
+  background:var(--glass);border:1px solid var(--glass-edge);
+  -webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);
+  box-shadow:inset 0 1px 0 light-dark(rgb(255 255 255/.9),rgb(255 255 255/.14)),inset 0 -1px 0 light-dark(rgb(0 0 0/.05),rgb(0 0 0/.3)),0 10px 34px -6px var(--glass-sh),0 2px 6px light-dark(rgb(0 0 0/.06),rgb(0 0 0/.3));
+  transform:translate3d(0,var(--nav-dy,0px),0);will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+/* brilho de borda: reflexo curvo no alto da pílula, como o vidro da Apple */
+nav::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:linear-gradient(180deg,light-dark(rgb(255 255 255/.55),rgb(255 255 255/.10)) 0%,transparent 42%),radial-gradient(120% 90% at 50% 120%,light-dark(rgb(255 255 255/.35),rgb(255 255 255/.04)),transparent 60%)}
+nav a{position:relative;display:grid;place-items:center;align-content:center;gap:2px;min-height:52px;border-radius:24px;text-decoration:none;color:var(--soft);font-size:13px;font-weight:600;-webkit-tap-highlight-color:transparent;transition:background .25s,color .25s,transform .15s}
+nav a:active{transform:scale(.96)}
+nav a b{font:600 16px/1 Inter,system-ui,sans-serif;color:var(--ink)}
+/* aba escolhida: uma lente de vidro mais clara dentro da pílula */
+nav a.on{background:light-dark(rgb(255 255 255/.78),rgb(255 255 255/.13));color:var(--brown);box-shadow:inset 0 1px 0 light-dark(rgb(255 255 255/1),rgb(255 255 255/.18)),0 1px 3px light-dark(rgb(0 0 0/.10),rgb(0 0 0/.35))}
+nav a.on b{color:var(--brown)}
 nav a .bad{font:600 11px Inter,sans-serif;color:var(--soft)}
 nav a .bad.ok{color:var(--grn)}
 nav a .bad.sos{color:var(--red)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){nav{--glass:light-dark(rgb(255 255 255/.96),rgb(34 34 40/.96))}}
+@media (prefers-reduced-transparency:reduce){nav{--glass:var(--elev);-webkit-backdrop-filter:none;backdrop-filter:none}}
 
 /* aviso com desfazer */
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:14px;font-size:14.5px;font-weight:500;max-width:calc(100vw - 32px);width:max-content;display:flex;align-items:center;gap:16px;transition:.25s;z-index:9}
@@ -670,3 +688,6 @@ p.ag-dia{color:var(--soft)}
 .colar input{min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px Inter,system-ui,sans-serif}
 .colar .copy{min-height:48px;justify-self:start;padding:0 22px}
 .colar .d{margin:0;color:var(--red);font-size:14px}
+
+/* teclado aberto no celular: a barra das abas sai da frente do campo */
+.teclado nav{opacity:0;pointer-events:none}

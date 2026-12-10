@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 34;
+const VERSAO = 35;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1229,6 +1229,24 @@ async function carregarFontes() {
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
 addEventListener('hashchange', () => { if (!D) return; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; render(); scrollTo(0, 0); });
+// barra das abas presa ao pé da tela (v35): no iPhone, o Safari às vezes deixa a área visível fora do lugar
+// (barra de endereço encolhendo, teclado que fechou) e a barra "anda" com a rolagem. Corrige com a área visível real.
+// Com o teclado aberto, a barra sai da frente; com zoom de pinça, não mexe.
+(() => {
+  const vv = window.visualViewport; if (!vv) return;
+  let pend = 0;
+  const ajustar = () => {
+    pend = 0;
+    const nav = $('nav'); if (!nav) return;
+    const falta = innerHeight - (vv.offsetTop + vv.height);
+    const teclado = falta > 120 && vv.scale <= 1.01;
+    document.body.classList.toggle('teclado', teclado);
+    nav.style.setProperty('--nav-dy', !teclado && vv.scale <= 1.01 && Math.abs(falta) > 1 ? `${-falta}px` : '0px');
+  };
+  const pedir = () => { if (!pend) pend = requestAnimationFrame(ajustar); };
+  vv.addEventListener('resize', pedir); vv.addEventListener('scroll', pedir); addEventListener('scroll', pedir, { passive: true });
+  ajustar();
+})();
 setInterval(() => { if (document.visibilityState === 'visible') carregar(true); }, CFG.atualizarSegundos * 1000);
 setInterval(() => { if (document.visibilityState === 'visible') carregarFontes(); }, 2 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
