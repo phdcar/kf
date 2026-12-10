@@ -25,14 +25,10 @@ try {
   if (chave) localStorage.setItem('kf-plano-chave', chave);
   else chave = localStorage.getItem('kf-plano-chave') || '';
 } catch (e) {}
-// Tela de Início (iPhone): o app instalado não enxerga o que o Safari guardou e abre pelo start_url do manifest.
-// Por isso o manifest leva o link pessoal de quem está instalando; sem isso o app abre sem a chave.
+// Tela de Início (iPhone): o app instalado não enxerga o que o Safari guardou. O manifest.webmanifest não tem start_url,
+// então o iPhone instala o endereço aberto na hora, que leva o link pessoal (?k=...). Nada de manifest montado em
+// data: (o Safari do iPhone não instalava com ele).
 if (chave) try {
-  const base = new URL('./', location.href).href, abs = p => new URL(p, base).href;
-  const man = { name: 'Plano do dia · Clínica KF', short_name: 'Plano KF', start_url: `${base}?k=${encodeURIComponent(chave)}`, scope: base, display: 'standalone', background_color: '#f4f4f2', theme_color: '#f4f4f2',
-    icons: [['icon-192.png?v=2', '192x192'], ['icon-512.png?v=2', '512x512'], ['apple-touch-icon.png?v=2', '180x180']].map(([src, sizes]) => ({ src: abs(src), sizes, type: 'image/png' })) };
-  const ln = document.querySelector('link[rel=manifest]');
-  if (ln) ln.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(man));
   const qs = new URLSearchParams(location.search);
   if (!qs.get('k') || qs.has('r')) history.replaceState(null, '', `${location.pathname}?k=${encodeURIComponent(chave)}${location.hash}`);
 } catch (e) {}
@@ -650,6 +646,7 @@ function heroi(p) {
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
   if (!pr && !esp.length && kh.length) return `<article class="hero"><span class="hero-k">Plano feito · falta o Kommo de hoje</span><h3>${kh.length} ${kh.length > 1 ? 'tarefas do Kommo vencem' : 'tarefa do Kommo vence'} hoje</h3><p class="hero-x">${esc(kh.slice(0, 3).map(t => t.lead?.nome || t.texto).filter(Boolean).join(', '))}${kh.length > 3 ? ' e outras' : ''}.</p><div class="hero-a"><button class="copy" data-pv-ir="hoje">Ver no Panorama</button></div></article>`;
   if (!pr && esp.length) return `<article class="hero urg"><span class="hero-k">Plano feito · falta responder</span><h3>${esp.length} ${esp.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta</h3><p class="hero-x">${esc(esp.slice(0, 3).map(x => x.nome).filter(Boolean).join(', '))}${esp.length > 3 ? ' e outras' : ''}. Escreveram e ainda não tiveram resposta no Kommo.</p><div class="hero-a"><button class="copy" data-vai="responder">Ver quem é</button></div></article>`;
+  if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Conferindo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
   const [t, g] = pr, m = t.m || '';
   const at = t.atraso ? quando(t.atraso) : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
@@ -660,7 +657,7 @@ function heroi(p) {
 function frase(p) {
   const at = atrasadas(p).length, f = faltam(p).length;
   if (at) return `${at === 1 ? 'Uma coisa espera' : at + ' coisas esperam'} desde ontem ou antes. Comece por ${at === 1 ? 'ela' : 'elas'}.`;
-  if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
+  if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : !kommoLido() ? 'O plano da manhã está feito. Conferindo o Kommo…' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
   return p.plano?.sub || '';
 }
 
@@ -692,6 +689,8 @@ const linkLead = x => x.id ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${en
 const esperandoDe = p => [...sinaisDe(p, 'aguardando'), ...sinaisDe(p, 'semRetorno')];
 // tarefas do Kommo que vencem hoje (da própria pessoa): também impedem o "tudo resolvido"
 const kommoHoje = p => p.papel === 'dono' ? [] : pendDe(p).filter(t => t.atraso === 0);
+// enquanto o Kommo não foi lido (abertura da página) ninguém diz "tudo resolvido": antes piscava verde e depois virava "esperam resposta"
+const kommoLido = () => !!F && !F.pendenciasErro;
 const aindaVivo = p => esperandoDe(p).length + kommoHoje(p).length;
 const idadeEsp = x => x.minutos != null && x.minutos < 60 ? `${Math.max(1, x.minutos)} min` : `${x.horas}h`;
 function blocoResponder(p, comDono) {
@@ -930,7 +929,7 @@ function render() {
     const ordem = [...D.pessoas.filter(x => x.papel === 'equipe'), ...D.pessoas.filter(x => x.papel === 'dono')];
     $('nav').innerHTML = ordem.map(x => {
       let s;
-      if (x.papel === 'equipe') { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo hoje</span>` : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
+      if (x.papel === 'equipe') { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo hoje</span>` : !f && !kommoLido() ? '<span class="bad">plano feito</span>' : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
       else { const a = D.pessoas.reduce((n, y) => n + (y.papel === 'equipe' ? atrasadas(y).length : 0), 0); const nf = (D.avaliar || []).length; s = a ? `<span class="bad sos">${a} em alerta</span>` : nf ? `<span class="bad">${nf} para avaliar</span>` : `<span class="bad vivo">ao vivo</span>`; }
       return `<a href="#${x.id}" class="${x.id === aba ? 'on' : ''}"><b>${esc(x.nome)}</b>${s}</a>`;
     }).join('');
@@ -1129,7 +1128,7 @@ async function mudar(id, estado, mot, semAviso, volta, nota, modo, pend) {
   if (estado !== 'feita') return;
   document.querySelector(`.task[data-id="${id}"]`)?.classList.add('pulse');
   try { navigator.vibrate?.(12); } catch (e) {}
-  if (antesFalta && !faltam(p).length) { const sr = esperandoDe(p).length, kh = kommoHoje(p).length; return sr || kh ? toast(`Plano de hoje feito. ${sr ? `Ainda ${sr > 1 ? `${sr} pacientes esperam` : '1 paciente espera'} resposta: veja em Responder agora.` : `Faltam ${kh} do Kommo que vencem hoje.`}`, false, undo) : toast(`Dia encerrado, ${p.nome}. Obrigado 🌷`, true, undo); }
+  if (antesFalta && !faltam(p).length) { const sr = esperandoDe(p).length, kh = kommoHoje(p).length; return sr || kh ? toast(`Plano de hoje feito. ${sr ? `Ainda ${sr > 1 ? `${sr} pacientes esperam` : '1 paciente espera'} resposta: veja em Responder agora.` : `Faltam ${kh} do Kommo que vencem hoje.`}`, false, undo) : !kommoLido() ? toast('Plano de hoje feito. Falta conferir o Kommo.', false, undo) : toast(`Dia encerrado, ${p.nome}. Obrigado 🌷`, true, undo); }
   if (antesAt && !atrasadas(p).length) return toast('Nada mais atrasado. Respira 🌷', true, undo);
   toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'Ela'), false, undo);
 }
