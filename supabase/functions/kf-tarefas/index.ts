@@ -375,6 +375,13 @@ Deno.serve(async (req: Request) => {
       return json(out);
     }
 
+    if (q.acao === 'vapid') {
+      // chave pública dos lembretes; o par é gerado aqui na primeira vez e fica só no banco
+      let r = await rpc('tarefas_srv_vapid', {});
+      if (!r?.pub) { const k = webpush.generateVAPIDKeys(); r = await rpc('tarefas_srv_vapid', { p_pub: k.publicKey, p_priv: k.privateKey }); }
+      return json({ pub: r.pub });
+    }
+
     if (q.acao === 'kommo') {
       // acha o lead pelo nome (só leitura) para abrir a conversa no Kommo
       const nome = String(q.q || '').trim().slice(0, 80);

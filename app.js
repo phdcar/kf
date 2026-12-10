@@ -737,7 +737,7 @@ document.addEventListener('click', async e => {
     if (bt.dataset.on) { if (sub) { await rpc('tarefas_push', { p_chave: chave, p_sub: sub.toJSON(), p_ativo: false }).catch(() => {}); await sub.unsubscribe(); } await estadoLembrete('Lembretes desligados neste aparelho.'); }
     else {
       if (await Notification.requestPermission() !== 'granted') { await estadoLembrete('Sem permissão para avisos. Libere nas configurações do navegador.'); return; }
-      sub = sub || await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(CFG.vapid) });
+      sub = sub || await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u((await funcao({ acao: 'vapid' })).pub) });
       await rpc('tarefas_push', { p_chave: chave, p_sub: sub.toJSON(), p_ativo: true });
       await estadoLembrete('Pronto. Às 9h e às 15h chega o aviso neste aparelho.');
     }
