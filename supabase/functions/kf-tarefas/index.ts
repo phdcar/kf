@@ -1,0 +1,248 @@
+// Plano do dia KF: fontes ao vivo (agenda do Faccia e pendências do Kommo) e "Pergunte à IA".
+// POST JSON { chave, acao }:
+//   acao 'fontes'                      -> { agenda, pendencias } (Faccia e Kommo, só leitura, cache de 5 min)
+//   acao 'ia', pergunta, contexto?     -> conduta + 3 abordagens (Anthropic)
+// Quem chama se identifica pela chave pessoal do link (?k=...). A função confere a chave no banco.
+// Chaves das APIs ficam nos segredos das Edge Functions (FACCIA_API_KEY, KOMMO_TOKEN, ANTHROPIC_API_KEY).
+// Implantar com "Verify JWT" desligado.
+import Anthropic from 'npm:@anthropic-ai/sdk@1.19.0';
+
+const env = (k: string) => Deno.env.get(k) || '';
+const URL_DB = env('SUPABASE_URL');
+const SRK = env('SUPABASE_SERVICE_ROLE_KEY');
+const FACCIA = 'https://haqgxpytunycaaptkqmf.supabase.co/functions/v1/api-gateway';
+const KOMMO = 'https://kfclnc979.kommo.com';
+const TTL = 300;          // 5 min: Faccia aceita 3.000 chamadas/dia e é dividido com o Painel KF
+const IA_POR_DIA = 80;    // por pessoa
+
+async function rpc(fn: string, body: unknown) {
+  const r = await fetch(`${URL_DB}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`db ${fn}: ${r.status} ${await r.text()}`);
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+
+// ---------- datas no fuso da Bahia (UTC−3, sem horário de verão) ----------
+const BA = 3 * 3600e3;
+const ymd = (ms: number) => new Date(ms - BA).toISOString().slice(0, 10);
+const hm = (ms: number) => new Date(ms - BA).toISOString().slice(11, 16);
+const addDia = (s: string, n: number) => new Date(Date.parse(s + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+
+// ---------- cache ----------
+async function comCache<T>(k: string, ttl: number, f: () => Promise<T>): Promise<T & { idade?: number; aviso?: string }> {
+  const c = await rpc('tarefas_srv_cache', { p_k: k, p_dados: null });
+  if (c && c.idade < ttl) return { ...c.dados, idade: Math.round(c.idade) };
+  try {
+    const d = await f();
+    await rpc('tarefas_srv_cache', { p_k: k, p_dados: d });
+    return { ...d, idade: 0 };
+  } catch (e) {
+    console.error('kf-tarefas', k, String((e as Error)?.message || e));
+    if (c) return { ...c.dados, idade: Math.round(c.idade), aviso: 'desatualizado' };
+    throw e;
+  }
+}
+
+// ---------- Faccia (só GET) ----------
+async function faccia(path: string) {
+  const chave = env('FACCIA_API_KEY');
+  if (!chave) throw new Error('sem FACCIA_API_KEY');
+  const r = await fetch(FACCIA + path, { headers: { Authorization: `Bearer ${chave}`, Accept: 'application/json' } });
+  if (!r.ok) throw new Error(`Faccia ${path.split('?')[0]}: ${r.status}`);
+  return r.json();
+}
+const TIPO: Record<string, string> = { 'Primeira Consulta': '1ª consulta', 'Consulta Recorrência': 'Recorrência', 'Procedimento': 'Procedimento', 'Retorno Estratégico': 'Retorno', 'Revisão': 'Revisão' };
+const TIPO_CAT: Record<string, string> = { consulta: '1ª consulta', recorrencia: 'Recorrência', procedimento: 'Procedimento', retorno: 'Retorno' };
+const ST: Record<string, string> = { scheduled: 'marcada', confirmed: 'confirmada', in_progress: 'em atendimento', completed: 'atendida', no_show: 'faltou', cancelled: 'cancelada' };
+const COR: Record<string, string> = { green: 'grn', yellow: 'amb', red: 'red' };
+const nomeBonito = (s: string) => String(s || '').trim().toLowerCase().replace(/(^|\s|-)(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g, m => m.toLowerCase());
+
+async function agenda() {
+  const agora = Date.now(), hoje = ymd(agora), fim = addDia(hoje, 8);
+  const out: any[] = [];
+  let cur: string | null = null;
+  for (let i = 0; i < 6; i++) {
+    const j: any = await faccia(`/v1/appointments?from=${encodeURIComponent(hoje + 'T03:00:00Z')}&to=${encodeURIComponent(fim + 'T03:00:00Z')}&limit=500${cur ? `&cursor=${encodeURIComponent(cur)}` : ''}`);
+    const a = Array.isArray(j) ? j : (j.data || j.items || j.appointments || []);
+    out.push(...a);
+    cur = Array.isArray(j) ? null : (j.next_cursor || null);
+    if (!cur) break;
+  }
+  const itens = out.map(a => {
+    const t = a.appointment_type || {};
+    const ms = Date.parse(a.start_time);
+    const nome = String(a.patient?.name || '').trim();
+    const qs: any[] = a.qualifications || [];
+    const fs = a.financial_status;
+    return {
+      dia: ymd(ms), h: hm(ms), fim: a.end_time ? hm(Date.parse(a.end_time)) : '',
+      tipo: TIPO[t.name] || TIPO_CAT[t.category] || t.name || 'Atendimento',
+      p: /^reserva$/i.test(nome) ? 'Reserva' : nomeBonito(nome),
+      st: ST[a.status] || a.status || '',
+      pg: fs === 'paid' || a.paid === true ? 'paga' : fs === 'partial' ? 'parcial' : fs ? 'a receber' : '',
+      q: ['comercial', 'recepcao'].map(s => qs.find(x => x.source === s)).filter(Boolean).map((x: any) => COR[x.value]).filter(Boolean),
+      t: ms,
+    };
+  }).filter(x => x.st !== 'cancelada').sort((x, y) => x.t - y.t).map(({ t, ...x }) => x);
+  return { hoje, itens, em: agora };
+}
+
+// ---------- Kommo (só GET) ----------
+async function kommo(path: string) {
+  const tk = env('KOMMO_TOKEN');
+  if (!tk) throw new Error('sem KOMMO_TOKEN');
+  const r = await fetch(KOMMO + path, { headers: { Authorization: `Bearer ${tk}`, Accept: 'application/json' } });
+  if (r.status === 204) return null;
+  if (!r.ok) throw new Error(`Kommo ${path.split('?')[0]}: ${r.status}`);
+  return r.json();
+}
+// Leads (nunca fecharam nada) = Renata; pacientes da casa = Deise.
+const DONO_FUNIL = (nome: string) => /qualifica|resgate/i.test(nome) ? 'renata' : /atendimento|p[óo]s/i.test(nome) ? 'deise' : 'carlos';
+
+async function pendencias() {
+  const agora = Date.now();
+  const tasks: any[] = [];
+  for (let page = 1; page <= 4; page++) {
+    const j: any = await kommo(`/api/v4/tasks?filter[is_completed]=0&limit=250&page=${page}&order[complete_till]=asc`);
+    const a = j?._embedded?.tasks || [];
+    tasks.push(...a);
+    if (a.length < 250) break;
+  }
+  const leadIds = [...new Set(tasks.filter(t => t.entity_type === 'leads' && t.entity_id).map(t => t.entity_id))];
+  const leads = new Map<number, any>();
+  for (let i = 0; i < leadIds.length; i += 200) {
+    const q = leadIds.slice(i, i + 200).map(id => `filter[id][]=${id}`).join('&');
+    const j: any = await kommo(`/api/v4/leads?${q}&limit=250`);
+    for (const l of j?._embedded?.leads || []) leads.set(l.id, l);
+  }
+  const pj: any = await kommo('/api/v4/leads/pipelines');
+  const funis = new Map<number, { nome: string; etapas: Map<number, string> }>();
+  for (const p of pj?._embedded?.pipelines || []) funis.set(p.id, { nome: p.name, etapas: new Map((p._embedded?.statuses || []).map((s: any) => [s.id, s.name])) });
+  const tj: any = await kommo('/api/v4/account?with=task_types').catch(() => null);
+  const tipos = new Map<number, string>((tj?._embedded?.task_types || []).map((x: any) => [x.id, x.name]));
+  tipos.set(1, 'Ligar'); tipos.set(2, 'Reunião');
+  const itens = tasks.map(t => {
+    const l = t.entity_type === 'leads' ? leads.get(t.entity_id) : null;
+    const f = l ? funis.get(l.pipeline_id) : null;
+    const resp = (l?.custom_fields_values || []).find((c: any) => /respons[áa]vel atendimento/i.test(c.field_name || ''))?.values?.[0]?.value || '';
+    const dono = /deise/i.test(resp) ? 'deise' : /renata/i.test(resp) ? 'renata' : f ? DONO_FUNIL(f.nome) : 'carlos';
+    const prazo = (t.complete_till || 0) * 1000;
+    const atraso = prazo && prazo < agora ? Math.floor((Date.parse(ymd(agora)) - Date.parse(ymd(prazo))) / 864e5) : -1;
+    return {
+      id: t.id, texto: String(t.text || '').trim() || tipos.get(t.task_type_id) || 'Tarefa', tipo: tipos.get(t.task_type_id) || '',
+      prazo: prazo ? new Date(prazo).toISOString() : null, dia: prazo ? ymd(prazo) : null, atraso,
+      lead: l ? { id: l.id, nome: nomeBonito(l.name || '') || `Lead ${l.id}`, funil: f?.nome || '', etapa: f?.etapas.get(l.status_id) || '' } : null,
+      url: l ? `${KOMMO}/leads/detail/${l.id}` : null,
+      dono,
+    };
+  });
+  return { itens, em: agora };
+}
+
+// ---------- Pergunte à IA ----------
+const REGRAS = `Você é o assistente de conduta da Clínica KF (harmonização facial, Dra. Kamila Figueiredo, Horto Florestal, Salvador; clínica premium). Quem pergunta é da equipe: Renata (comercial: leads que nunca fecharam nada) ou Deise (recepção e gerente: quem já fez qualquer procedimento, orçamentos, pós e financeiro), ou o Carlos (dono).
+REGRAS QUE NUNCA SE QUEBRAM:
+- Valor de tratamento pode ir por mensagem, nesta ordem: (1) explicar com clareza tudo o que a consulta com a Dra. Kamila entrega (1h30, análise completa do rosto, fotos, plano feito para ela); (2) passar uma faixa de investimento para ela ter noção, dizendo que varia muito de um rosto para outro (quem imagina pouco pode precisar de mais, e o contrário); (3) deixar claro, com elegância, que só a Dra. Kamila dá a palavra final. O objetivo é a própria paciente concluir que sem a consulta não adianta. Nunca valor fechado nem valor antes de explicar a consulta. Não invente valores: use [valor menor] e [valor maior]. A consulta é R$ 300, paga antes de agendar.
+- A consulta não abate do procedimento ("não abate: é um atendimento completo à parte"). Nunca usar a palavra "taxa". Não prometer "12x sem juros". Desconto ou exceção só a Dra. Kamila ou a Deise autorizam.
+- Nunca falar mal de outra clínica ou profissional.
+- Sintoma, dor, inchaço, roxo ou qualquer queixa no pós: não orientar clinicamente; acolher, avisar a Dra. Angélica ou a Dra. Kamila e dar prazo de retorno no mesmo dia. Quem recebeu a queixa é dona dela até resolver.
+- Reclamação: ouvir, mostrar empatia, pedir desculpas, dizer o que vai ser feito e até quando.
+- Paciente da casa (já fez algum procedimento) que aparece para a Renata: agradecer e passar para a Deise.
+- A agenda do Faccia só é mexida pela Dra. Kamila, pela Renata ou pela Deise. Sugira, não mova.
+- Nunca fale de remuneração, bônus ou metas da equipe.
+JEITO DE ESCREVER A MENSAGEM:
+- Começa com o primeiro nome da paciente e um gancho pessoal (a pré-visualização do WhatsApp mostra uns 70 caracteres). Nunca começar com "Bom dia, aqui é a Renata".
+- Até 3 frases curtas, no máximo uns 220 caracteres; termina com uma pergunta aberta ("o que", "como"), nunca "por quê" e nunca pergunta de sim ou não.
+- Estrutura para objeção: acolher, resposta curta, pergunta aberta. Usar a palavra dela. "A decisão é sua" quando ela hesita.
+- Tom caloroso e elegante, português do Brasil, sem gíria, 🌷 no fim de uma frase no máximo uma vez.
+- Palavras proibidas: "cara" (nem "cara de feita"), "se fizer sentido", "taxa", "lead", "a melhor", "fico à disposição", "promoção". Nunca prometer resultado nem prazo de recuperação.
+GANCHOS (para começar ou continuar a conversa; use algo que a paciente já disse ou fez, nunca invente):
+- Retomar um assunto que ela contou: "Lembrei do que você me contou sobre [assunto]. Como ficou?"
+- Depois da consulta: "Como foi ver o planejamento? Que dúvida ficou depois da consulta?"
+- Quando ela quer pensar: "Sem pressa. Quando quiser retomar, eu fico por aqui. O que você gostaria de ver com mais calma?"
+- Data ou evento que ela citou: "Você comentou do [evento]. Como você imagina o tempo que tem até lá?"
+- Próximo passo com data, para poupar esforço: "Já deixo [dia e hora] reservado para você. Se preferir outro horário, me avisa."
+- Nunca usar gancho falso, elogio exagerado nem "tudo bem por aí?" sem assunto.
+REFERÊNCIAS PARA AS ABORDAGENS (use só as que servem ao caso e diga qual usou):
+- Chris Voss: rotular a emoção ("parece que...") e perguntas calibradas ("o que", "como").
+- Neil Rackham (SPIN): perguntas de implicação e de benefício dito por ela.
+- Miller e Rollnick (Entrevista motivacional, OARS): pergunta aberta, afirmação, reflexão e resumo.
+- Huang et al. (Harvard, 2017): perguntas de continuação com a palavra dela.
+- Cialdini: prova social e autoridade só com fatos reais da clínica, nunca inventados.
+- Gollwitzer (plano se-então) e compromisso escrito: para confirmar consulta e reduzir falta.
+- Método HEARD e o padrão Ritz-Carlton: para reclamação.
+- Dixon e Toman (HBR 2010): poupar esforço da paciente, já mandar o próximo passo com data.
+TOM: assertivo, educado, elegante, polido e firme. Firme quer dizer manter a regra com gentileza, sem pedir desculpas por ela e sem pressionar.
+Se faltar informação, diga o que perguntar à paciente. Não invente dados da paciente.
+Responda SÓ com um JSON válido, sem texto fora dele, neste formato:
+{"conduta":"o que fazer agora, 1 ou 2 frases","abordagens":[{"nome":"nome curto, 1 a 3 palavras","base":"referência usada","mensagem":"mensagem pronta para copiar e mandar no WhatsApp"}],"recomendada":0,"porque":"por que a recomendada tende a funcionar melhor aqui, 1 ou 2 frases simples","nao_diga":["frase a evitar"],"proximo_passo":"o que registrar ou com quem falar depois, 1 frase"}
+Dê 3 abordagens diferentes entre si (uma que acolhe a emoção, uma que faz pergunta de valor ou implicação, uma mais direta e firme). "recomendada" é o índice (0, 1 ou 2). Se não for caso de mandar mensagem, devolva "abordagens": [].`;
+
+async function perguntarIA(eu: any, pergunta: string, ctx: any) {
+  const key = env('ANTHROPIC_API_KEY');
+  if (!key) return { erro: 'A chave da IA ainda não foi colocada no servidor.' };
+  const usados = await rpc('tarefas_srv_ia', { p_pessoa: eu.id });
+  if (usados >= IA_POR_DIA) return { erro: 'Limite de perguntas de hoje atingido. Amanhã libera de novo.' };
+  let c = `Quem pergunta: ${eu.nome}.`;
+  if (ctx && typeof ctx === 'object') {
+    const s = (v: unknown) => String(v ?? '').slice(0, 600);
+    if (ctx.n) c += `\nPaciente: ${s(ctx.n)}.`;
+    if (ctx.x) c += ` Situação: ${s(ctx.x)}.`;
+    if (ctx.s) c += ` Ela tinha dito: ${s(ctx.s)}.`;
+    if (ctx.i) c += ` Observação: ${s(ctx.i)}.`;
+  }
+  const client = new Anthropic({ apiKey: key });
+  const msg: any = await (client.beta.messages as any).create({
+    model: 'claude-opus-5-5',
+    max_tokens: 4000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low' },
+    system: REGRAS,
+    messages: [{ role: 'user', content: `${c}\nO que ela respondeu ou a situação: """${pergunta.slice(0, 2000)}"""` }],
+  });
+  if (msg.stop_reason === 'refusal') return { erro: 'A IA não respondeu este caso. Fale com o Carlos.' };
+  const txt = (msg.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
+  const a = txt.indexOf('{'), z = txt.lastIndexOf('}');
+  try { return { r: JSON.parse(txt.slice(a, z + 1)) }; } catch { return { texto: txt }; }
+}
+
+// ---------- servidor ----------
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json({ erro: 'use POST' }, 405);
+  try {
+    const q = await req.json().catch(() => ({}));
+    const eu = typeof q.chave === 'string' && q.chave.length >= 12 ? await rpc('tarefas_srv_quem', { p_chave: q.chave }) : null;
+    if (!eu) return json({ erro: 'acesso negado' }, 403);
+
+    if (q.acao === 'fontes') {
+      const [ag, pe] = await Promise.allSettled([comCache('faccia-agenda', TTL, agenda), comCache('kommo-pendencias', TTL, pendencias)]);
+      const out: any = {};
+      if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
+      if (pe.status === 'fulfilled') {
+        const v = pe.value as any;
+        out.pendencias = { ...v, itens: eu.papel === 'dono' ? v.itens : v.itens.filter((t: any) => t.dono === eu.id) };
+      } else out.pendenciasErro = 'Não consegui ler as pendências do Kommo agora.';
+      return json(out);
+    }
+
+    if (q.acao === 'ia') {
+      const p = String(q.pergunta || '').trim();
+      if (p.length < 3) return json({ erro: 'Escreva o que ela respondeu.' }, 400);
+      return json(await perguntarIA(eu, p, q.contexto));
+    }
+
+    return json({ erro: 'ação desconhecida' }, 400);
+  } catch (e) {
+    console.error('kf-tarefas', String((e as Error)?.message || e));
+    return json({ erro: 'Erro no servidor. Tente de novo.' }, 500);
+  }
+});

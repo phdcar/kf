@@ -8,6 +8,11 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
 - Tarefa feita fica no lugar, verde, com a hora. "Deixar para amanhã" pede o motivo em uma linha.
 - Faixa "Antes de encerrar o dia": enquanto houver item obrigatório aberto, o dia aparece como não encerrado.
 - A página relê o banco a cada 20 s (e ao voltar para a aba).
+- "Para consultar": pendências do Kommo (de cada uma: leads = Renata, pacientes = Deise; o Carlos vê todas) e a agenda
+  do Faccia de hoje e dos próximos 7 dias. Só leitura: ninguém mexe na agenda pela página. Atualiza a cada 5 min.
+- "Em alerta" junta os alertas do plano com as pendências do Kommo paradas há 3 dias ou mais.
+- "Pergunte à IA": respostas prontas para objeções (`objecoes.js`) abrem na hora; o resto vai para a IA pelo servidor.
+  Todo campo de texto tem microfone.
 
 ## Privacidade
 Este repositório é público e **não contém dado de paciente**. As tarefas ficam no Supabase, num schema
@@ -23,6 +28,11 @@ exigem a chave pessoal; o banco guarda apenas o hash da chave. Link vazado: troc
   O grupo com `"obrigatoria": true` vai para a faixa "Antes de encerrar o dia". Cores: red, lil, amb, grn, brn.
 - `tarefas.levar_pendentes(de, para)`: o que ficou aberto ou adiado vira "Atrasadas de ontem" (só equipe).
 - `tarefas.nova_chave('renata'|'deise'|'carlos')`: gera chave nova e invalida o link antigo.
+
+## Função no servidor (`supabase/functions/kf-tarefas`)
+Edge Function com "Verify JWT" desligado; confere a chave pessoal no banco (`tarefas_srv_quem`). Lê Faccia
+(`FACCIA_API_KEY`) e Kommo (`KOMMO_TOKEN`) só com GET, guarda 5 min em `tarefas.cache`, e chama a IA
+(`ANTHROPIC_API_KEY`, limite de 80 perguntas por pessoa por dia). As chaves ficam nos segredos do Supabase, nunca aqui.
 
 ## Testar
 `python3 -m http.server` nesta pasta e abrir com `?k=<chave>`.
