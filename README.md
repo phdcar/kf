@@ -17,6 +17,10 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
 - "Pergunte à IA": respostas prontas para objeções (`objecoes.js`) abrem na hora; o resto vai para a IA pelo servidor.
   Todo campo de texto tem microfone.
 
+- **Fila do Carlos** (aba Avaliar): tudo o que a equipe deixou para ele avaliar (prioridade que baixou, mensagem com valor
+  ou promessa, pedido de avaliação, reagendamento e nota). Concordo / Não concordo; o "não concordo" pede o porquê, que
+  ela vê no cartão. Às 9h e às 15h chega um aviso à parte com a fila. SQL: `supabase/migracao-fila.sql`.
+
 ## Privacidade
 Este repositório é público e **não contém dado de paciente**. As tarefas ficam no Supabase, num schema
 separado (`tarefas`) que a API não expõe. A página só chama `tarefas_abrir` e `tarefas_marcar`, e as duas
