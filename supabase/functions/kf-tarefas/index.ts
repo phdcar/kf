@@ -188,6 +188,78 @@ async function pendencias() {
   return { itens: unicos, tarefas: itens.length, em: agora };
 }
 
+// ---------- sinais do Kommo: respondeu e ninguém retornou em 2h; lead sem próximo passo ----------
+// Só metadados (hora das mensagens), nunca o texto da conversa.
+async function sinais() {
+  const agora = Date.now(), seg = Math.floor(agora / 1000);
+  const ev: any[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const j: any = await kommo(`/api/v4/events?filter[type][]=incoming_chat_message&filter[type][]=outgoing_chat_message&filter[created_at][from]=${seg - 36 * 3600}&limit=100&page=${page}`);
+    const a = j?._embedded?.events || [];
+    ev.push(...a);
+    if (a.length < 100) break;
+  }
+  // última entrada e última saída por contato ou lead
+  const ult = new Map<string, { tipo: string; id: number; ent: number; dentro: number; fora: number }>();
+  for (const e of ev) {
+    const k = `${e.entity_type}:${e.entity_id}`;
+    const o = ult.get(k) || { tipo: e.entity_type, id: e.entity_id, ent: e.entity_id, dentro: 0, fora: 0 };
+    if (e.type === 'incoming_chat_message') o.dentro = Math.max(o.dentro, e.created_at); else o.fora = Math.max(o.fora, e.created_at);
+    ult.set(k, o);
+  }
+  const esperando = [...ult.values()].filter(o => o.dentro > o.fora && seg - o.dentro >= 2 * 3600);
+  // contato -> lead mais recente
+  const cIds = esperando.filter(o => o.tipo === 'contact').map(o => o.id);
+  const leadDoContato = new Map<number, number>(), nomeContato = new Map<number, string>();
+  for (let i = 0; i < cIds.length; i += 200) {
+    const q = cIds.slice(i, i + 200).map(id => `filter[id][]=${id}`).join('&');
+    const j: any = await kommo(`/api/v4/contacts?${q}&with=leads&limit=250`).catch(() => null);
+    for (const c of j?._embedded?.contacts || []) { nomeContato.set(c.id, String(c.name || '').trim()); const ls = (c._embedded?.leads || []).map((l: any) => l.id).sort((a: number, b: number) => b - a); if (ls[0]) leadDoContato.set(c.id, ls[0]); }
+  }
+  const lIds = [...new Set(esperando.map(o => o.tipo === 'lead' ? o.id : leadDoContato.get(o.id)).filter(Boolean))] as number[];
+  const leads = new Map<number, any>();
+  for (let i = 0; i < lIds.length; i += 200) {
+    const q = lIds.slice(i, i + 200).map(id => `filter[id][]=${id}`).join('&');
+    const j: any = await kommo(`/api/v4/leads?${q}&limit=250&with=contacts`).catch(() => null);
+    for (const l of j?._embedded?.leads || []) leads.set(l.id, l);
+  }
+  // leads mexidos nos últimos 30 dias, abertos e sem nenhuma tarefa marcada
+  const semPasso: any[] = [];
+  for (let page = 1; page <= 8; page++) {
+    const j: any = await kommo(`/api/v4/leads?filter[updated_at][from]=${seg - 30 * 86400}&limit=250&page=${page}&with=contacts`).catch(() => null);
+    const a = j?._embedded?.leads || [];
+    for (const l of a) { if (l.status_id !== 142 && l.status_id !== 143 && !l.closest_task_at) semPasso.push(l); }
+    if (a.length < 250) break;
+  }
+  const todos = [...leads.values(), ...semPasso];
+  const contatoDe = (l: any) => { const cs = l?._embedded?.contacts || []; return (cs.find((c: any) => c.is_main) || cs[0])?.id; };
+  const faltam = [...new Set(todos.map(contatoDe).filter((id: number) => id && !nomeContato.has(id)))] as number[];
+  for (let i = 0; i < faltam.length; i += 200) {
+    const q = faltam.slice(i, i + 200).map(id => `filter[id][]=${id}`).join('&');
+    const j: any = await kommo(`/api/v4/contacts?${q}&limit=250`).catch(() => null);
+    for (const c of j?._embedded?.contacts || []) nomeContato.set(c.id, String(c.name || '').trim());
+  }
+  const pj: any = await kommo('/api/v4/leads/pipelines');
+  const funis = new Map<number, { nome: string; etapas: Map<number, string> }>();
+  for (const p of pj?._embedded?.pipelines || []) funis.set(p.id, { nome: p.name, etapas: new Map((p._embedded?.statuses || []).map((s: any) => [s.id, s.name])) });
+  const info = (l: any) => {
+    const f = funis.get(l.pipeline_id);
+    const resp = (l.custom_fields_values || []).find((c: any) => /respons[áa]vel atendimento/i.test(c.field_name || ''))?.values?.[0]?.value || '';
+    const dono = /deise/i.test(resp) ? 'deise' : /renata/i.test(resp) ? 'renata' : f ? DONO_FUNIL(f.nome) : 'carlos';
+    const n = String(l.name || '').trim(), cn = nomeContato.get(contatoDe(l));
+    const nome = nomeBonito((!n || /^(autolead: )?lead #/i.test(n) || /^#\d+$/.test(n)) && cn ? cn : n) || `Lead ${l.id}`;
+    return { id: l.id, nome, etapa: f?.etapas.get(l.status_id) || '', dono, fechado: l.status_id === 142 || l.status_id === 143 };
+  };
+  const semRetorno = esperando.map(o => {
+    const lid = o.tipo === 'lead' ? o.id : leadDoContato.get(o.id);
+    const l = lid ? leads.get(lid) : null;
+    const base = l ? info(l) : { id: null, nome: nomeBonito(nomeContato.get(o.id) || '') || 'Contato sem nome', etapa: '', dono: 'carlos', fechado: false };
+    return { ...base, desde: new Date(o.dentro * 1000).toISOString(), horas: Math.floor((seg - o.dentro) / 3600) };
+  }).filter(x => !x.fechado).sort((a, b) => b.horas - a.horas);
+  const sp = semPasso.map(info).map(({ fechado, ...x }) => x);
+  return { semRetorno: semRetorno.map(({ fechado, ...x }) => x), semPasso: sp, em: agora };
+}
+
 // ---------- Pergunte à IA ----------
 const REGRAS = `Você é o assistente de conduta da Clínica KF (harmonização facial, Dra. Kamila Figueiredo, Horto Florestal, Salvador; clínica premium). Quem pergunta é da equipe: Renata (comercial: leads que nunca fecharam nada) ou Deise (recepção e gerente: quem já fez qualquer procedimento, orçamentos, pós e financeiro), ou o Carlos (dono).
 REGRAS QUE NUNCA SE QUEBRAM:
@@ -269,13 +341,17 @@ Deno.serve(async (req: Request) => {
     if (!eu) return json({ erro: 'acesso negado' }, 403);
 
     if (q.acao === 'fontes') {
-      const [ag, pe] = await Promise.allSettled([comCache('faccia-agenda-v2', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias)]);
+      const [ag, pe, si] = await Promise.allSettled([comCache('faccia-agenda-v2', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias), comCache('kommo-sinais-v1', TTL, sinais)]);
       const out: any = {};
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
       if (pe.status === 'fulfilled') {
         const v = pe.value as any;
         out.pendencias = { ...v, itens: eu.papel === 'dono' ? v.itens : v.itens.filter((t: any) => t.dono === eu.id) };
       } else out.pendenciasErro = 'Não consegui ler as pendências do Kommo agora.';
+      if (si.status === 'fulfilled') {
+        const v = si.value as any, meu = (t: any) => eu.papel === 'dono' || t.dono === eu.id;
+        out.sinais = { semRetorno: (v.semRetorno || []).filter(meu), semPasso: (v.semPasso || []).filter(meu), em: v.em };
+      } else console.error('kf-tarefas sinais', String((si.reason as Error)?.message || si.reason));
       return json(out);
     }
 
