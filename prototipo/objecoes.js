@@ -63,14 +63,14 @@ window.OBJECOES = [
   {
     id: 'promocao', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Tem desconto ou promoção?',
     falas: ['desconto', 'promocao', 'promoção', 'black friday', 'condicao especial', 'condição especial'],
-    conduta: 'Diga a regra uma vez, com calma, e volte para o que ela quer cuidar.',
+    conduta: 'Explique com delicadeza que o plano é individual e volte para o que ela quer cuidar.',
     abordagens: [
-      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], a KF não trabalha com promoção, porque cada plano é feito para a pessoa. O que você gostaria de ver de diferente quando se olha no espelho?' },
+      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], aqui cada plano é pensado só para você, a partir do que a Dra. vê no seu rosto, por isso ele não entra em campanhas. O que você gostaria de ver de diferente no espelho?' },
       { nome: 'Valor', base: 'SPIN: benefício dito por ela', mensagem: '[Nome], o plano da Dra. pode ser feito por etapas, no ritmo que você escolher. Me conta: o que você gostaria de cuidar primeiro?' },
     ],
     recomendada: 0,
-    porque: 'Falar da regra uma vez encerra o assunto. A pergunta logo depois devolve a conversa para o que ela quer.',
-    nao_diga: ['"Vou ver se consigo um desconto"', '"Essa semana tem uma condição especial" (se não for real)', 'Qualquer valor ou porcentagem'],
+    porque: 'Falar do cuidado individual responde sem soar como um não. A pergunta logo depois devolve a conversa para o que ela quer.',
+    nao_diga: ['"A KF não trabalha com promoção" (seco demais)', '"Vou ver se consigo um desconto"', '"Essa semana tem uma condição especial" (se não for real)', 'Qualquer valor ou porcentagem'],
     proximo_passo: 'Desconto ou exceção só com a Dra. Kamila ou a Deise. Não prometa nada antes de elas autorizarem.',
   },
 
