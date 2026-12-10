@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<script>/* Tela de Início do iPhone: o atalho guarda o endereço da página como ela abriu. Sem ?k= no endereço e com a chave guardada, reabre já com ela antes de tudo, para o atalho levar o link pessoal. */try{var u=new URL(location.href);if(!u.searchParams.get('k')){var k=localStorage.getItem('kf-plano-chave');if(k){u.searchParams.set('k',k);location.replace(u.href)}}}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Plano do dia · Clínica KF</title>
 <meta name="robots" content="noindex, nofollow">
@@ -17,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=30">
+<link rel="stylesheet" href="app.css?v=31">
 <script>try{var p=JSON.parse(localStorage.getItem('kf-plano-prefs')||'{}');if(p.tema==='light'||p.tema==='dark')document.documentElement.dataset.aparencia=p.tema;if(p.texto)document.documentElement.style.setProperty('--z',p.texto)}catch(e){}</script>
 </head>
 <body>
@@ -63,6 +64,6 @@
 <noscript>Ative o JavaScript para ver o plano do dia.</noscript>
 <script src="config.js?v=14"></script>
 <script src="objecoes.js?v=14"></script>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>
