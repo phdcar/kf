@@ -608,3 +608,32 @@ p.ag-dia{color:var(--soft)}
 .comnav.focando .toast{bottom:calc(192px + env(safe-area-inset-bottom,0px))}
 .gv-o .msg{background:var(--card)}
 .hd .vapp{font-size:11px;opacity:.7;font-variant-numeric:tabular-nums}
+
+/* ---------- Responder agora · Antes de encerrar · Em alerta: mesmo peso, lado a lado ---------- */
+.trio{margin-top:22px}
+.tq-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trio.n2 .tq-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tq{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:104px;padding:11px 11px 10px;border-radius:18px;border:1.5px solid transparent;background:var(--card);color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:transform .15s,border-color .15s}
+.tq:active{transform:scale(.98)}
+.tq-l{display:flex;align-items:center;gap:6px;font:700 12.5px/1.2 Inter,system-ui,sans-serif;color:var(--soft)}
+.tq-n{font:700 28px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:2px}
+.tq-x{font-size:12px;line-height:1.3;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tq-red{background:var(--redbg)}.tq-red .tq-l,.tq-red .tq-n{color:var(--red)}
+.tq-amb .tq-n,.tq-amb .tq-l{color:var(--amb)}
+.tq-ok .tq-n{color:var(--grn)}
+.tq-esp .tq-n{color:var(--soft)}
+.tq[aria-selected=true]{border-color:currentColor;box-shadow:0 6px 18px rgb(0 0 0/.08)}
+.tq-red[aria-selected=true]{border-color:var(--red)}.tq-amb[aria-selected=true]{border-color:var(--amb)}.tq-ok[aria-selected=true],.tq-esp[aria-selected=true]{border-color:var(--line)}
+.tp-row{margin-top:10px}
+.tp>section{margin-top:0}
+.trio .tp{display:none}
+.trio[data-sel=responder] .tp[data-k=responder],.trio[data-sel=encerrar] .tp[data-k=encerrar],.trio[data-sel=alerta] .tp[data-k=alerta]{display:block}
+@media(max-width:360px){.tq{padding:9px 8px}.tq-l{font-size:11.5px}.tq-n{font-size:24px}}
+/* tela larga: as três colunas inteiras ao mesmo tempo, lado a lado */
+@media(min-width:1000px){
+  .trio{width:min(1180px,calc(100vw - 48px));margin-left:50%;transform:translateX(-50%);zoom:1}
+  .trio .tq-row{display:none}
+  .trio .tp-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;margin-top:0}
+  .trio.n2 .tp-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .trio .tp{display:block!important;max-height:min(70vh,640px);overflow:auto;border-radius:22px;overscroll-behavior:contain}
+}

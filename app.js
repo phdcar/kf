@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 28;
+const VERSAO = 29;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -824,14 +824,33 @@ function blocoConfirmar(p) {
   return `<section class="fim vivo conf" id="g-confirmar"><div class="fim-h"><h2><span class="nv"><i class="pulso"></i>Confirmar consulta</span></h2><span class="pill">${it.length}</span></div><p>Marcadas para as próximas 24 horas e ainda sem confirmação no Faccia. Saem daqui quando forem confirmadas lá.</p>${it.map(a => `<div class="task open"><div class="row"><span class="ck vazio"></span><div><div class="nm"><span class="dot d-red"></span>${nomeK(a.p)}<span class="prazo">${esc(quandoAg(a))}</span></div><div class="ctx">${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</div></div></div><div class="body"><div class="msg" data-txt>${esc(msgConfirma(a))}</div><div class="acoes"><button class="copy" data-copia>Copiar</button>${ehPaciente(a.p) ? `<button class="link" data-kommo="${esc(a.p)}">Abrir no Kommo</button>` : ''}</div></div></div>`).join('')}</section>`;
 }
 
+// ---------- Responder agora · Antes de encerrar · Em alerta: mesmo peso, lado a lado (Carlos, 10/12) ----------
+// No celular: três quadros iguais lado a lado (contagem e primeiros nomes); tocar abre aquele logo abaixo.
+// Em tela larga (computador, iPad deitado): as três colunas inteiras ao mesmo tempo.
+const TRIO = ['responder', 'encerrar', 'alerta'];
+let trioSel = null, trioToque = false;
+function blocoTrio(p, ts) {
+  const lido = kommoLido();
+  const esp = p.papel !== 'dono' ? esperandoDe(p) : [], ob = ts.filter(t => t.obrig), obAb = ob.filter(t => t.estado !== 'feita'), al = alertasDe(p);
+  const alRed = al.some(a => (a.c || 'red') === 'red');
+  const nm = a => a.slice(0, 2).join(', ') + (a.length > 2 ? '…' : '');
+  const q = [
+    p.papel !== 'dono' && { k: 'responder', l: 'Responder agora', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? 'red' : 'ok', x: !lido ? 'Conferindo o Kommo' : esp.length ? nm(esp.map(x => nome1(x.nome))) : 'Ninguém esperando', html: blocoResponder(p, false) || `<section class="emalerta responder" id="g-responder"><h2><span class="nv">Responder agora</span><span class="cont">${lido ? 0 : '…'}</span></h2><p class="d">${lido ? 'Ninguém esperando resposta no Kommo agora.' : 'Conferindo o Kommo…'}</p></section>` },
+    { k: 'encerrar', l: 'Antes de encerrar', n: obAb.length, st: !ob.length ? 'ok' : obAb.length ? 'red' : 'ok', x: !ob.length ? 'Nada obrigatório' : obAb.length ? nm(obAb.map(t => nome1(t.n))) : 'Pronto', html: blocoEncerrar(p, ts) || `<section class="fim ok" id="g-encerrar"><div class="fim-h"><h2><span class="nv">Antes de encerrar o dia</span></h2><span class="pill">Pronto</span></div><p>Nada obrigatório hoje.</p></section>` },
+    { k: 'alerta', l: 'Em alerta', n: al.length, st: !al.length ? 'ok' : alRed ? 'red' : 'amb', x: al.length ? nm(al.map(a => a.n)) : 'Nada em alerta', html: blocoAlertas(p) || `<section id="g-alerta" class="emalerta"><h2><span class="nv">Em alerta</span><span class="cont">0</span></h2><p class="d">Nada em alerta agora.</p></section>` },
+  ].filter(Boolean);
+  // até a pessoa tocar num quadro, abre sozinho o mais urgente (muda quando o Kommo chega)
+  if (!trioToque || !q.some(x => x.k === trioSel)) trioSel = (q.find(x => x.st === 'red') || q.find(x => x.st === 'amb') || q[0]).k;
+  const tiles = q.map(x => `<button type="button" class="tq tq-${x.st}" data-trio="${x.k}" role="tab" aria-selected="${x.k === trioSel}" aria-controls="tp-${x.k}"><span class="tq-l">${x.st === 'red' ? '<i class="pulso"></i>' : ''}${x.l}</span><b class="tq-n">${x.st === 'ok' && !x.n ? '✓' : x.n}</b><span class="tq-x">${esc(x.x)}</span></button>`).join('');
+  return `<div class="trio n${q.length}" data-sel="${trioSel}"><div class="tq-row" role="tablist">${tiles}</div><div class="tp-row">${q.map(x => `<div class="tp" id="tp-${x.k}" data-k="${x.k}" role="tabpanel">${x.html}</div>`).join('')}</div></div>`;
+}
+
 function listaDoDia(p) {
   const ts = lista(p);
   let h = '';
   if (D.data > D.hoje) h += `<p class="aviso">Este é o plano de amanhã.</p>`;
   h += blocoConfirmar(p);  // confirmação a menos de 24h: urgente, no topo
-  if (p.papel !== 'dono') h += blocoResponder(p, false);  // quem escreveu e espera resposta, ao vivo do Kommo
-  h += blocoEncerrar(p, ts);  // Carlos (10/12): "Antes de encerrar o dia" no topo
-  h += blocoAlertas(p);
+  h += blocoTrio(p, ts);  // Responder agora · Antes de encerrar · Em alerta, com o mesmo peso
   // agenda é dinâmica: vem ao vivo do Faccia a cada abertura e a cada 5 min, nunca do plano gravado
   if (p.id === 'deise') h += `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>`;
   h += GRUPOS.map(g => secao(p, g, ts)).join('');
@@ -1102,6 +1121,13 @@ document.addEventListener('visibilitychange', () => {
   conferirVersao();
 });
 
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-trio]'); if (!b) return;
+  trioSel = b.dataset.trio; trioToque = true;
+  const tr = b.closest('.trio'); tr.dataset.sel = trioSel;
+  for (const x of tr.querySelectorAll('[data-trio]')) x.setAttribute('aria-selected', x === b);
+});
+
 // ---------- marcar (com desfazer) ----------
 let tt, desfazer = null;
 function toast(m, festa, undo) {
@@ -1267,7 +1293,7 @@ document.addEventListener('click', e => {
   const pvi = e.target.closest('[data-pv-ir]'); if (pvi) { vista = 'panorama'; pv = pvi.dataset.pvIr; redesenhar(); document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); return; }
   const pb = e.target.closest('[data-pv]'); if (pb) { pv = pb.dataset.pv; redesenhar(); return; }
   const vai = e.target.closest('[data-vai]');
-  if (vai) { if (souDono() && aba === D.eu.id) vistaC = 'meu'; else vista = 'fazer'; const g = vai.dataset.vai; if (g === 'semana') abertos.add('semana'); redesenhar(); document.getElementById('g-' + g)?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (vai) { if (souDono() && aba === D.eu.id) vistaC = 'meu'; else vista = 'fazer'; const g = vai.dataset.vai; if (g === 'semana') abertos.add('semana'); if (TRIO.includes(g)) { trioSel = g; trioToque = true; } redesenhar(); document.getElementById('g-' + g)?.scrollIntoView({ behavior: 'smooth' }); return; }
   const cp = e.target.closest('[data-copia]'); if (cp) { copiar(cp, cp.closest('.body').querySelector('.msg')); return; }
   if (a === 'foco-entrar') { const p = pessoa(aba); const h = e.target.closest('[data-hero]'); if (p) entrarFoco(p, Number(h?.dataset.hero) || 0); return; }
   if (a === 'foco-prox') { andarFoco(1); return; }
