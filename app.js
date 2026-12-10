@@ -223,6 +223,20 @@ function blocoEncerrar(p, ts) {
 }
 
 // "Em alerta": alertas do plano + pendências do Kommo paradas há 3 dias ou mais. Vermelho pulsa.
+// sinais do Kommo (só metadados): respondeu e ninguém retornou em 2h; lead sem próximo passo
+// Etapas de estoque/cadência (resgate, CTT, base, inativo...) não contam como "sem próximo passo": só as de negociação ativa.
+const ETAPA_POOL = /^(resgate.*|ctt\s*\d*|inativo|ativo|base|alunos|empresas|contatos internos|ultima chance|última chance|negocia[cç][aã]o futura|paciente modelo)$/i;
+const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); return p.papel === 'dono' ? it : it.filter(t => t.dono === p.id); };
+const linkLead = x => x.id ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome);
+function blocoSinais(p) {
+  if (!F?.sinais) return '';
+  const comDono = p.papel === 'dono';
+  const sr = sinaisDe(p, 'semRetorno'), sp = sinaisDe(p, 'semPasso');
+  let h = '';
+  if (sr.length) h += `<section class="emalerta vivo"><h2><span class="nv"><i class="pulso"></i>Esperando resposta</span><span class="cont">${sr.length}</span></h2><p class="d">Mandaram mensagem e ninguém respondeu há 2 horas ou mais.</p>${sr.slice(0, 20).map(x => `<div class="pz"><div class="pz-r pz-s"><span class="idade${x.horas >= 24 ? ' velha' : ' media'}">${x.horas}h</span><div><div class="pz-n"><b>${linkLead(x)}</b>${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}desde ${hora(x.desde)}</div></div></div></div>`).join('')}</section>`;
+  if (sp.length) h += `<details class="mais" data-det="sempasso"${abertos.has('sempasso') ? ' open' : ''}><summary><span><b>Sem próximo passo · ${sp.length}</b><small>Leads abertos no Kommo sem nenhuma tarefa marcada</small></span><span class="chev">›</span></summary><div class="mais-c">${sp.slice(0, 40).map(x => `<div class="pz"><div class="pz-r"><div><div class="pz-n"><b>${linkLead(x)}</b>${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${esc(x.etapa)}</div></div></div></div>`).join('')}${sp.length > 40 ? `<p class="nota-f">E mais ${sp.length - 40} no Kommo.</p>` : ''}</div></details>`;
+  return h;
+}
 function pendDe(p) {
   const it = F?.pendencias?.itens || [];
   return p.papel === 'dono' ? it : it.filter(t => t.dono === p.id);
@@ -242,6 +256,8 @@ function avisosFaccia() {
 function alertasDe(p) {
   const al = [...(p.plano?.alertas || [])];
   if (CONFIRMA.includes(p.id)) al.push(...avisosFaccia());
+  const sr = sinaisDe(p, 'semRetorno');
+  if (sr.length) al.push({ c: 'red', n: `${sr.length} ${sr.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta há 2h ou mais`, x: sr.slice(0, 3).map(x => x.nome).join(', ') + (sr.length > 3 ? ' e outras. Veja no Panorama.' : '.'), go: 'panorama' });
   const velhas = pendDe(p).filter(t => t.atraso >= 3 && !t.antiga).sort((a, b) => b.atraso - a.atraso);
   if (velhas.length) al.push({ c: 'red', n: `${velhas.length} pendência${velhas.length > 1 ? 's' : ''} do Kommo parada${velhas.length > 1 ? 's' : ''} há 3 dias ou mais`, x: (() => { const nm = velhas.map(t => t.lead ? t.lead.nome : '').filter(n => n && !/^(auto)?lead[: #]/i.test(n)); return nm.length ? nm.slice(0, 3).join(', ') + (velhas.length > 3 ? ' e outras. Veja no Panorama.' : '.') : 'Veja quem está esperando no Panorama.'; })(), go: 'panorama' });
   return al;
@@ -288,7 +304,7 @@ function panorama(p) {
     c = ds.length ? ds.slice(0, 10).map(d => `<h4 class="dia">${d === '—' ? 'Sem prazo' : diaSemana(d) + ', ' + dataCurta(d)}</h4>${porDia[d].a.length ? `<div class="agenda">${porDia[d].a.map(linhaAg).join('')}</div>` : ''}${porDia[d].k.map(t => linhaPend(t, comDono)).join('')}`).join('') : '<p class="vazio-p">Nada marcado nos próximos dias.</p>';
   }
   const em = F.pendencias ? `Kommo às ${hora(F.pendencias.em)}` : '';
-  return `<section id="panorama"><h2>Panorama<span class="cont">${esc(em)}</span></h2><p>Tarefas abertas no Kommo${comDono ? ' da equipe toda' : ''} e a agenda do Faccia. Toque no código para abrir o card.</p><div class="seg s3 pv" role="tablist">${abas.map(([k, l]) => `<button role="tab" aria-selected="${k === pv}" data-pv="${k}">${l}</button>`).join('')}</div><div class="pz-l">${c}</div>${pv === 'prox' ? '<p class="nota-f">A agenda é só leitura. Quem mexe nela é a Dra. Kamila, a Renata ou a Deise.</p>' : ''}</section>`;
+  return blocoSinais(p) + `<section id="panorama"><h2>Panorama<span class="cont">${esc(em)}</span></h2><p>Tarefas abertas no Kommo${comDono ? ' da equipe toda' : ''} e a agenda do Faccia. Toque no código para abrir o card.</p><div class="seg s3 pv" role="tablist">${abas.map(([k, l]) => `<button role="tab" aria-selected="${k === pv}" data-pv="${k}">${l}</button>`).join('')}</div><div class="pz-l">${c}</div>${pv === 'prox' ? '<p class="nota-f">A agenda é só leitura. Quem mexe nela é a Dra. Kamila, a Renata ou a Deise.</p>' : ''}</section>`;
 }
 
 // ---------- "Mais": agenda de hoje, respostas prontas, dica ----------
