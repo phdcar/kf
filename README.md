@@ -68,3 +68,11 @@ Edge Function com "Verify JWT" desligado; confere a chave pessoal no banco (`tar
 
 ## Testar
 `python3 -m http.server` nesta pasta e abrir com `?k=<chave>`.
+
+- **Interface mais limpa** (Carlos, 10/12: "faça 1, 3, 4 e 5"). Só tela, sem mudar regras nem banco (versão 28).
+  - Topo: uma frase no lugar do anel e dos contadores ("1 atrasada, 2 esperando resposta e 6 para fazer. 1 feita.").
+    Cada número leva à sua seção; só o que é urgente fica em vermelho.
+  - Cartão: **Copiar mensagem**, **Abrir no Kommo** e **Feito** ficam sempre à vista, sem abrir o cartão.
+  - **Uma por vez** (no cartão Próxima): mostra uma tarefa por vez, na ordem da lista, com Anterior e Próxima e
+    "‹ Lista" para voltar. Feito ou Adiar passa para a próxima sozinho.
+  - Adiar, Mudar, Desfazer, "por que mudou" e o histórico da paciente abrem numa **gaveta lateral** por cima da lista.
