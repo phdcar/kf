@@ -442,3 +442,6 @@ h5.rt{margin:10px 0 6px;font:600 12px Inter,sans-serif;color:var(--soft)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .seg.s4{grid-template-columns:repeat(4,minmax(0,1fr));margin:0}.seg.s4 button{min-height:44px}
 .abas.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.abas .nb{display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:var(--redbg);color:var(--red);font-size:12px;margin-left:4px}
+
+.nk{color:inherit;text-decoration:underline;text-decoration-color:var(--lil);text-decoration-thickness:1.5px;text-underline-offset:3px;cursor:pointer}
+.nk:hover{color:var(--lil)}
