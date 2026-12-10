@@ -662,3 +662,10 @@ p.ag-dia{color:var(--soft)}
 .trio.n4 .tq-x{font-size:11.5px}
 .trio .fim-h{flex-wrap:wrap}
 @media(min-width:1000px){.trio.n4 .tp-row{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* colar o link pessoal (app da Tela de Início sem a chave) */
+.colar{display:grid;gap:10px;margin-top:22px;padding:18px;border-radius:20px;background:var(--card)}
+.colar label{font-weight:600;color:var(--brown)}
+.colar input{min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px Inter,system-ui,sans-serif}
+.colar .copy{min-height:48px;justify-self:start;padding:0 22px}
+.colar .d{margin:0;color:var(--red);font-size:14px}

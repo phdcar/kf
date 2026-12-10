@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 30;
+const VERSAO = 31;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1063,14 +1063,24 @@ function fecharGaveta() {
   redesenhar();
 }
 
-function telaSemChave(msg) {
-  $('app').innerHTML = `<h1>Plano do dia</h1><p class="sub">${esc(msg)}</p>`;
+function telaSemChave(msg, colar) {
+  // App da Tela de Início sem a chave: colar o link pessoal uma vez e ele fica guardado neste aparelho
+  $('app').innerHTML = `<h1>Plano do dia</h1><p class="sub">${esc(msg)}</p>${colar ? `<form class="colar" id="colar"><label for="lk">Cole aqui o seu link pessoal</label><input id="lk" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://phdcar.github.io/kf/?k=…"><button class="copy" type="submit">Entrar</button><p class="d" id="lk-e" hidden>Esse não parece o link pessoal. Confira e cole de novo.</p></form>` : ''}`;
   $('dia').textContent = 'Clínica KF';
 }
 
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'colar') return;
+  e.preventDefault();
+  const v = $('lk').value.trim(), m = v.match(/[?&]k=([^&#\s]+)/), k = m ? decodeURIComponent(m[1]) : /^[\w-]{8,}$/.test(v) ? v : '';
+  if (!k) { $('lk-e').hidden = false; return; }
+  try { localStorage.setItem('kf-plano-chave', k); } catch (x) {}
+  location.replace(`${location.pathname}?k=${encodeURIComponent(k)}`);
+});
+
 // ---------- carga e atualização ----------
 async function carregar(silencioso) {
-  if (!chave) { telaSemChave('Abra pelo seu link pessoal. Se você não tem o link, peça ao Carlos.'); return; }
+  if (!chave) { telaSemChave('Abra pelo seu link pessoal. Se você não tem o link, peça ao Carlos.', true); return; }
   if (ocupado) return;
   try {
     const novo = await rpc('tarefas_abrir', { p_chave: chave });
@@ -1088,7 +1098,7 @@ async function carregar(silencioso) {
     if (formAberto()) return;
     if (mudou && mudou.n) { redesenhar(); destacar(mudou.ids); if (mudou.msg) toast(mudou.msg); }
   } catch (e) {
-    if (e.negado) { try { localStorage.removeItem('kf-plano-chave'); } catch (x) {} telaSemChave('Este link não vale mais. Peça um novo ao Carlos.'); return; }
+    if (e.negado) { try { localStorage.removeItem('kf-plano-chave'); } catch (x) {} telaSemChave('Este link não vale mais. Peça um novo ao Carlos.', true); return; }
     $('live').hidden = false; $('live').classList.add('off'); $('live').lastChild.textContent = 'sem conexão';
     if (!D) telaSemChave('Sem conexão com a internet. Tente de novo em instantes.');
     else if (!silencioso) toast('Sem conexão. Tentando de novo…');
