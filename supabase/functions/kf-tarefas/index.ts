@@ -49,7 +49,7 @@ async function comCache<T>(k: string, ttl: number, f: () => Promise<T>): Promise
 
 // ---------- Faccia (só GET) ----------
 async function faccia(path: string) {
-  const chave = env('FACCIA_API_KEY');
+  const chave = env('FACCIA_API_KEY').trim();
   if (!chave) throw new Error('sem FACCIA_API_KEY');
   const r = await fetch(FACCIA + path, { headers: { Authorization: `Bearer ${chave}`, Accept: 'application/json' } });
   if (!r.ok) throw new Error(`Faccia ${path.split('?')[0]}: ${r.status}`);
@@ -93,10 +93,16 @@ async function agenda() {
 
 // ---------- Kommo (só GET) ----------
 async function kommo(path: string) {
-  const tk = env('KOMMO_TOKEN');
+  const tk = env('KOMMO_TOKEN').trim().replace(/^bearer\s+/i, '').replace(/^["']|["']$/g, '');
   if (!tk) throw new Error('sem KOMMO_TOKEN');
   const r = await fetch(KOMMO + path, { headers: { Authorization: `Bearer ${tk}`, Accept: 'application/json' } });
   if (r.status === 204) return null;
+  if (r.status === 401) {
+    // diagnóstico sem expor o token: validade e domínio gravados no próprio token
+    let info = 'não é JWT';
+    try { const b = tk.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); const c = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))); info = `exp ${c.exp ? new Date(c.exp * 1000).toISOString().slice(0, 10) : '?'} base ${c.base_domain || '?'} api ${c.api_domain || '?'} conta ${c.account_id || '?'}`; } catch { /* sem dados */ }
+    throw new Error(`Kommo ${path.split('?')[0]}: 401 (${info}, tamanho ${tk.length})`);
+  }
   if (!r.ok) throw new Error(`Kommo ${path.split('?')[0]}: ${r.status}`);
   return r.json();
 }
