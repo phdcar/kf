@@ -10,7 +10,7 @@ window.DEMO = {
         unidade: 'leads novas',
         objetivo: 'Responder todas até 9h e agendar 1 primeira consulta paga.',
       },
-      dica: { t: 'Preço não vai por mensagem', no: '“O preenchimento sai a partir de R$ …”', yes: '“O valor depende do que a Dra. Kamila indicar para o seu rosto, por isso tudo começa na consulta.”' },
+      dica: { t: 'Preço só depois do valor', no: '“O preenchimento sai a partir de R$ …”, logo na primeira resposta', yes: 'Primeiro pergunte se ela já fez harmonização, mande casos do mesmo tratamento e crie valor. Só então passe o valor oficial.' },
       tarefas: [
         { id: 1, nivel: 'agora', n: 'Juliana', casa: 'Pituba', x: 'Lead nova, escreveu às 9h12', prazo: 'até 9h27',
           tags: [['Instagram patrocinado', 'lil'], ['Preenchimento labial', 'brn']],
@@ -21,7 +21,7 @@ window.DEMO = {
             ['Cuidado', 'Juliana, antes de pensar em quantidade, a Dra. Kamila pensa em você 🌷\nQuer saber o que ela avalia na primeira conversa?'],
             ['Prova', 'Juliana, a maioria das nossas pacientes chegou com a mesma dúvida 🌷\nPosso te mostrar como a Dra. Kamila decide o que fica natural em cada rosto?'],
           ],
-          se: [['Quanto custa?', 'O valor depende do que a Dra. Kamila indicar para o seu rosto, por isso tudo começa na consulta. Quer que eu veja os horários desta semana?'],
+          se: [['Quanto custa?', 'Juliana, quero te passar o valor certinho, e antes preciso entender o seu momento. Me conta: como foi a sua experiência com harmonização até hoje?'],
                ['Só estou pesquisando.', 'Fique à vontade 🌷 O que mais você quer entender antes de decidir?']] },
         { id: 2, nivel: 'agora', n: 'Patrícia', x: 'Pagou a consulta ontem e ainda não tem data', prazo: 'até 11h',
           tags: [['Pagou', 'grn'], ['Bio do Instagram', 'lil']],
@@ -164,7 +164,7 @@ window.DEMO = {
   // Salesbot e origens (só leitura, para o Carlos).
   salesbot: [
     { x: 'Quem chega às 8h21 lê “no próximo dia útil” e some. Sugestão: trocar a frase por um horário de retorno.', onde: 'Bot de entrada' },
-    { x: '6 de 22 conversas param na etapa de preço, sem resposta. Sugestão: mandar a faixa de preço só depois da consulta.', onde: 'Etapa “Orçamento”' },
+    { x: '6 de 22 conversas param na etapa de preço, sem resposta. Sugestão: passar o valor só depois de perguntar se já fez harmonização e mandar casos do mesmo tratamento.', onde: 'Etapa “Orçamento”' },
   ],
   origens: [
     { o: 'WhatsApp', leads: 18, t: '22 min', conv: '31%' },

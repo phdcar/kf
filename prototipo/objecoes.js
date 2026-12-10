@@ -1,23 +1,23 @@
 // Saídas prontas para as objeções das pacientes (Clínica KF).
 // Mesmo formato da resposta do "Pergunte à IA": conduta, abordagens (nome, base, mensagem), recomendada, porque, nao_diga, proximo_passo.
 // [Nome] vira o primeiro nome da paciente quando há uma paciente no contexto. [dia A], [dia B] e [hora] são horários livres reais do Faccia.
-// Base: regras do manual (preço nunca por mensagem, consulta de R$ 300 paga antes e sem abatimento, sem "taxa"),
+// Base: regras do manual (preço só depois do empilhamento de valor, consulta de R$ 300 paga antes e sem abatimento, sem "taxa"),
 // arquivo 03-objecoes-respostas-kf (29/11) e as referências do Pergunte à IA. Textos revisados com a Humanizer.
 window.OBJECOES = [
   // ---------- Valor ----------
   {
     id: 'preco', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Quanto custa?',
     falas: ['quanto custa', 'quanto fica', 'qual o valor', 'qual valor', 'preco', 'preço', 'quanto e o', 'quanto é o', 'valor do'],
-    conduta: 'Não passar valor de tratamento por mensagem. Puxe a queixa dela e leve para a consulta, onde a Dra. monta o plano.',
+    conduta: 'O valor vai por mensagem, mas só depois do empilhamento de valor, nesta ordem: perguntar se ela já fez harmonização, mandar fotos de casos do mesmo tratamento, criar valor emocional e só então passar o valor oficial do procedimento. Nunca um número de cabeça para o plano: quem define o plano é a Dra. Kamila, na consulta.',
     abordagens: [
-      { nome: 'Acolher', base: 'Voss: rotular a emoção', mensagem: '[Nome], parece que você quer saber se cabe no seu planejamento antes de vir, e isso é cuidado com você. Cada rosto pede um plano próprio. O que você mais gostaria de ver de diferente no espelho?' },
-      { nome: 'Valor', base: 'SPIN: problema dito por ela', mensagem: '[Nome], qualquer número agora seria um palpite, e eu prefiro te dar clareza. A Dra. monta o plano com você na consulta, e ele pode ser feito por etapas. O que mais te incomoda hoje quando você se olha?' },
-      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], a Dra. define o valor do tratamento depois de conhecer o seu rosto, porque cada plano é feito para a pessoa. A consulta é o primeiro passo. Qual período fica melhor para você, manhã ou tarde?' },
+      { nome: 'Momento dela', base: 'Passo 1 · SPIN: situação', mensagem: '[Nome], quero te passar o valor certinho, e antes preciso entender o seu momento. Me conta: como foi a sua experiência com harmonização até hoje?' },
+      { nome: 'Casos e emoção', base: 'Passo 2 · Cialdini: prova social com casos reais', mensagem: '[Nome], separei casos de pacientes que fizeram esse mesmo tratamento e autorizaram a imagem. Repara como o rosto continua sendo delas. Qual desses mais se parece com o que você imagina para você?' },
+      { nome: 'Valor', base: 'Passo 3 · Regra KF de 09/12: preço depois do valor', mensagem: '[Nome], o [procedimento] é [valor oficial]. O plano completo a Dra. Kamila monta na consulta, olhando o seu rosto, e ele pode mudar. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
     ],
     recomendada: 0,
-    porque: 'Quem pergunta o preço quer saber se cabe. Dar nome a isso tira a defesa e abre espaço para ela contar a queixa, que é o que leva à consulta.',
-    nao_diga: ['"A partir de..." ou "em média fica..."', 'Preço do ml ou de qualquer procedimento', '"Depende" sem nenhuma pergunta depois'],
-    proximo_passo: 'Se ela insistir duas vezes, ofereça dois horários de consulta. Registre a queixa no Kommo.',
+    porque: 'Ela quer saber se pode pagar antes de sair de casa e atravessar a cidade, e por isso o valor precisa vir. Dito antes dos casos e da emoção, ele vira só um número para comparar. Mande os três passos em ordem, um de cada vez.',
+    nao_diga: ['O valor seco, logo na primeira resposta', 'Um número de cabeça para o plano todo (ex.: "fica uns 8 mil")', 'Valor de um procedimento que ela ainda não sabe se precisa'],
+    proximo_passo: 'Use só o valor oficial do procedimento. Registre no Kommo o que ela respondeu em cada passo.',
   },
   {
     id: 'caro', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Achei caro',
@@ -70,7 +70,7 @@ window.OBJECOES = [
     ],
     recomendada: 0,
     porque: 'Falar do cuidado individual responde sem soar como um não. A pergunta logo depois devolve a conversa para o que ela quer.',
-    nao_diga: ['"A KF não trabalha com promoção" (seco demais)', '"Vou ver se consigo um desconto"', '"Essa semana tem uma condição especial" (se não for real)', 'Qualquer valor ou porcentagem'],
+    nao_diga: ['"A KF não trabalha com promoção" (seco demais)', '"Vou ver se consigo um desconto"', '"Essa semana tem uma condição especial" (se não for real)', 'Qualquer porcentagem de desconto'],
     proximo_passo: 'Desconto ou exceção só com a Dra. Kamila ou a Deise. Não prometa nada antes de elas autorizarem.',
   },
 
@@ -273,15 +273,15 @@ window.OBJECOES = [
   {
     id: 'plano', tema: 'Pacientes da casa', quem: 'Deise', titulo: 'O plano ficou pesado',
     falas: ['plano', 'etapa', 'pesado', 'fazer so uma parte', 'fazer só uma parte', 'orcamento da dra', 'orçamento da dra'],
-    conduta: 'Ela já confia na Dra. Comece pela prioridade dela e mostre que o plano pode ser feito por etapas. Valores, só pessoalmente.',
+    conduta: 'Ela já confia na Dra. Comece pela prioridade dela e mostre que o plano pode ser feito por etapas, com o valor de cada uma.',
     abordagens: [
       { nome: 'Acolher', base: 'Entrevista motivacional: pergunta aberta', mensagem: '[Nome], obrigada por me falar com sinceridade. O que pesou mais para você no plano que a Dra. montou?' },
       { nome: 'Valor', base: 'SPIN: benefício dito por ela', mensagem: '[Nome], o plano da Dra. pode ser feito por etapas. Do que vocês conversaram na consulta, o que você mais quer resolver primeiro?' },
-      { nome: 'Firme', base: 'Regra KF: preço não vai por mensagem', mensagem: '[Nome], prefiro conversar sobre valores com você pessoalmente, com o plano na mão. Qual dia fica bom para você passar aqui?' },
+      { nome: 'Firme', base: 'Dixon e Toman: poupar esforço', mensagem: '[Nome], posso te mostrar como o plano fica dividido em etapas, com o valor de cada uma. Qual parte você gostaria de ver primeiro?' },
     ],
     recomendada: 1,
     porque: 'Ela já gostou do plano. Começar pela prioridade dela torna a decisão menor e mais fácil.',
-    nao_diga: ['Qualquer valor por mensagem', '"Faço um desconto se fechar hoje"', '"12x sem juros"'],
+    nao_diga: ['Um valor diferente do plano que a Dra. montou', '"Faço um desconto se fechar hoje"', '"12x sem juros"'],
     proximo_passo: 'Desconto ou exceção só com a Dra. Kamila ou a Deise. Registre a prioridade dela no Kommo.',
   },
   {

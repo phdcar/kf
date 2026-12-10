@@ -217,6 +217,8 @@ function blocoManha(p) {
 }
 const ST = { 'Agendado': 'brn', 'Confirmado': 'lil', 'Chegou': 'amb', 'Em atendimento': 'red', 'Finalizado': 'grn' };
 const agendaHTML = () => `<div class="agenda">${D.clinica.map(a => `<div class="ag"><time>${esc(a.h)}</time><div><b>${esc(nomeF(a.n))}</b><span>${cod(a.n)}${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</span></div><span class="st c-${ST[a.st] || 'brn'}">${esc(a.st)}</span></div>`).join('')}</div>`;
+const TEMA_CURTO = { 'Agenda e distância': 'Agenda', 'Medo e resultado': 'Medo', 'Comparação e confiança': 'Confiança', 'Pacientes da casa': 'Da casa' };
+if (window.OBJECOES) D.respostas = [...new Set(window.OBJECOES.map(o => o.tema))].map(t => ({ tema: TEMA_CURTO[t] || t, itens: window.OBJECOES.filter(o => o.tema === t).map(o => [o.titulo, o.abordagens[o.recomendada || 0].mensagem]) }));
 function respostasHTML() {
   const r = D.respostas;
   return `<div class="seg" role="tablist">${r.map((x, i) => `<button role="tab" aria-selected="${i === tema}" data-tema="${i}">${esc(x.tema)}</button>`).join('')}</div><ul class="if">${r[tema].itens.map(([q, a]) => `<li><b>${q.startsWith('Paciente') ? esc(q) : 'Se disser: ' + esc(q)}</b><br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar">Copiar</button></li>`).join('')}</ul>`;
@@ -305,7 +307,7 @@ function fecharFolha() { $('veu').classList.remove('on'); $('folha').classList.r
 // ---------- Pergunte à IA (conduta diante da resposta da paciente) ----------
 const REGRAS = `Você é o assistente de conduta da Clínica KF (harmonização facial, Dra. Kamila Figueiredo, Horto Florestal, Salvador; clínica premium). Quem pergunta é da equipe: Renata (comercial: leads que nunca fecharam nada) ou Deise (recepção e gerente: quem já fez qualquer procedimento, orçamentos, pós e financeiro).
 REGRAS QUE NUNCA SE QUEBRAM:
-- Nunca dar preço de procedimento por mensagem. Tudo conduz à consulta presencial com a Dra. Kamila (consulta R$ 300, paga antes de agendar).
+- Preço de procedimento vai por mensagem só depois do empilhamento de valor, nesta ordem: (1) perguntar se ela já fez harmonização; (2) mostrar fotos de casos do mesmo tratamento, só de quem autorizou a imagem; (3) criar valor emocional; (4) só então o valor oficial do procedimento. Preço seco, ou antes de criar valor, é errado. Nunca um número de cabeça para o plano todo: o plano é da Dra. Kamila e pode mudar na consulta. Não invente valores: use [valor oficial]. A consulta é R$ 300, paga antes de agendar.
 - A consulta não abate do procedimento ("não abate: é um atendimento completo à parte"). Nunca usar a palavra "taxa". Não prometer "12x sem juros". Desconto ou exceção só a Dra. Kamila ou a Deise autorizam.
 - Nunca falar mal de outra clínica ou profissional.
 - Sintoma, dor, inchaço, roxo ou qualquer queixa no pós: não orientar clinicamente; acolher, avisar a Dra. Angélica ou a Dra. Kamila e dar prazo de retorno no mesmo dia. Quem recebeu a queixa é dona dela até resolver.
@@ -326,7 +328,7 @@ REFERÊNCIAS PARA AS ABORDAGENS (use só as que servem ao caso e diga qual usou)
 - Gollwitzer (plano se-então) e compromisso escrito: para confirmar consulta e reduzir falta.
 - Método HEARD (ouvir, empatia, desculpas, resolver, entender a causa) e o padrão Ritz-Carlton (quem recebe a queixa é dona dela): para reclamação.
 - Dixon e Toman (HBR 2010): poupar esforço da paciente, já mandar o próximo passo com data.
-TOM: assertivo, educado, elegante, polido e firme. Firme quer dizer manter a regra (sem preço por mensagem, sem desconto, consulta à parte) com gentileza, sem pedir desculpas por ela e sem pressionar.
+TOM: assertivo, educado, elegante, polido e firme. Firme quer dizer manter a regra (preço só depois do valor, sem desconto, consulta à parte) com gentileza, sem pedir desculpas por ela e sem pressionar.
 Se faltar informação, diga o que perguntar à paciente. Não invente dados da paciente.`;
 // Respostas prontas (objecoes.js): abrem na hora, sem esperar a IA.
 const OBJ = window.OBJECOES || [];
