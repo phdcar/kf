@@ -507,6 +507,21 @@ ul.avd li span{display:block;font-size:14px}ul.avd .g{color:var(--grn)}ul.avd .r
 .volta-em{margin:10px 0 2px;font-size:14.5px;line-height:1.45;color:var(--ink)}
 .voltam ul.avd time{font:600 13px Inter,sans-serif;color:var(--amb);margin-right:4px}
 ul.avd li span.mot{color:var(--amb)}
+/* responder agora: quem escreveu e espera resposta, ao vivo do Kommo */
+.idade.nova{background:var(--lilbg);color:var(--lil)}
+.responder:not(.vivo){background:var(--lilbg)}.responder:not(.vivo)>h2{color:var(--lil)}
+.responder .pz-n .tag{vertical-align:2px;margin-left:4px}
+/* histórico por paciente (item 4) */
+button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:inherit;text-decoration:underline;text-decoration-color:var(--lil);text-decoration-thickness:1.5px;text-underline-offset:3px;cursor:pointer}
+.hist-sub{margin:0 0 10px;font-size:14px;color:var(--soft)}
+.hist-a{margin:0 0 12px}
+.hist-cn{display:flex;gap:18px;margin:6px 0 14px}.hist-cn i{font:700 22px/1 Inter,sans-serif;font-style:normal;display:flex;flex-direction:column;gap:4px}.hist-cn small{font:500 12.5px Inter,sans-serif;color:var(--soft)}
+.hist-cn .g{color:var(--grn)}.hist-cn .a{color:var(--amb)}.hist-cn .r{color:var(--red)}
+.hist-dia{margin:0 0 14px;padding:12px 14px;border-radius:16px;background:var(--card)}
+.hist-dia h4{margin:0;display:flex;justify-content:space-between;font:600 14px Inter,sans-serif;color:var(--ink)}.hist-dia h4 span{color:var(--soft);font-weight:500}
+.hist-dia .linha li>div>span{display:block;font-size:14px;color:var(--soft)}.hist-dia .linha li>div>span.mot{color:var(--amb)}.hist-dia .linha li>div>span.pd{color:var(--lil)}
+.hv-g b{color:var(--grn)}.hv-a b{color:var(--amb)}.hv-r b{color:var(--red)}.hv-l b{color:var(--lil)}.hv-base b{color:var(--soft);font-weight:500}
+.hist-fim{margin:8px 0 0;font-size:14px;color:var(--amb);font-weight:600}
 
 /* chance de agendar e objeção no cartão (10/12) */
 .nota-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:0 0 8px}

@@ -26,6 +26,10 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   sozinha às 5h05 (seg a sáb) e faz isso. "Combinadas para os próximos dias" mostra o que ainda vai voltar.
   SQL: `supabase/migracao-reagendar.sql` (depois de `migracao-fila.sql`).
 
+- **Histórico por paciente**: tocar no nome abre o que foi feito, adiado, reagendado, desfeito e mudado nos últimos
+  90 dias, em todas as listas, com quem, a hora e o porquê (e a avaliação do Carlos). De lá, "Abrir no Kommo".
+  SQL: `supabase/migracao-historico.sql`.
+
 ## Privacidade
 Este repositório é público e **não contém dado de paciente**. As tarefas ficam no Supabase, num schema
 separado (`tarefas`) que a API não expõe. A página só chama `tarefas_abrir` e `tarefas_marcar`, e as duas
