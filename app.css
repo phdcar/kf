@@ -445,3 +445,6 @@ h5.rt{margin:10px 0 6px;font:600 12px Inter,sans-serif;color:var(--soft)}
 
 .nk{color:inherit;text-decoration:underline;text-decoration-color:var(--lil);text-decoration-thickness:1.5px;text-underline-offset:3px;cursor:pointer}
 .nk:hover{color:var(--lil)}
+.placar{margin-top:14px;padding:14px 18px;border-radius:20px;background:var(--card)}
+.placar h2{margin:0;font:600 13px/1.2 Inter,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--soft)}
+.placar .cn{margin-top:8px}
