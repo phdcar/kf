@@ -5,14 +5,14 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 21;
+const VERSAO = 22;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MIC = id => `<button type="button" class="mic" data-mic="${id}" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>`;
 const MOTIVOS = ['Pediu um tempo', 'Aguarda a paciente', 'Sem resposta', 'Sem horário livre'];
 const PEDIU_TEMPO = /(pediu|preciso|precisa|quer) (de )?(um )?tempo|vou pensar|vai pensar|entr[ao] em contato|te (aviso|chamo|retorno)|mais (pra|para) frente|o mais breve/i;
-const VOLTAS = [[1, 'Amanhã'], [2, 'Em 2 dias'], [3, 'Em 3 dias']];
+const VOLTAS = [[1, 'Amanhã'], [2, 'Em 2 dias'], [7, 'Em 1 semana']];
 const diaVolta = (base, n) => { const d = new Date(base + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const rotVolta = (v, base) => { if (!v) return 'amanhã'; const n = difDias(v, base); return n <= 1 ? 'amanhã' : `${diaSemana(v)}, ${dataCurta(v)}`; };
 const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷'];
@@ -287,7 +287,7 @@ function tarefa(t, c, p) {
   else if (t.combinado) selo = `<span class="prazo">combinado para hoje</span>`;
   else if (t.atraso) selo = `<span class="atr${t.atraso > 1 ? ' forte' : ''}">${quando(t.atraso)}</span>`;
   else if (t.h) selo = `<span class="prazo">${esc(t.h)}</span>`;
-  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">Adiada antes: ${esc(t.motivo_ontem)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
+  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
   let b = '';
   const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
   if (t.tema && !t.atraso) chips.unshift(`<span class="tag c-brn">${esc(t.tema)}</span>`);
@@ -310,10 +310,33 @@ function tarefa(t, c, p) {
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('')}</ul>`;
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
-  if (marca && adiando === t.id) b += `<form class="adiar"><label>O que fazer?</label><div class="rapidos">${[['adiar', 'Só adiar'], ['reagendar', 'Reagendar'], ['nota', 'Criar nota']].map(([m, l]) => `<button type="button" class="mq${modoAdiar === m ? ' on' : ''}" data-modo="${m}">${l}</button>`).join('')}</div><label>Volta quando?</label><div class="rapidos">${VOLTAS.map(([n, l]) => `<button type="button" class="mq${!dataVolta && voltaEm === n ? ' on' : ''}" data-volta="${n}">${l}</button>`).join('')}</div>${modoAdiar !== 'adiar' ? `<label>Gerar pendência para o Carlos?</label><div class="rapidos"><button type="button" class="mq${pendAdiar ? ' on' : ''}" data-pend="1">Sim, para ele avaliar</button><button type="button" class="mq${!pendAdiar ? ' on' : ''}" data-pend="0">Não</button></div>` : ''}<div class="campo"><input type="date" id="dtv" min="${diaVolta(D.data, 1)}" max="${diaVolta(D.data, 60)}" value="${esc(dataVolta || '')}" aria-label="Escolher a data no calendário"></div>${modoAdiar === 'nota' ? `<label for="nota">Nota para o retorno</label><div class="campo"><textarea id="nota" rows="3" maxlength="500" placeholder="O que lembrar na hora de retornar">${esc(notaAdiar)}</textarea>${MIC('nota')}</div>` : ''}<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Adiar</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
+  if (marca && adiando === t.id) b += formAdiar(t);
   if (marca && mudando === t.id) b += formMudar(t);
   if (desfaz && desfazendo === t.id) b += formDesfazer(t, p);
   return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca || desfaz ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
+}
+
+// ---------- adiar, reagendar ou criar nota (itens 2 e 5): a data escolhida no calendário traz a tarefa de volta ----------
+// No dia escolhido ela entra em "Agora" como combinada para hoje (com o porquê e a nota) e chega um aviso no celular às 9h.
+function formAdiar(t) {
+  const v = dataVolta || diaVolta(D.data, voltaEm), n = difDias(v, D.data);
+  const rot = { adiar: 'Adiar', reagendar: 'Reagendar', nota: 'Criar nota' }[modoAdiar];
+  const ok = motivo.trim().length >= 3 && (modoAdiar !== 'nota' || notaAdiar.trim().length >= 3);
+  let h = `<form class="adiar"><label>O que fazer?</label><div class="rapidos">${[['adiar', 'Só adiar'], ['reagendar', 'Reagendar'], ['nota', 'Criar nota']].map(([m, l]) => `<button type="button" class="mq${modoAdiar === m ? ' on' : ''}" data-modo="${m}">${l}</button>`).join('')}</div>`;
+  h += `<label>Volta quando?</label><div class="rapidos">${VOLTAS.map(([d, l]) => `<button type="button" class="mq${!dataVolta && voltaEm === d ? ' on' : ''}" data-volta="${d}">${l}</button>`).join('')}</div>`;
+  h += `<label for="dtv" class="sub-lb">ou escolha no calendário (até 60 dias)</label><div class="campo cal${dataVolta ? ' on' : ''}"><input type="date" id="dtv" min="${diaVolta(D.data, 1)}" max="${diaVolta(D.data, 60)}" value="${esc(dataVolta || '')}"></div>`;
+  h += `<p class="volta-em">Volta <b>${esc(diaSemana(v))}, ${esc(dataCurta(v))}</b>${n > 1 ? ` (daqui a ${n} dias)` : ' (amanhã)'}. Nesse dia aparece em Agora, com o porquê${modoAdiar === 'nota' ? ' e a nota' : ''}, e chega um aviso no celular.</p>`;
+  if (modoAdiar === 'nota') h += `<label for="nota">Nota para o retorno</label><div class="campo"><textarea id="nota" rows="3" maxlength="500" placeholder="O que lembrar na hora de retornar">${esc(notaAdiar)}</textarea>${MIC('nota')}</div>`;
+  if (modoAdiar !== 'adiar') h += `<label>Gerar pendência para o Carlos?</label><div class="rapidos"><button type="button" class="mq${pendAdiar ? ' on' : ''}" data-pend="1">Sim, para ele avaliar</button><button type="button" class="mq${!pendAdiar ? ' on' : ''}" data-pend="0">Não</button></div>`;
+  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
+  return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>${rot}</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
+}
+// combinadas para os próximos dias (adiadas, reagendadas e notas que ainda vão voltar)
+function voltamDe(p) { return (D.voltam || []).filter(x => p.papel === 'dono' || x.pessoa === p.id); }
+function blocoVoltam(lista, comDono) {
+  if (!lista.length) return '';
+  const it = [...lista].sort((a, b) => a.volta.localeCompare(b.volta));
+  return `<details class="mais voltam" data-det="voltam"${abertos.has('voltam') ? ' open' : ''}><summary><span><b>Combinadas para os próximos dias</b><small>${it.length} · voltam sozinhas no dia marcado</small></span><span class="chev">›</span></summary><div class="mais-c"><ul class="avd">${it.map(x => `<li><time>${esc(diaSemana(x.volta))}, ${esc(dataCurta(x.volta))}</time> <b>${x.lead ? nomeK(x.n || '', x.lead) : esc(x.n || '')}</b>${comDono ? ` · ${esc(QUEM[x.pessoa] || x.pessoa)}` : ''}<span class="mot">${esc(x.motivo || '')}</span>${x.nota ? `<span>Nota: ${esc(x.nota)}</span>` : ''}</li>`).join('')}</ul></div></details>`;
 }
 
 // ---------- panorama do topo: anel + contadores por prioridade ----------
@@ -510,6 +533,7 @@ function listaDoDia(p) {
   if (p.id === 'deise') h += `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>`;
   h += GRUPOS.map(g => secao(p, g, ts)).join('');
   if (!ts.length) h += '<p class="vazio">O plano deste dia ainda não foi gravado.</p>';
+  if (p.papel !== 'dono') h += blocoVoltam(voltamDe(p), false);
   return h;
 }
 // Placar do dia (Carlos, 10/12): cada uma vê só o próprio, sem comparação. A aba do Carlos segue com a equipe toda.
@@ -586,7 +610,7 @@ function telaCarlos(p) {
   h += IA_LINHA;
   h += abasHTML(vistaC, [['avaliar', `Avaliar${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['equipe', 'Equipe'], ['meu', 'Meu dia'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
   if (vistaC === 'avaliar') h += filaCarlos();
-  if (vistaC === 'equipe') h += chamadaFila() + cartas() + resumoDia();
+  if (vistaC === 'equipe') h += chamadaFila() + cartas() + blocoVoltam(D.voltam || [], true) + resumoDia();
   if (vistaC === 'meu') h += `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + contadores(p) + listaDoDia(p);
   if (vistaC === 'clinica') {
     const av = avisosFaccia();
@@ -767,7 +791,7 @@ async function mudar(id, estado, mot, semAviso, volta, nota, modo, pend) {
   } finally { ocupado--; }
   if (semAviso) return;
   const undo = () => mudar(id, antes.estado, antes.motivo, true).then(() => toast('Desfeito.'));
-  if (estado === 'adiada') return toast(`${nota ? 'Nota criada' : modoAdiar === 'reagendar' ? 'Reagendada' : 'Adiada'}: volta ${rotVolta(volta, D.data)}. O Carlos vê o porquê.`, false, undo);
+  if (estado === 'adiada') return toast(`${modo === 'nota' ? 'Nota criada' : modo === 'reagendar' ? 'Reagendada' : 'Adiada'}: volta ${rotVolta(volta, D.data)}. ${modo !== 'adiar' && pend ? 'Foi para o Carlos avaliar.' : 'O Carlos vê o porquê.'}`, false, undo);
   if (estado !== 'feita') return;
   document.querySelector(`.task[data-id="${id}"]`)?.classList.add('pulse');
   try { navigator.vibrate?.(12); } catch (e) {}
@@ -954,7 +978,7 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.al[data-vista]')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('input', e => {
-  if (e.target.id === 'dtv') { dataVolta = e.target.value || null; if (dataVolta) { voltaEm = 0; render(); } return; }
+  if (e.target.id === 'dtv') { const v = e.target.value || null; if (v && (v < diaVolta(D.data, 1) || v > diaVolta(D.data, 60))) { toast('Escolha uma data de amanhã até 60 dias.'); return; } dataVolta = v; if (dataVolta) { voltaEm = 0; render(); } return; }
   if (e.target.id === 'nota') { notaAdiar = e.target.value; const f = e.target.closest('form'); if (f) f.querySelector('[type=submit]').disabled = motivo.trim().length < 3 || notaAdiar.trim().length < 3; return; }
   if (e.target.id === 'naop') { reprPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = reprPorque.trim().length < 5; return; }
   if (e.target.id === 'desp') { desPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = desPorque.trim().length < 5; return; }
@@ -971,8 +995,9 @@ document.addEventListener('input', e => {
   }
   if (e.target.id !== 'mot') return;
   motivo = e.target.value;
-  e.target.closest('form').querySelector('[type=submit]').disabled = motivo.trim().length < 3;
+  e.target.closest('form').querySelector('[type=submit]').disabled = motivo.trim().length < 3 || (modoAdiar === 'nota' && notaAdiar.trim().length < 3);
 });
+document.addEventListener('change', e => { if (e.target.id === 'dtv') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 document.addEventListener('submit', e => {
   const nf = e.target.closest('.naof');
   if (nf) { e.preventDefault(); if (!nf.querySelector('[type=submit]').disabled) avaliar(Number(nf.closest('[data-aj]').dataset.aj), 'nao', reprPorque.trim()); return; }
