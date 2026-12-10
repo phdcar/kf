@@ -247,7 +247,7 @@ window.DEMO = {
   // Textos finais virão dos scripts oficiais aprovados pelo Carlos. Medicina (dor, pós) a validar com a Dra. Kamila.
   respostas: [
     { tema: 'Valor', itens: [
-      ['Quanto custa?', '[nome], quero te passar o valor certinho, e antes preciso entender o seu momento. Me conta: como foi a sua experiência com harmonização até hoje? (Depois: casos do mesmo tratamento, valor emocional e só então o valor oficial.)'],
+      ['Quanto custa?', '[nome], quero te passar o valor certinho, e antes preciso entender o seu momento. Me conta: como foi a sua experiência com harmonização até hoje?'],
       ['Achei caro.', 'Entendo 🌷 O que você mais quer garantir no resultado? Assim te explico o que está incluído.'],
       ['Achei caro (com gancho).', 'Entendo, [nome]. Você mencionou [o que ela busca]. É isso que a gente quer garantir no seu caso. O que você gostaria de ver na consulta sobre isso?'],
       ['Não tenho condição agora.', 'Entendo 🌷 Não precisa decidir hoje. Vou ver com a equipe as opções de pagamento e te mostro. Quando você prefere que eu retorne?'],
@@ -269,7 +269,7 @@ window.DEMO = {
     ] },
     { tema: 'Dúvidas', itens: [
       ['Vocês atendem homens?', 'Atendemos sim 🌷 Me conta o que está incomodando você nesse momento?'],
-      ['Preciso saber o valor aproximado para ver se consigo.', 'Claro, você quer saber se cabe antes de sair de casa 🌷 Já te passo o valor do procedimento. Antes, me conta: como foi a sua experiência com harmonização até hoje? (Depois: casos do mesmo tratamento, valor emocional e só então o valor oficial.)'],
+      ['Preciso saber o valor aproximado para ver se consigo.', 'Claro, você quer saber se cabe antes de sair de casa 🌷 Já te passo o valor do procedimento. Antes, me conta: como foi a sua experiência com harmonização até hoje?'],
     ] },
     { tema: 'Agenda', itens: [
       ['Não tenho tempo agora.', 'Sem problema. Em que semana fica mais tranquilo para você? Eu guardo o horário.'],
