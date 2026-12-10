@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 29;
+const VERSAO = 30;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -841,8 +841,10 @@ function blocoTrio(p, ts) {
   ].filter(Boolean);
   // até a pessoa tocar num quadro, abre sozinho o mais urgente (muda quando o Kommo chega)
   if (!trioToque || !q.some(x => x.k === trioSel)) trioSel = (q.find(x => x.st === 'red') || q.find(x => x.st === 'amb') || q[0]).k;
-  const tiles = q.map(x => `<button type="button" class="tq tq-${x.st}" data-trio="${x.k}" role="tab" aria-selected="${x.k === trioSel}" aria-controls="tp-${x.k}"><span class="tq-l">${x.st === 'red' ? '<i class="pulso"></i>' : ''}${x.l}</span><b class="tq-n">${x.st === 'ok' && !x.n ? '✓' : x.n}</b><span class="tq-x">${esc(x.x)}</span></button>`).join('');
-  return `<div class="trio n${q.length}" data-sel="${trioSel}"><div class="tq-row" role="tablist">${tiles}</div><div class="tp-row">${q.map(x => `<div class="tp" id="tp-${x.k}" data-k="${x.k}" role="tabpanel">${x.html}</div>`).join('')}</div></div>`;
+  // radar (Carlos, 10/12): ondas saindo de "Responder agora" e "Em alerta" quando têm item
+  const onda = x => x.k !== 'encerrar' && (x.st === 'red' || x.st === 'amb') ? ` onda onda-${x.st}` : '';
+  const tiles = q.map(x => `<button type="button" class="tq tq-${x.st}${onda(x)}" data-trio="${x.k}" role="tab" aria-selected="${x.k === trioSel}" aria-controls="tp-${x.k}"><span class="tq-l">${x.st === 'red' ? '<i class="pulso"></i>' : ''}${x.l}</span><b class="tq-n">${x.st === 'ok' && !x.n ? '✓' : x.n}</b><span class="tq-x">${esc(x.x)}</span></button>`).join('');
+  return `<div class="trio n${q.length}" data-sel="${trioSel}"><div class="tq-row" role="tablist">${tiles}</div><div class="tp-row">${q.map(x => `<div class="tp${onda(x)}" id="tp-${x.k}" data-k="${x.k}" role="tabpanel">${x.html}</div>`).join('')}</div></div>`;
 }
 
 function listaDoDia(p) {
