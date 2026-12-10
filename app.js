@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 22;
+const VERSAO = 23;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -146,7 +146,8 @@ const acharV = id => { for (const p of D.pessoas) { const t = p.tarefas.find(x =
 const KOMMO_URL = 'https://kfclnc979.kommo.com';
 const NAO_PACIENTE = /^(Ninguém|Qualificação|Mover|Saldos|Orçamentos|Contato sem nome|Kommo|Reserva|—)/i;
 const ehPaciente = n => n && !NAO_PACIENTE.test(n) && !/ e /.test(n);
-const nomeK = (n, lead) => lead ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}" target="_blank" rel="noopener">${esc(n)}</a>` : ehPaciente(n) ? `<span class="nk" role="link" tabindex="0" data-kommo="${esc(n)}">${esc(n)}</span>` : esc(n);
+// tocar no nome abre o histórico da paciente (item 4, 10/12); de lá, um toque abre o Kommo
+const nomeK = (n, lead) => lead || ehPaciente(n) ? `<button type="button" class="nk" data-hist="${esc(lead || '')}" data-hn="${esc(n)}" aria-label="Histórico de ${esc(n)}">${esc(n)}</button>` : esc(n);
 const kommoCache = new Map();
 function abrirKommo(nome) {
   const q = nome.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+\p{L}\.$/u, '').trim();
@@ -155,6 +156,52 @@ function abrirKommo(nome) {
   const w = open('about:blank', '_blank');
   funcao({ acao: 'kommo', q }).then(j => { const u = j?.url || busca; kommoCache.set(q, u); if (w) w.location.href = u; else location.href = u; })
     .catch(() => { if (w) w.location.href = busca; else location.href = busca; });
+}
+
+// ---------- histórico por paciente (item 4): o que foi feito, adiado, desfeito e mudado, por quem e por quê ----------
+let histCtl = 0, histAtual = null;
+const algumaFolha = () => !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden;
+function abrirHist(lead, n) {
+  histAtual = { lead, n };
+  const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
+  $('hh').textContent = n || 'Histórico';
+  $('histc').innerHTML = `<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div>`;
+  $('veu').hidden = false; $('hist').hidden = false;
+  requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
+  const eu = ++histCtl;
+  rpc('tarefas_historico', { p_chave: chave, p_lead: lead || null, p_nome: n || null })
+    .then(l => { if (eu === histCtl) $('histl').innerHTML = linhaTempo(l || []); })
+    .catch(e => { if (eu === histCtl) $('histl').innerHTML = `<p class="ia-av">${e.code === 'PGRST202' ? 'O histórico aparece quando o banco for atualizado.' : e.negado ? 'Este link não vale mais.' : 'Não consegui ler o histórico agora. Confira a internet e tente de novo.'}</p>`; });
+}
+function fecharHist() {
+  histCtl++; histAtual = null;
+  $('veu').classList.remove('on'); $('hist').classList.remove('on');
+  setTimeout(() => { $('hist').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250);
+}
+function linhaTempo(l) {
+  if (!l.length) return '<p class="vazio-p">Nada registrado no plano do dia para ela nos últimos 90 dias.</p>';
+  const ev = l.flatMap(t => t.eventos), fe = l.filter(t => t.estado === 'feita').length, ad = ev.filter(e => e.estado === 'adiada').length, de = ev.filter(e => (e.motivo || '').startsWith('desfeito: ')).length, mu = l.reduce((n, t) => n + t.ajustes.length, 0);
+  let h = `<div class="cn hist-cn"><i class="g">${fe}<small>feitas</small></i><i class="a">${ad}<small>adiadas</small></i><i>${mu}<small>mudanças</small></i>${de ? `<i class="r">${de}<small>desfeitas</small></i>` : ''}</div>`;
+  for (const t of l) {
+    const itens = [];
+    itens.push({ em: null, c: 'base', h: t.combinado ? 'Voltou no dia combinado' : t.atrasada ? 'Veio atrasada do dia anterior' : 'Entrou no plano', d: t.x || '' });
+    const agenda = t.ajustes.filter(a => a.campo === 'agenda');
+    for (const e of t.eventos) {
+      if (e.estado === 'adiada' && agenda.some(a => Math.abs(Date.parse(a.em) - Date.parse(e.em)) < 5000)) continue;
+      const des = (e.motivo || '').startsWith('desfeito: ');
+      itens.push({ em: e.em, c: e.estado === 'feita' ? 'g' : e.estado === 'adiada' ? 'a' : des ? 'r' : '', h: `${esc(e.quem)} ${e.estado === 'feita' ? 'fez' : e.estado === 'adiada' ? 'adiou' : des ? 'desfez o feito' : 'voltou para hoje'}`, d: des ? e.motivo.slice(10) : e.motivo || '' });
+    }
+    for (const a of t.ajustes) {
+      const nota = a.campo === 'agenda' && (a.para || '').startsWith('nota');
+      const o = a.campo === 'nivel' ? `mudou a prioridade: ${esc(rotNivel(a.de))} → ${esc(rotNivel(a.para))}` : a.campo === 'm' ? 'reescreveu a mensagem' : nota ? 'adiou com nota' : `reagendou para ${esc(dataCurta((a.para || '').replace('reagendar:', '')))}`;
+      const av = a.pendencia ? (a.aval === 'ok' ? 'Carlos concordou' : a.aval === 'nao' ? `Carlos não concordou${a.aval_porque ? ': ' + a.aval_porque : ''}` : 'Espera a avaliação do Carlos') : '';
+      itens.push({ em: a.em, c: 'l', h: `${esc(a.quem)} ${o}`, d: a.porque, x: nota ? `Nota: ${a.para.replace(/^nota:\s*/, '')}` : '', av });
+    }
+    itens.sort((a, b) => (a.em ? Date.parse(a.em) : 0) - (b.em ? Date.parse(b.em) : 0));
+    const fim = t.estado === 'adiada' && t.volta ? `<p class="hist-fim">Volta ${esc(diaSemana(t.volta))}, ${esc(dataCurta(t.volta))}${t.nota ? ` · Nota: ${esc(t.nota)}` : ''}</p>` : '';
+    h += `<section class="hist-dia"><h4>${esc(diaSemana(t.data))}, ${esc(dataCurta(t.data))}<span>${esc(t.pessoa)}</span></h4><ol class="linha">${itens.map(i => `<li class="hv-${i.c}">${i.em ? `<time>${hora(i.em)}</time>` : '<time></time>'}<div><b>${i.h}</b>${i.d ? `<span class="mot">${esc(i.d)}</span>` : ''}${i.x ? `<span>${esc(i.x)}</span>` : ''}${i.av ? `<span class="pd">${esc(i.av)}</span>` : ''}</div></li>`).join('')}</ol>${fim}</section>`;
+  }
+  return h;
 }
 
 // ---------- mudanças da equipe (prioridade e mensagem), com justificativa ----------
@@ -739,7 +786,7 @@ async function conferirVersao() {
     const j = await r.json();
     if (Number(j.v) > VERSAO) versaoNova = true;
   } catch (e) { return; }
-  if (!versaoNova || formAberto() || ocupado || !$('iaf').hidden || !$('folha').hidden || reco) return;
+  if (!versaoNova || formAberto() || ocupado || algumaFolha() || reco) return;
   guardarTela();
   const u = new URL(location.href); u.searchParams.set('r', Date.now());
   location.replace(u.href);
@@ -756,7 +803,7 @@ async function carregarFontes() {
   catch (e) { if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
   if (!formAberto()) redesenhar();
 }
-addEventListener('hashchange', () => { if (!D) return; if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; vista = 'fazer'; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (!D) return; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; vista = 'fazer'; render(); scrollTo(0, 0); });
 setInterval(() => { if (document.visibilityState === 'visible') carregar(true); }, CFG.atualizarSegundos * 1000);
 setInterval(() => { if (document.visibilityState === 'visible') carregarFontes(); }, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
@@ -810,7 +857,7 @@ function copiar(btn, alvo) {
 
 // ---------- Ajustes (aparência e tamanho do texto) ----------
 function abrirFolha() { $('veu').hidden = false; $('folha').hidden = false; aplicarPrefs(); requestAnimationFrame(() => { $('veu').classList.add('on'); $('folha').classList.add('on'); }); $('folha').querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); }
-function fecharFolha() { $('veu').classList.remove('on'); $('folha').classList.remove('on'); setTimeout(() => { $('folha').hidden = true; if ($('iaf').hidden) $('veu').hidden = true; }, 250); document.querySelector('.ajb')?.focus({ preventScroll: true }); }
+function fecharFolha() { $('veu').classList.remove('on'); $('folha').classList.remove('on'); setTimeout(() => { $('folha').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250); document.querySelector('.ajb')?.focus({ preventScroll: true }); }
 
 // ---------- Pergunte à IA ----------
 const IA_LINHA = `<button class="ia-btn solo" data-a="ia"><span class="ia-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></span><span><b>Pergunte à IA</b><small>Cole o que a paciente respondeu e veja como conduzir.</small></span><span class="chev">›</span></button>`;
@@ -839,7 +886,7 @@ function abrirIA(ctx) {
 function fecharIA() {
   pararVoz(); iaCtl?.abort();
   $('veu').classList.remove('on'); $('iaf').classList.remove('on');
-  setTimeout(() => { $('iaf').hidden = true; if ($('folha').hidden) $('veu').hidden = true; }, 250);
+  setTimeout(() => { $('iaf').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250);
 }
 function mostrarIA(r) {
   iaR = r;
@@ -903,6 +950,9 @@ function ditar(btn) {
 // ---------- cliques ----------
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
+  const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn); return; }
+  if (a === 'hist-fechar') { fecharHist(); return; }
+  if (a === 'hist-ia') { const h = histAtual; fecharHist(); if (h) setTimeout(() => abrirIA({ n: h.n, x: '' }), 260); return; }
   const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); abrirKommo(kk.dataset.kommo); return; }
   if (e.target.closest('a.nk')) return;
   const mb = e.target.closest('[data-mic]'); if (mb) { e.preventDefault(); ditar(mb); return; }
@@ -911,7 +961,7 @@ document.addEventListener('click', e => {
   if (a === 'fechar') { fecharFolha(); return; }
   const tu = e.target.closest('[data-tema-ui]'); if (tu) { P.tema = tu.dataset.temaUi; salvarPrefs(); return; }
   const tx = e.target.closest('[data-texto]'); if (tx) { P.texto = Number(tx.dataset.texto); salvarPrefs(); return; }
-  if (e.target.id === 'veu') { if (!$('iaf').hidden) fecharIA(); else fecharFolha(); return; }
+  if (e.target.id === 'veu') { if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else fecharFolha(); return; }
   if (a === 'ia') { abrirIA(null); return; }
   if (a === 'ia-fechar') { fecharIA(); return; }
   if (a === 'ia-ir') { perguntarIA(false); return; }
@@ -973,7 +1023,7 @@ document.addEventListener('toggle', e => {
   if (d.open) abertos.add(d.dataset.det); else abertos.delete(d.dataset.det);
 }, true);
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); }
+  if (e.key === 'Escape') { if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); }
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'iaq') perguntarIA(false);
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.al[data-vista]')) { e.preventDefault(); e.target.click(); }
 });
