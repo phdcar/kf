@@ -112,6 +112,22 @@ const faltam = p => lista(p).filter(t => (t.obrig || t.nivel !== 'semana') && ab
 const atrasadas = p => lista(p).filter(t => t.atraso && aberta(t));
 const acharV = id => { for (const p of D.pessoas) { const t = p.tarefas.find(x => x.id === id); if (t) return [vis(t, p), p]; } return []; };
 
+
+// ---------- tocar no nome abre a conversa no Kommo (Carlos, 10/12) ----------
+const KOMMO_URL = 'https://kfclnc979.kommo.com';
+const NAO_PACIENTE = /^(Ninguém|Qualificação|Mover|Saldos|Orçamentos|Contato sem nome|Kommo|Reserva|—)/i;
+const ehPaciente = n => n && !NAO_PACIENTE.test(n) && !/ e /.test(n);
+const nomeK = (n, lead) => lead ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}" target="_blank" rel="noopener">${esc(n)}</a>` : ehPaciente(n) ? `<span class="nk" role="link" tabindex="0" data-kommo="${esc(n)}">${esc(n)}</span>` : esc(n);
+const kommoCache = new Map();
+function abrirKommo(nome) {
+  const q = nome.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+\p{L}\.$/u, '').trim();
+  const busca = `${KOMMO_URL}/leads/list/?term=${encodeURIComponent(q)}`;
+  if (kommoCache.has(q)) { open(kommoCache.get(q), '_blank', 'noopener'); return; }
+  const w = open('about:blank', '_blank');
+  funcao({ acao: 'kommo', q }).then(j => { const u = j?.url || busca; kommoCache.set(q, u); if (w) w.location.href = u; else location.href = u; })
+    .catch(() => { if (w) w.location.href = busca; else location.href = busca; });
+}
+
 // ---------- cartão de tarefa (mesmo desenho do plano original) ----------
 function tarefa(t, c, p) {
   const feita = t.estado === 'feita', adiada = t.estado === 'adiada', marca = podeMarcar(p);
@@ -140,7 +156,7 @@ function tarefa(t, c, p) {
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
   if (marca && adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
-  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${esc(t.n)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
+  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
 }
 
 // ---------- panorama do topo: anel + contadores por prioridade ----------
@@ -221,13 +237,13 @@ function blocoAlertas(p) {
 const QUEM = { renata: 'Renata', deise: 'Deise', carlos: 'Carlos' };
 function linhaPend(t, comDono) {
   const esq = t.atraso > 0 ? `<span class="idade${t.atraso >= 7 ? ' velha' : t.atraso >= 2 ? ' media' : ''}">${t.atraso} dia${t.atraso > 1 ? 's' : ''}</span>` : t.atraso === 0 ? `<time>${t.prazo ? hora(t.prazo) : 'hoje'}</time>` : `<time>${t.dia ? diaSemana(t.dia) + ' ' + dataCurta(t.dia) : '—'}</time>`;
-  const nome = t.lead ? esc(t.lead.nome) : esc(t.texto);
+  const nome = t.lead ? `<a class="nk" href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.lead.nome)}</a>` : esc(t.texto);
   const cod = t.lead ? `<a class="lead" href="${esc(t.url)}" target="_blank" rel="noopener">#${t.lead.id}</a>` : '';
   const etapa = t.lead ? [t.lead.funil, t.lead.etapa].filter(Boolean).join(' · ') : '';
-  return `<div class="pz"><div class="pz-r pz-s">${esq}<div><div class="pz-n"><b>${nome}</b>${comDono ? ` · ${esc(QUEM[t.dono] || t.dono)}` : ''}</div><div class="ctx">${cod}${t.lead ? esc(t.texto) : ''}${etapa ? ` · ${esc(etapa)}` : ''}</div></div><button class="link lil" data-pia="${t.id}" aria-label="Perguntar à IA sobre ${nome}">IA</button></div></div>`;
+  return `<div class="pz"><div class="pz-r pz-s">${esq}<div><div class="pz-n"><b>${nome}</b>${comDono ? ` · ${esc(QUEM[t.dono] || t.dono)}` : ''}</div><div class="ctx">${cod}${t.lead ? esc(t.texto) : ''}${etapa ? ` · ${esc(etapa)}` : ''}</div></div><button class="link lil" data-pia="${t.id}" aria-label="Perguntar à IA sobre ${t.lead ? esc(t.lead.nome) : esc(t.texto)}">IA</button></div></div>`;
 }
 function linhaAg(a) {
-  return `<div class="ag"><time>${esc(a.h)}</time><div><b>${esc(a.p || '—')}</b><span>${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</span></div>${a.st ? `<span class="st c-${a.st === 'confirmada' ? 'lil' : a.st === 'atendida' ? 'grn' : a.st === 'faltou' ? 'red' : a.st === 'em atendimento' ? 'amb' : 'brn'}">${esc(a.st)}</span>` : ''}</div>`;
+  return `<div class="ag"><time>${esc(a.h)}</time><div><b>${nomeK(a.p || '—')}</b><span>${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</span></div>${a.st ? `<span class="st c-${a.st === 'confirmada' ? 'lil' : a.st === 'atendida' ? 'grn' : a.st === 'faltou' ? 'red' : a.st === 'em atendimento' ? 'amb' : 'brn'}">${esc(a.st)}</span>` : ''}</div>`;
 }
 function panorama(p) {
   if (!F) return `<section id="panorama"><h2>Panorama</h2><p>Lendo o Kommo e o Faccia…</p></section>`;
@@ -542,6 +558,8 @@ function ditar(btn) {
 // ---------- cliques ----------
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
+  const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); abrirKommo(kk.dataset.kommo); return; }
+  if (e.target.closest('a.nk')) return;
   const mb = e.target.closest('[data-mic]'); if (mb) { e.preventDefault(); ditar(mb); return; }
   if (e.target.closest('#tdes')) { const f = desfazer; desfazer = null; $('toast').classList.remove('on'); f?.(); return; }
   if (a === 'ajustes') { abrirFolha(); return; }

@@ -260,6 +260,22 @@ Deno.serve(async (req: Request) => {
       return json(out);
     }
 
+    if (q.acao === 'kommo') {
+      // acha o lead pelo nome (só leitura) para abrir a conversa no Kommo
+      const nome = String(q.q || '').trim().slice(0, 80);
+      if (nome.length < 2) return json({ erro: 'nome curto' }, 400);
+      const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const j: any = await kommo(`/api/v4/contacts?query=${encodeURIComponent(nome)}&with=leads&limit=10`);
+      const cs: any[] = j?._embedded?.contacts || [];
+      // nome completo igual vence; senão (ex.: só o primeiro nome) fica o contato com o lead mais recente
+      const maxLead = (x: any) => Math.max(0, ...(x?._embedded?.leads || []).map((l: any) => l.id));
+      const c = cs.find(x => norm(x.name || '') === norm(nome)) || [...cs].sort((a, b) => maxLead(b) - maxLead(a))[0];
+      const ids: number[] = (c?._embedded?.leads || []).map((l: any) => l.id).sort((a: number, b: number) => b - a);
+      if (ids.length) return json({ url: `${KOMMO}/leads/detail/${ids[0]}`, lead: ids[0] });
+      if (c) return json({ url: `${KOMMO}/contacts/detail/${c.id}` });
+      return json({ url: null });
+    }
+
     if (q.acao === 'ia') {
       const p = String(q.pergunta || '').trim();
       if (p.length < 3) return json({ erro: 'Escreva o que ela respondeu.' }, 400);
