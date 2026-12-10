@@ -340,7 +340,8 @@ async function lembrete(segredo: string, quando: string) {
       // Carlos: resumo da equipe (atrasadas e quem espera resposta), só para ele
       const eq = (s.equipe || []).map((e: any) => `${String(e.nome).split(' ')[0]}: ${e.atrasadas ? `${e.atrasadas} atrasada${e.atrasadas > 1 ? 's' : ''}, ` : ''}${e.abertas} em aberto`).join(' · ');
       const esp = (d.esperando || []).length;
-      const corpo = `${eq || 'Sem plano gravado hoje.'}${esp ? ` · ${esp} esperando resposta há 2h ou mais` : ''}.`;
+      const av = Number(s.avaliar || 0);
+      const corpo = `${eq || 'Sem plano gravado hoje.'}${esp ? ` · ${esp} esperando resposta há 2h ou mais` : ''}${av ? ` · ${av} ${av > 1 ? 'mudanças' : 'mudança'} da equipe para você avaliar` : ''}.`;
       try { await webpush.sendNotification(s.sub, JSON.stringify({ titulo: quando === '15h' ? 'Equipe às 15h' : 'Equipe às 9h', corpo, url: './' }), { TTL: 3600 }); enviados++; }
       catch (e) { const st = (e as any)?.statusCode; if (st === 404 || st === 410) { await rpc('tarefas_srv_push_apagar', { p_segredo: segredo, p_endpoint: s.sub?.endpoint }).catch(() => null); removidos++; } else console.error('kf-tarefas push', st, String((e as Error)?.message || e).slice(0, 200)); }
       continue;
