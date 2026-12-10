@@ -8,7 +8,7 @@ window.OBJECOES = [
   {
     id: 'preco', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Quanto custa?',
     falas: ['quanto custa', 'quanto fica', 'qual o valor', 'qual valor', 'preco', 'preço', 'quanto e o', 'quanto é o', 'valor do', 'valor aproximado', 'media de valor', 'média de valor'],
-    conduta: 'O valor vai por mensagem, em três passos. Primeiro explique com clareza tudo o que a consulta com a Dra. Kamila entrega. Depois passe uma faixa de investimento, dizendo que ela varia muito de um rosto para outro. Por fim, deixe claro que só a Dra. Kamila dá a palavra final. A ideia é que a própria paciente conclua que sem a consulta não adianta.',
+    conduta: 'O valor vai por mensagem, em três passos. Primeiro explique com clareza tudo o que a consulta com a Dra. Kamila entrega. Depois passe uma perspectiva de honorários, dizendo que ela varia muito de um rosto para outro. A faixa é você quem escolhe, pelo tipo de paciente, entre R$ 1.400 e R$ 8.000. Por fim, deixe claro que só a Dra. Kamila dá a palavra final. A ideia é que a própria paciente conclua que sem a consulta não adianta.',
     abordagens: [
       { nome: 'O que a consulta entrega', base: 'Passo 1 · Dixon e Toman: mostrar o que ela recebe', mensagem: '[Nome], te passo os valores, sim. Antes, quero que você saiba o que é a consulta: 1h30 com a Dra. Kamila, análise completa do rosto, fotos e um plano feito só para você. O que você mais gostaria de entender nesse dia?' },
       { nome: 'Faixa variável', base: 'Passo 2 · regra do Carlos: noção de investimento', mensagem: '[Nome], para você ter uma noção, os planos costumam ficar entre [valor menor] e [valor maior]. Varia muito: tem quem imagina pouco e precisa de mais, e quem imagina muito e precisa de menos. Como você imagina o seu?' },
@@ -17,7 +17,7 @@ window.OBJECOES = [
     recomendada: 0,
     porque: 'Ela quer ter noção do investimento antes de sair de casa, e a faixa responde isso. Como a faixa varia muito, ela mesma percebe que o valor real só aparece na consulta. Mande os três passos em ordem, um de cada vez.',
     nao_diga: ['"Não passamos valor por mensagem"', 'Um valor fechado, como se fosse o final', 'A faixa antes de explicar a consulta'],
-    proximo_passo: 'Use só as faixas aprovadas pelo Carlos. Registre no Kommo o que ela respondeu em cada passo.',
+    proximo_passo: 'Troque [valor menor] e [valor maior] pela faixa que você julgar certa para essa paciente, dentro de R$ 1.400 a R$ 8.000. Registre no Kommo o que ela respondeu em cada passo.',
   },
   {
     id: 'caro', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Achei caro',
