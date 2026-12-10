@@ -542,6 +542,8 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 .ag-dia time{font-variant-numeric:tabular-nums;color:var(--brown);font-weight:600}
 p.ag-dia{color:var(--soft)}
 .hist-fac{margin:0 0 8px;font-size:14px;color:var(--ink);line-height:1.45}
+.mot.mand{color:var(--lil)}
+.d-lil{background:var(--lil)}
 
 /* ---------- 10/12 · interface: resumo, ações à vista, modo foco, gaveta lateral ---------- */
 /* resumo do topo (item 4): uma frase; cada número leva à seção */
