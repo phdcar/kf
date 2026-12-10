@@ -282,11 +282,11 @@ function listaDoDia(p) {
   const ts = lista(p);
   let h = '';
   if (D.data > D.hoje) h += `<p class="aviso">Este é o plano de amanhã.</p>`;
+  h += blocoEncerrar(p, ts);  // Carlos (10/12): "Antes de encerrar o dia" no topo
   h += blocoAlertas(p);
   // agenda é dinâmica: vem ao vivo do Faccia a cada abertura e a cada 5 min, nunca do plano gravado
   if (p.id === 'deise') h += `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>`;
   h += GRUPOS.map(g => secao(p, g, ts)).join('');
-  h += blocoEncerrar(p, ts);
   if (!ts.length) h += '<p class="vazio">O plano deste dia ainda não foi gravado.</p>';
   return h;
 }
