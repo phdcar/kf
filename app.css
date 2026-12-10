@@ -607,3 +607,4 @@ p.ag-dia{color:var(--soft)}
 .focando .toast{bottom:calc(124px + env(safe-area-inset-bottom,0px))}
 .comnav.focando .toast{bottom:calc(192px + env(safe-area-inset-bottom,0px))}
 .gv-o .msg{background:var(--card)}
+.hd .vapp{font-size:11px;opacity:.7;font-variant-numeric:tabular-nums}
