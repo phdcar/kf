@@ -69,7 +69,7 @@ $$ select (now() at time zone 'America/Bahia')::date $$;
 create or replace function tarefas.quem(p_chave text) returns tarefas.pessoas
 language sql stable security definer set search_path = '' as $$
   select p.* from tarefas.pessoas p
-  where p.ativo and p.chave_hash is not null and length(coalesce(p_chave,'')) >= 20
+  where p.ativo and p.chave_hash is not null and length(coalesce(p_chave,'')) >= 12
     and p.chave_hash = encode(extensions.digest(p_chave, 'sha256'), 'hex')
 $$;
 
@@ -208,7 +208,7 @@ end $$;
 -- Usado pelo Claude: troca a chave de uma pessoa (o link antigo para de funcionar). Devolve a chave nova.
 create or replace function tarefas.nova_chave(p_pessoa text) returns text
 language plpgsql volatile set search_path = '' as $$
-declare c text := translate(encode(extensions.gen_random_bytes(18), 'base64'), '+/=', '-_');
+declare c text := translate(encode(extensions.gen_random_bytes(12), 'base64'), '+/=', '-_');
 begin
   update tarefas.pessoas set chave_hash = encode(extensions.digest(c, 'sha256'), 'hex') where id = p_pessoa;
   if not found then raise exception 'pessoa não encontrada'; end if;
