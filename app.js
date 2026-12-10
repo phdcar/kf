@@ -186,7 +186,7 @@ function heroi(p) {
   const [t, g] = pr, m = t.m || '';
   const at = t.atraso ? quando(t.atraso) : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
   const marca = podeMarcar(p);
-  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m.split('\n')[0])}</p>` : ''}<div class="hero-a">${m ? '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>' : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}<button class="link" data-a="abrir-hero">Abrir</button></div></article>`;
+  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>' : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}<button class="link" data-a="abrir-hero">Abrir</button></div></article>`;
 }
 
 function frase(p) {
@@ -221,7 +221,7 @@ function pendDe(p) {
 function alertasDe(p) {
   const al = [...(p.plano?.alertas || [])];
   const velhas = pendDe(p).filter(t => t.atraso >= 3 && !t.antiga).sort((a, b) => b.atraso - a.atraso);
-  if (velhas.length) al.push({ c: 'red', n: `${velhas.length} pendência${velhas.length > 1 ? 's' : ''} do Kommo parada${velhas.length > 1 ? 's' : ''} há 3 dias ou mais`, x: velhas.slice(0, 3).map(t => t.lead ? t.lead.nome : t.texto).join(', ') + (velhas.length > 3 ? ' e outras. Veja no Panorama.' : '.'), go: 'panorama' });
+  if (velhas.length) al.push({ c: 'red', n: `${velhas.length} pendência${velhas.length > 1 ? 's' : ''} do Kommo parada${velhas.length > 1 ? 's' : ''} há 3 dias ou mais`, x: (() => { const nm = velhas.map(t => t.lead ? t.lead.nome : '').filter(n => n && !/^(auto)?lead[: #]/i.test(n)); return nm.length ? nm.slice(0, 3).join(', ') + (velhas.length > 3 ? ' e outras. Veja no Panorama.' : '.') : 'Veja quem está esperando no Panorama.'; })(), go: 'panorama' });
   return al;
 }
 function blocoAlertas(p) {
