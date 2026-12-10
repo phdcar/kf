@@ -6,8 +6,7 @@
 <title>Plano do dia · Clínica KF</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#17110e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f4f2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Plano KF">
@@ -16,7 +15,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=3">
+<script>try{var p=JSON.parse(localStorage.getItem('kf-plano-prefs')||'{}');if(p.tema==='light'||p.tema==='dark')document.documentElement.dataset.aparencia=p.tema;if(p.texto)document.documentElement.style.setProperty('--z',p.texto)}catch(e){}</script>
 </head>
 <body>
 <div class="wrap">
@@ -24,26 +24,36 @@
     <span class="logo" aria-hidden="true"></span>
     <div class="hd"><div class="t">Plano do dia</div><div class="d" id="dia">&nbsp;</div></div>
     <span class="live" id="live" hidden><i></i><span>ao vivo</span></span>
+    <button class="ajb" data-a="ajustes" aria-label="Ajustes de aparência e tamanho do texto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
   </header>
-  <main id="app"><p class="carregando">Carregando…</p></main>
+  <main id="app"><p class="vazio">Carregando…</p></main>
 </div>
 <nav id="nav" hidden></nav>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button id="tdes" hidden>Desfazer</button></div>
 <div class="veu" id="veu" hidden></div>
-<div class="folha ia" id="iaf" role="dialog" aria-modal="true" aria-labelledby="iat" hidden>
-  <div class="folha-h"><h3 id="iat">Pergunte à IA</h3><button class="link" data-iax="fechar">Fechar</button></div>
+<div class="folha ia" id="iaf" role="dialog" aria-modal="true" aria-labelledby="iah" hidden>
+  <div class="alca" aria-hidden="true"></div>
+  <div class="fh"><h2 id="iah">Pergunte à IA</h2><button class="link" data-a="ia-fechar">Fechar</button></div>
   <div id="iactx"></div>
-  <form id="iaform">
-    <label class="ia-l" for="iaq">O que a paciente respondeu ou qual é a situação?</label>
-    <div class="campo"><textarea id="iaq" rows="3" maxlength="2000" placeholder="Ex.: Achei caro, vou pensar"></textarea><button type="button" class="mic" data-mic="iaq" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button></div>
-    <button class="copy ia-go" id="iago" type="submit">Ver conduta</button>
-  </form>
+  <label class="ia-l" for="iaq">O que ela respondeu?</label>
+  <div class="campo"><textarea id="iaq" rows="3" maxlength="2000" placeholder="Cole, digite ou fale a mensagem da paciente"></textarea><button type="button" class="mic" data-mic="iaq" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button></div>
   <div id="iaex"></div>
+  <button class="copy ia-go" data-a="ia-ir" id="iago">Ver conduta</button>
   <div id="iares" aria-live="polite"></div>
 </div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="folha" id="folha" role="dialog" aria-modal="true" aria-labelledby="fh" hidden>
+  <div class="alca" aria-hidden="true"></div>
+  <div class="fh"><h2 id="fh">Ajustes</h2><button class="link" data-a="fechar">Pronto</button></div>
+  <div class="grupo"><h3>Fundo</h3><div class="seg s3" role="radiogroup" aria-label="Fundo">
+    <button role="radio" data-tema-ui="auto">Automático</button><button role="radio" data-tema-ui="light">Claro</button><button role="radio" data-tema-ui="dark">Escuro</button></div>
+    <p class="dica">Automático segue o aparelho: claro de dia, escuro à noite.</p></div>
+  <div class="grupo"><h3>Tamanho da letra</h3><div class="seg s4" role="radiogroup" aria-label="Tamanho da letra">
+    <button role="radio" data-texto="0.9" aria-label="Menor"><span style="font-size:13px">A</span></button><button role="radio" data-texto="1" aria-label="Normal"><span style="font-size:16px">A</span></button><button role="radio" data-texto="1.15" aria-label="Maior"><span style="font-size:19px">A</span></button><button role="radio" data-texto="1.3" aria-label="Bem maior"><span style="font-size:22px">A</span></button></div>
+    <p class="dica">Fica guardado neste aparelho.</p></div>
+</div>
 <noscript>Ative o JavaScript para ver o plano do dia.</noscript>
-<script src="config.js"></script>
-<script src="objecoes.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=3"></script>
+<script src="objecoes.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
