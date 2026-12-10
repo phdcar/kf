@@ -507,3 +507,7 @@ ul.avd li span{display:block;font-size:14px}ul.avd .g{color:var(--grn)}ul.avd .r
 .volta-em{margin:10px 0 2px;font-size:14.5px;line-height:1.45;color:var(--ink)}
 .voltam ul.avd time{font:600 13px Inter,sans-serif;color:var(--amb);margin-right:4px}
 ul.avd li span.mot{color:var(--amb)}
+/* responder agora: quem escreveu e espera resposta, ao vivo do Kommo */
+.idade.nova{background:var(--lilbg);color:var(--lil)}
+.responder:not(.vivo){background:var(--lilbg)}.responder:not(.vivo)>h2{color:var(--lil)}
+.responder .pz-n .tag{vertical-align:2px;margin-left:4px}
