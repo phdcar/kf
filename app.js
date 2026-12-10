@@ -7,6 +7,7 @@ const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MIC = id => `<button type="button" class="mic" data-mic="${id}" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>`;
+const MOTIVOS = ['Aguarda a paciente', 'Sem resposta', 'Sem horário livre'];
 const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷'];
 
 // ---------- chave pessoal ----------
@@ -107,7 +108,10 @@ function vis(t, p) {
 }
 const lista = p => p.tarefas.map(t => vis(t, p));
 const aberta = t => t.estado === 'aberta';
-const doGrupo = (ts, g) => ts.filter(t => !t.obrig && g.f(t));
+// Ordem fixa (Carlos, 10/12): urgente (confirmações) > respostas às pacientes > o resto, mantendo a ordem do plano.
+const RESP = ['comece', 'responder', 'primeira'];
+const rank = t => /confirm/i.test(`${t.raw.grupo} ${t.raw.k} ${t.x || ''}`) ? 0 : t.raw.grupo === 'comece' ? 1 : RESP.includes(t.raw.grupo) ? 2 : 3;
+const doGrupo = (ts, g) => ts.filter(t => !t.obrig && g.f(t)).map((t, i) => [t, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
 const faltam = p => lista(p).filter(t => (t.obrig || t.nivel !== 'semana') && aberta(t));
 const atrasadas = p => lista(p).filter(t => t.atraso && aberta(t));
 const acharV = id => { for (const p of D.pessoas) { const t = p.tarefas.find(x => x.id === id); if (t) return [vis(t, p), p]; } return []; };
@@ -148,6 +152,9 @@ function tarefa(t, c, p) {
   if (t.m) b += `<div class="msg" data-txt>${esc(t.m)}</div>`;
   const bts = [];
   if (t.m) bts.push('<button class="copy" data-a="copiar">Copiar</button>');
+  if (t.lead) bts.push(`<a class="link" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
+  else if (ehPaciente(t.n)) bts.push(`<button class="link" data-kommo="${esc(t.n)}">Abrir no Kommo</button>`);
+  if (marca && !feita) bts.push('<button class="link grn" data-a="marcar">Feito</button>');
   if (marca && !feita) bts.push('<button class="link lil" data-a="ia-t">Perguntar à IA</button>');
   if (marca && !feita && !adiada && adiando !== t.id) bts.push('<button class="link" data-a="adiar">Deixar para amanhã</button>');
   if (marca && adiada) bts.push('<button class="link" data-a="hoje">Voltar para hoje</button>');
@@ -155,7 +162,7 @@ function tarefa(t, c, p) {
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('')}</ul>`;
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
-  if (marca && adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
+  if (marca && adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
   return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
 }
 
@@ -181,6 +188,8 @@ function proxima(p) {
   return null;
 }
 function heroi(p) {
+  const cf = CONFIRMA.includes(p.id) && !atrasadas(p).length ? aConfirmar() : [];
+  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><button class="copy" data-a="copiar-hero">Copiar mensagem</button>${ehPaciente(a.p) ? `<button class="ghost" data-kommo="${esc(a.p)}">Abrir no Kommo</button>` : ''}<button class="link" data-vai="confirmar">Ver todas</button></div></article>`; }
   const pr = proxima(p);
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
   const [t, g] = pr, m = t.m || '';
@@ -294,10 +303,28 @@ function blocoMais(p) {
 
 // ---------- telas ----------
 const abasHTML = (atual, lista, chaveA) => `<div class="abas n${lista.length}" role="tablist" aria-label="Seções">${lista.map(([k, l]) => `<button role="tab" aria-selected="${k === atual}" data-${chaveA}="${k}">${l}</button>`).join('')}</div>`;
+// ---------- confirmar consulta: marcada e não confirmada a menos de 24h sobe ao topo (Carlos, 10/12) ----------
+// Vem ao vivo do Faccia; sai sozinha quando a consulta aparece confirmada lá. Nada é gravado.
+const CONFIRMA = ['deise'];
+function aConfirmar() {
+  if (!F?.agenda) return [];
+  const agora = Date.now();
+  return F.agenda.itens.filter(a => a.ini && a.st === 'marcada' && a.p && a.p !== 'Reserva' && a.ini > agora && a.ini - agora <= 864e5);
+}
+const nome1 = n => String(n || '').split(' ')[0];
+const quandoAg = a => (a.dia === F.agenda.hoje ? 'hoje' : 'amanhã') + ' às ' + a.h.replace(':00', 'h').replace(':', 'h');
+const msgConfirma = a => `Oi, ${nome1(a.p)}! Passando para confirmar ${/consulta/i.test(a.tipo) ? 'sua consulta' : 'seu horário'} com a Dra. Kamila ${quandoAg(a)} 🌷 Aqui é a Deise, da equipe da Dra. Kamila.\n\nPosso confirmar sua presença?`;
+function blocoConfirmar(p) {
+  if (!CONFIRMA.includes(p.id)) return '';
+  const it = aConfirmar(); if (!it.length) return '';
+  return `<section class="fim vivo conf" id="g-confirmar"><div class="fim-h"><h2><span class="nv"><i class="pulso"></i>Confirmar consulta</span></h2><span class="pill">${it.length}</span></div><p>Marcadas para as próximas 24 horas e ainda sem confirmação no Faccia. Saem daqui quando forem confirmadas lá.</p>${it.map(a => `<div class="task open"><div class="row"><span class="ck vazio"></span><div><div class="nm"><span class="dot d-red"></span>${nomeK(a.p)}<span class="prazo">${esc(quandoAg(a))}</span></div><div class="ctx">${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</div></div></div><div class="body"><div class="msg" data-txt>${esc(msgConfirma(a))}</div><div class="acoes"><button class="copy" data-copia>Copiar</button>${ehPaciente(a.p) ? `<button class="link" data-kommo="${esc(a.p)}">Abrir no Kommo</button>` : ''}</div></div></div>`).join('')}</section>`;
+}
+
 function listaDoDia(p) {
   const ts = lista(p);
   let h = '';
   if (D.data > D.hoje) h += `<p class="aviso">Este é o plano de amanhã.</p>`;
+  h += blocoConfirmar(p);  // confirmação a menos de 24h: urgente, no topo
   h += blocoEncerrar(p, ts);  // Carlos (10/12): "Antes de encerrar o dia" no topo
   h += blocoAlertas(p);
   // agenda é dinâmica: vem ao vivo do Faccia a cada abertura e a cada 5 min, nunca do plano gravado
@@ -311,7 +338,7 @@ function placar(p) {
   const ts = lista(p); if (!ts.length) return '';
   const fim = diaEncerrado();
   const fe = ts.filter(t => t.estado === 'feita').length, ad = ts.filter(t => t.estado === 'adiada').length, ab = ts.filter(aberta).length;
-  return `<section class="placar" aria-label="Seu dia"><h2>${p.id === D.eu.id ? 'Seu dia' : 'Dia da ' + esc(p.nome)}</h2><div class="cn"><i class="g">${fe}<small>feitas</small></i><i class="a">${ad}<small>adiadas</small></i><i class="${fim && ab ? 'r' : ''}">${ab}<small>${fim ? 'esquecidas' : 'em aberto'}</small></i></div></section>`;
+  return `<section class="placar" aria-label="Seu dia"><h2>${p.id === D.eu.id ? 'Seu dia' : 'Dia da ' + esc(p.nome)}</h2><div class="cn"><i class="g">${fe}<small>feitas</small></i><i class="a">${ad}<small>adiadas</small></i><i class="${fim && ab ? 'r' : ''}">${ab}<small>${fim ? 'esquecidas' : ab === 1 ? 'falta' : 'faltam'}</small></i></div></section>`;
 }
 function telaEquipe(p) {
   const meu = p.id === D.eu.id;
@@ -590,6 +617,7 @@ document.addEventListener('click', e => {
   const pb = e.target.closest('[data-pv]'); if (pb) { pv = pb.dataset.pv; redesenhar(); return; }
   const vai = e.target.closest('[data-vai]');
   if (vai) { if (souDono() && aba === D.eu.id) vistaC = 'meu'; else vista = 'fazer'; const g = vai.dataset.vai; if (g === 'semana') abertos.add('semana'); redesenhar(); document.getElementById('g-' + g)?.scrollIntoView({ behavior: 'smooth' }); return; }
+  const cp = e.target.closest('[data-copia]'); if (cp) { copiar(cp, cp.closest('.body').querySelector('.msg')); return; }
   const hr = e.target.closest('[data-hero]');
   if (hr && a) {
     const id = Number(hr.dataset.hero);
@@ -605,6 +633,7 @@ document.addEventListener('click', e => {
   if (a === 'copiar-se') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   if (a === 'ia-t') { abrirIA({ n: t.n, x: t.x, s: t.s, i: t.i }); return; }
   if (a === 'marcar') { if (podeMarcar(p)) mudar(id, t.estado === 'feita' ? 'aberta' : 'feita'); return; }
+  const mtv = e.target.closest('[data-mot]'); if (mtv) { motivo = mtv.dataset.mot; render(); return; }
   if (a === 'adiar') { adiando = id; motivo = ''; abertos.add(id); render(); return; }
   if (a === 'cancelar') { adiando = null; motivo = ''; render(); return; }
   if (a === 'hoje') { mudar(id, 'aberta'); return; }

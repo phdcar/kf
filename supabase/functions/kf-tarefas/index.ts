@@ -87,7 +87,7 @@ async function agenda() {
       q: ['comercial', 'recepcao'].map(s => qs.find(x => x.source === s)).filter(Boolean).map((x: any) => COR[x.value]).filter(Boolean),
       t: ms,
     };
-  }).filter(x => x.st !== 'cancelada').sort((x, y) => x.t - y.t).map(({ t, ...x }) => x);
+  }).filter(x => x.st !== 'cancelada').sort((x, y) => x.t - y.t).map(({ t, ...x }) => ({ ...x, ini: t }));
   return { hoje, itens, em: agora };
 }
 
@@ -260,7 +260,7 @@ Deno.serve(async (req: Request) => {
     if (!eu) return json({ erro: 'acesso negado' }, 403);
 
     if (q.acao === 'fontes') {
-      const [ag, pe] = await Promise.allSettled([comCache('faccia-agenda', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias)]);
+      const [ag, pe] = await Promise.allSettled([comCache('faccia-agenda-v2', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias)]);
       const out: any = {};
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
       if (pe.status === 'fulfilled') {

@@ -448,3 +448,8 @@ h5.rt{margin:10px 0 6px;font:600 12px Inter,sans-serif;color:var(--soft)}
 .placar{margin-top:14px;padding:14px 18px;border-radius:20px;background:var(--card)}
 .placar h2{margin:0;font:600 13px/1.2 Inter,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--soft)}
 .placar .cn{margin-top:8px}
+.rapidos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mq{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 14px/1.2 Inter,sans-serif;cursor:pointer;min-height:40px}
+.mq.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.link.grn{color:var(--grn);font-weight:700}
+.conf .msg{white-space:pre-wrap}
