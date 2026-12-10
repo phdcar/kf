@@ -410,6 +410,9 @@ function resumoDia() {
     if (fim && ab.length) h += `<p class="r">Ficaram sem marcar: ${nomes(ab)}.</p>`;
     return h + '</div>';
   });
+  // pendências obrigatórias do próprio Carlos (ex.: fechar o caixa do Faccia), feitas por ele no Faccia
+  const eu = pessoa(D.eu.id), minhas = eu ? lista(eu).filter(t => t.obrig) : [];
+  if (minhas.length) blocos.unshift(`<div class="rs"><b>Você</b>${minhas.map(t => `<p>${t.estado === 'feita' ? `<span class="g">✓ ${esc(t.n)}, às ${hora(t.raw.marcado_em)}</span>` : `<span class="r">${esc(t.n)}: pendente. O dia não está encerrado.</span>`}</p>`).join('')}</div>`);
   const av = avisosFaccia();
   const ka = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3 && !t.antiga).length;
   const extra = [av.length ? `${av.length} aviso${av.length > 1 ? 's' : ''} do Faccia hoje` : '', ka ? `${ka} pendência${ka > 1 ? 's' : ''} do Kommo parada${ka > 1 ? 's' : ''} há 3 dias ou mais` : ''].filter(Boolean).join(' · ');
