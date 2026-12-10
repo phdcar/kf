@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 22;
+const VERSAO = 23;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -136,11 +136,70 @@ const aberta = t => t.estado === 'aberta';
 // Ordem fixa (Carlos, 10/12): urgente (confirmações) > respostas às pacientes > o resto, mantendo a ordem do plano.
 const RESP = ['comece', 'responder', 'primeira'];
 const rank = t => /confirm/i.test(`${t.raw.grupo} ${t.raw.k} ${t.x || ''}`) ? 0 : t.raw.grupo === 'comece' ? 1 : RESP.includes(t.raw.grupo) ? 2 : 3;
-const doGrupo = (ts, g) => ts.filter(t => !t.obrig && g.f(t)).map((t, i) => [t, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+// Chance de agendar (regra aprovada pelo Carlos em 10/12): leads com nota maior sobem dentro da mesma faixa.
+const porNota = (a, b) => (notaLead(b)?.total ?? -1) - (notaLead(a)?.total ?? -1);
+const doGrupo = (ts, g) => ts.filter(t => !t.obrig && g.f(t)).map((t, i) => [t, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || porNota(a[0], b[0]) || a[1] - b[1]).map(x => x[0]);
 const faltam = p => lista(p).filter(t => (t.obrig || t.nivel !== 'semana') && aberta(t));
 const atrasadas = p => lista(p).filter(t => t.atraso && aberta(t));
 const acharV = id => { for (const p of D.pessoas) { const t = p.tarefas.find(x => x.id === id); if (t) return [vis(t, p), p]; } return []; };
 
+
+// ---------- chance de agendar (Carlos, 10/12) ----------
+// dados.nota vem da leitura da conversa na hora de montar o plano:
+// { origem: 'bio'|'patrocinado'|'indicacao'|'', interesse: 0-40, interesse_porque, ultima: ISO da última mensagem dela,
+//   bairro, casa: true se o bairro é 🏠 (mesma lista da Abertura do Dia), fora: mora fora de Salvador, adiou: empurrou para outro mês,
+//   freio: 'Perfil errado' | 'Convênio' ... (vai para o fim da fila) }
+// Pesos: origem até 20 · interesse até 40 · resposta até 25 · 🏠 bairro 15 · freios −15 (adiou) e −10 (fora). Máximo 100.
+const ORIGEM = { bio: ['Veio pela bio', 15, 'lil'], patrocinado: ['Veio do patrocinado', 8, 'amb'], indicacao: ['Veio por indicação', 20, 'grn'] };
+function notaLead(t) {
+  const n = t.nota;
+  if (!n || typeof n !== 'object') return null;
+  const partes = [];
+  const o = ORIGEM[n.origem] || ['Origem não marcada', 8, 'brn'];
+  partes.push([n.origem === 'bio' ? 'bio' : n.origem === 'patrocinado' ? 'patrocinado' : n.origem === 'indicacao' ? 'indicação' : 'sem origem', o[1]]);
+  const int = Math.max(0, Math.min(40, Number(n.interesse) || 0));
+  partes.push([n.interesse_porque || (int ? 'interesse' : 'sem sinal de interesse'), int]);
+  let resp = 0, rt = 'nunca respondeu';
+  if (n.ultima) {
+    const h = (Date.now() - Date.parse(n.ultima)) / 36e5;
+    if (h >= 0 && h <= 24) { resp = 25; rt = 'respondeu nas últimas 24h'; }
+    else if (h <= 48) { resp = 15; rt = 'respondeu há 1 a 2 dias'; }
+    else if (h > 48) { resp = 5; rt = 'sem resposta há mais de 2 dias'; }
+  }
+  partes.push([rt, resp]);
+  if (n.casa && n.bairro) partes.push([`🏠 ${n.bairro}`, 15]);
+  if (n.adiou) partes.push(['adiou para outro mês', -15]);
+  if (n.fora) partes.push(['mora fora de Salvador', -10]);
+  let total = Math.max(0, Math.min(100, partes.reduce((a, [, v]) => a + v, 0)));
+  if (n.freio) { total = 0; partes.push([String(n.freio), 0]); }
+  return { total, partes, origem: o, faixa: total >= 65 ? 'grn' : total >= 40 ? 'amb' : 'brn' };
+}
+// objeção que ela falou: a do plano (dados.obj) ou a que aparece no que ela disse; textos só da base aprovada (objecoes.js)
+function objecaoDe(t) {
+  const lista = window.OBJECOES || [];
+  if (t.obj) return lista.find(o => o.id === t.obj) || null;
+  if (!t.s) return null;
+  const q = String(t.s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let melhor = null, tam = 0;
+  for (const o of lista) for (const f of o.falas) { const k = f.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (q.includes(k) && k.length > tam) { melhor = o; tam = k.length; } }
+  return melhor;
+}
+function blocoObjecao(t) {
+  const o = objecaoDe(t);
+  if (!o) return '';
+  const nome = String(t.n || '').trim().split(/\s+/)[0] || '[Nome]';
+  // tons da base aprovada, do mais suave ao mais incisivo: Acolher > Valor > Firme (Saída honrosa por último)
+  const TOM = { Acolher: [0, 'Suave'], Valor: [1, 'Mais amena'], Firme: [2, 'Mais incisiva'], 'Saída honrosa': [3, 'Saída honrosa'] };
+  const rec = o.recomendada || 0;
+  const ab = o.abordagens.map((a, i) => ({ ...a, i })).sort((a, b) => (TOM[a.nome]?.[0] ?? a.i) - (TOM[b.nome]?.[0] ?? b.i))
+    .map(a => `<li${a.i === rec ? ' class="rec"' : ''}><b>${esc(TOM[a.nome] && TOM[a.nome][1] !== a.nome ? `${TOM[a.nome][1]} (${a.nome.toLowerCase()})` : a.nome)}${a.i === rec ? ' · recomendada' : ''}</b><br><span data-txt>${esc(a.mensagem.replace(/\[Nome\]/g, nome))}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('');
+  return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p><p class="obj-c">${esc(o.conduta)}</p><ul class="if">${ab}</ul>${o.nao_diga ? `<p class="warn">Não diga: ${esc(Array.isArray(o.nao_diga) ? o.nao_diga.join(' · ') : o.nao_diga)}</p>` : ''}</div>`;
+}
+function blocoNota(t) {
+  const r = notaLead(t);
+  if (!r) return '';
+  return `<div class="nota-l"><span class="tag c-${r.faixa}">Chance de agendar ${r.total}</span><span class="nota-p">${r.partes.map(([l, v]) => `${esc(l)} <b>${v > 0 ? '+' : ''}${v}</b>`).join(' · ')}</span></div>`;
+}
 
 // ---------- tocar no nome abre a conversa no Kommo (Carlos, 10/12) ----------
 const KOMMO_URL = 'https://kfclnc979.kommo.com';
@@ -290,8 +349,11 @@ function tarefa(t, c, p) {
   const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
   let b = '';
   const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
+  const nl = notaLead(t);
+  if (nl) { chips.unshift(`<span class="tag c-${nl.origem[2]}">${esc(nl.origem[0])}</span>`); if (t.nota.casa && t.nota.bairro && !chips.some(c => c.includes('🏠'))) chips.push(`<span class="tag c-grn">🏠 Prioridade · ${esc(t.nota.bairro)}</span>`); }
   if (t.tema && !t.atraso) chips.unshift(`<span class="tag c-brn">${esc(t.tema)}</span>`);
   b += chips.length ? `<div class="tags">${chips.join('')}</div>` : '';
+  b += blocoNota(t);
   b += t.s ? `<p class="said">${esc(t.s)}</p>` : '';
   b += t.i ? `<p class="note">${esc(t.i)}</p>` : '';
   if (t.m) b += `<div class="msg" data-txt>${esc(t.m)}</div>`;
@@ -308,12 +370,13 @@ function tarefa(t, c, p) {
   if (desfaz && desfazendo !== t.id) bts.push('<button class="link" data-a="desfazer">Desfazer</button>');
   if (bts.length) b += `<div class="acoes">${bts.join('')}</div>`;
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('')}</ul>`;
+  if (!feita) b += blocoObjecao(t);
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
   if (marca && adiando === t.id) b += formAdiar(t);
   if (marca && mudando === t.id) b += formMudar(t);
   if (desfaz && desfazendo === t.id) b += formDesfazer(t, p);
-  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca || desfaz ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
+  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca || desfaz ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${nl ? `<span class="nota-x c-${nl.faixa}">${nl.total}</span>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
 }
 
 // ---------- adiar, reagendar ou criar nota (itens 2 e 5): a data escolhida no calendário traz a tarefa de volta ----------
