@@ -637,3 +637,26 @@ p.ag-dia{color:var(--soft)}
   .trio.n2 .tp-row{grid-template-columns:repeat(2,minmax(0,1fr))}
   .trio .tp{display:block!important;max-height:min(70vh,640px);overflow:auto;border-radius:22px;overscroll-behavior:contain}
 }
+
+/* radar: duas ondas suaves saindo do quadro (Responder agora e Em alerta com item). Sombra, não borda: não é cortada pela rolagem da coluna */
+.onda{--rc:var(--red);animation:onda 2.6s ease-out infinite}
+.onda-amb{--rc:var(--amb)}
+@keyframes onda{
+  0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--rc) 42%,transparent),0 0 0 0 color-mix(in srgb,var(--rc) 0%,transparent)}
+  35%{box-shadow:0 0 0 7px color-mix(in srgb,var(--rc) 18%,transparent),0 0 0 0 color-mix(in srgb,var(--rc) 42%,transparent)}
+  70%{box-shadow:0 0 0 14px color-mix(in srgb,var(--rc) 0%,transparent),0 0 0 7px color-mix(in srgb,var(--rc) 18%,transparent)}
+  100%{box-shadow:0 0 0 14px color-mix(in srgb,var(--rc) 0%,transparent),0 0 0 14px color-mix(in srgb,var(--rc) 0%,transparent)}
+}
+.trio .tq-row .onda{border-radius:18px}
+.trio .tp.onda{animation:none}
+@media(min-width:1000px){.trio .tp.onda{animation:onda 2.6s ease-out infinite;overflow:auto}.trio .tp-row{padding:14px;margin:-14px}}
+@media(prefers-reduced-motion:reduce){.onda,.trio .tp.onda{animation:none!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--rc) 30%,transparent)}}
+
+/* Deise: quatro quadros (Confirmar consulta, Responder agora, Antes de encerrar, Em alerta) */
+.trio.n4 .tq-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.trio.n4 .tq{padding:10px 8px 9px;min-height:110px}
+.trio.n4 .tq-l{font-size:11.5px}
+.trio.n4 .tq-n{font-size:25px}
+.trio.n4 .tq-x{font-size:11.5px}
+.trio .fim-h{flex-wrap:wrap}
+@media(min-width:1000px){.trio.n4 .tp-row{grid-template-columns:repeat(4,minmax(0,1fr))}}
