@@ -361,12 +361,21 @@ async function lembrete(segredo: string, quando: string) {
       }
       continue;
     }
+    // combinadas que voltaram hoje (item 5): aviso à parte, só às 9h
+    const volt = (s.voltaram || []) as any[];
+    if (quando !== '15h' && volt.length) {
+      const curto = (n: string) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0] || 'paciente'; };
+      const linhas = volt.slice(0, 4).map(v => `${curto(v.n)}${v.motivo ? `: ${String(v.motivo).slice(0, 60)}` : ''}`);
+      const corpoV = `Combinado para hoje, ${nome}:\n${linhas.join('\n')}${volt.length > 4 ? `\ne mais ${volt.length - 4}` : ''}`;
+      try { await webpush.sendNotification(s.sub, JSON.stringify({ titulo: `Voltam hoje · ${volt.length}`, corpo: corpoV, url: './', tag: 'kf-volta' }), { TTL: 3600 }); enviados++; }
+      catch (e) { const st = (e as any)?.statusCode; if (st === 404 || st === 410) { await rpc('tarefas_srv_push_apagar', { p_segredo: segredo, p_endpoint: s.sub?.endpoint }).catch(() => null); removidos++; continue; } console.error('kf-tarefas push volta', st); }
+    }
     if (!s.abertas) continue;
     const coisas = s.abertas === 1 ? 'Falta 1 coisa' : `Faltam ${s.abertas} coisas`;
     const corpo = quando === '15h'
       ? `${coisas} de hoje, ${nome}. Dá tempo de resolver antes das 16h30.`
       : `Bom dia, ${nome}. ${coisas} de hoje${s.atrasadas ? `, ${s.atrasadas === 1 ? '1 veio' : s.atrasadas + ' vieram'} de ontem: comece por ${s.atrasadas === 1 ? 'ela' : 'elas'}` : ''}.`;
-    try { await webpush.sendNotification(s.sub, JSON.stringify({ titulo: 'Plano do dia', corpo, url: './' }), { TTL: 3600 }); enviados++; }
+    try { await webpush.sendNotification(s.sub, JSON.stringify({ titulo: 'Plano do dia', corpo, url: './', tag: 'kf-lembrete' }), { TTL: 3600 }); enviados++; }
     catch (e) { const st = (e as any)?.statusCode; if (st === 404 || st === 410) { await rpc('tarefas_srv_push_apagar', { p_segredo: segredo, p_endpoint: s.sub?.endpoint }).catch(() => null); removidos++; } else console.error('kf-tarefas push', st, String((e as Error)?.message || e).slice(0, 200)); }
   }
   return { enviados, removidos };

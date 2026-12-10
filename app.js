@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 24;
+const VERSAO = 25;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1168,7 +1168,7 @@ async function estadoLembrete(txt) {
   if (!pode) { bt.hidden = true; d.textContent = ehIOS && !instalado ? 'No iPhone: toque em Compartilhar e "Adicionar à Tela de Início", abra o Plano KF por lá e volte aqui.' : 'Este navegador não recebe lembretes.'; return; }
   const sub = await swReg.pushManager.getSubscription();
   bt.hidden = false; bt.textContent = sub ? 'Desligar lembretes' : 'Ativar lembretes'; bt.dataset.on = sub ? '1' : '';
-  d.textContent = txt || (sub ? 'Ligado neste aparelho: às 9h e às 15h, um aviso com o que falta de hoje.' : Notification.permission === 'denied' ? 'Os avisos estão bloqueados nas configurações do navegador para este site.' : 'Às 9h e às 15h, um aviso com o que falta de hoje.');
+  d.textContent = txt || (sub ? 'Ligado neste aparelho: às 9h e às 15h, um aviso com o que falta de hoje. Às 9h, também as combinadas que voltam no dia.' : Notification.permission === 'denied' ? 'Os avisos estão bloqueados nas configurações do navegador para este site.' : 'Às 9h e às 15h, um aviso com o que falta de hoje. Às 9h, também as combinadas que voltam no dia.');
 }
 document.addEventListener('click', async e => {
   if (e.target.id !== 'lembrete' || !swReg) return;
