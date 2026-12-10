@@ -5,13 +5,19 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 27;
+const VERSAO = 28;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MIC = id => `<button type="button" class="mic" data-mic="${id}" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>`;
 const MOTIVOS = ['Pediu um tempo', 'Aguarda a paciente', 'Sem resposta', 'Sem horário livre'];
 // motivos da Deise (pacientes da casa): retorno, recorrência, rechamada e resgate
+// mandar paciente entre Renata e Deise (Carlos, 10/12): motivos rápidos conforme o destino
+const MOTIVOS_MANDAR = {
+  deise: ['Já é paciente da casa', 'É retorno ou recorrência', 'Quer remarcar no Faccia', 'Assunto de saldo ou pagamento'],
+  renata: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta'],
+};
+const PAPEL_EQUIPE = { renata: 'A Renata cuida dos leads (quem ainda não veio à clínica).', deise: 'A Deise cuida dos pacientes da casa: retorno, recorrência, rechamada e resgate.' };
 const MOTIVOS_CASA = ['Pediu um tempo', 'Sem resposta', 'Sem horário na agenda', 'Ainda não é a hora', 'Aguarda a Dra. Kamila'];
 const PEDIU_TEMPO = /(pediu|preciso|precisa|quer) (de )?(um )?tempo|vou pensar|vai pensar|entr[ao] em contato|te (aviso|chamo|retorno)|mais (pra|para) frente|o mais breve/i;
 const VOLTAS = [[1, 'Amanhã'], [2, 'Em 2 dias'], [7, 'Em 1 semana']];
@@ -58,6 +64,7 @@ let adiando = null, motivo = '', voltaEm = 1, dataVolta = null, modoAdiar = 'adi
 // mudar o que o sistema sugeriu (Carlos, 10/12): prioridade ou mensagem, sempre com o porquê
 let mudando = null, mudCampo = 'nivel', mudValor = '', mudPorque = '', mudPedir = false;
 let desfazendo = null, desPorque = '';
+let mandando = null, mandPara = null, mandPorque = '';
 const MOTIVOS_DES = ['Marquei por engano', 'Ainda não fiz', 'Ela não respondeu'];
 let ocupado = 0, ultimaCarga = 0;
 
@@ -89,6 +96,7 @@ async function funcao(body, signal) {
 }
 
 // ---------- datas e horas (sempre no horário de Salvador) ----------
+const dia = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ });
 const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
 const dataLonga = s => {
   const [y, m, d] = s.split('-').map(Number);
@@ -113,10 +121,12 @@ function diaEncerrado() {
 const NIVEL_COR = { red: 'agora', lil: 'hoje', amb: 'hoje', grn: 'semana', brn: 'semana' };
 const GRUPOS = [
   { id: 'atrasadas', l: 'Atrasadas', c: 'red', d: 'Eram para ontem ou antes. Resolva primeiro.', f: t => t.atraso },
-  { id: 'agora', l: 'Agora', c: 'red', d: 'Não pode esperar.', f: t => !t.atraso && t.nivel === 'agora' },
-  { id: 'hoje', l: 'Ainda hoje', c: 'amb', d: 'Antes de encerrar o dia.', f: t => !t.atraso && t.nivel === 'hoje' },
-  { id: 'semana', l: 'Pode esperar', c: 'grn', d: 'Para esta semana, quando sobrar tempo.', f: t => !t.atraso && t.nivel === 'semana' },
+  { id: 'recebidas', l: 'Recebidas', c: 'lil', d: 'Mandadas para você hoje, com quem mandou e o porquê.', f: t => !t.atraso && t.rec },
+  { id: 'agora', l: 'Agora', c: 'red', d: 'Não pode esperar.', f: t => !t.atraso && !t.rec && t.nivel === 'agora' },
+  { id: 'hoje', l: 'Ainda hoje', c: 'amb', d: 'Antes de encerrar o dia.', f: t => !t.atraso && !t.rec && t.nivel === 'hoje' },
+  { id: 'semana', l: 'Pode esperar', c: 'grn', d: 'Para esta semana, quando sobrar tempo.', f: t => !t.atraso && !t.rec && t.nivel === 'semana' },
 ];
+const grupoId = id => GRUPOS.find(g => g.id === id);
 const pessoa = id => D.pessoas.find(p => p.id === id);
 const souDono = () => D.eu.papel === 'dono';
 const podeMarcar = p => p.id === D.eu.id;
@@ -127,7 +137,10 @@ function vis(t, p) {
   const nivelSug = d.nivel || NIVEL_COR[g.c] || 'hoje';
   const aj = t.ajustes || [], ult = c => [...aj].reverse().find(a => a.campo === c);
   const an = ult('nivel'), am = ult('m');
-  const v = { ...d, id: t.id, raw: t, estado: t.estado, atraso, obrig: t.obrigatoria, nivel: an ? an.para : nivelSug, m: am ? am.para : d.m, nivelSug, mSug: d.m, aj, tema: g.l || '' };
+  // mandada por outra pessoa da equipe (Carlos, 10/12): a última troca de lista que trouxe para cá
+  const veio = [...aj].reverse().find(a => a.campo === 'pessoa');
+  const recebida = veio && veio.para === p.id ? veio : null;
+  const v = { ...d, id: t.id, raw: t, estado: t.estado, atraso, obrig: t.obrigatoria, nivel: an ? an.para : nivelSug, m: am ? am.para : d.m, nivelSug, mSug: d.m, aj, tema: g.l || d.tema || '', recebida, rec: !!recebida && t.grupo === 'recebidas' };
   v.ct = CASA.includes(p.id) ? tipoCasa(v) : null;
   return v;
 }
@@ -345,7 +358,7 @@ function linhaTempo(l) {
     }
     for (const a of t.ajustes) {
       const nota = a.campo === 'agenda' && (a.para || '').startsWith('nota');
-      const o = a.campo === 'nivel' ? `mudou a prioridade: ${esc(rotNivel(a.de))} → ${esc(rotNivel(a.para))}` : a.campo === 'm' ? 'reescreveu a mensagem' : nota ? 'adiou com nota' : `reagendou para ${esc(dataCurta((a.para || '').replace('reagendar:', '')))}`;
+      const o = a.campo === 'pessoa' ? `mandou ${a.de && a.quem !== QUEM[a.de] ? `da lista da ${esc(QUEM[a.de] || a.de)} ` : ''}para a ${esc(QUEM[a.para] || a.para)}` : a.campo === 'nivel' ? `mudou a prioridade: ${esc(rotNivel(a.de))} → ${esc(rotNivel(a.para))}` : a.campo === 'm' ? 'reescreveu a mensagem' : nota ? 'adiou com nota' : `reagendou para ${esc(dataCurta((a.para || '').replace('reagendar:', '')))}`;
       const av = a.pendencia ? (a.aval === 'ok' ? 'Carlos concordou' : a.aval === 'nao' ? `Carlos não concordou${a.aval_porque ? ': ' + a.aval_porque : ''}` : 'Espera a avaliação do Carlos') : '';
       itens.push({ em: a.em, c: 'l', h: `${esc(a.quem)} ${o}`, d: a.porque, x: nota ? `Nota: ${a.para.replace(/^nota:\s*/, '')}` : '', av });
     }
@@ -365,8 +378,9 @@ function regraAjuste(t) {
   if (mudCampo === 'nivel') return mudValor && ordN(mudValor) > ordN(t.nivel) ? 'Baixar a prioridade' : '';
   return mudValor.trim() && VALOR_PROMESSA.test(mudValor) ? 'A mensagem fala de valor ou promessa' : '';
 }
-const descAj = a => a.campo === 'nivel' ? `prioridade: ${esc(rotNivel(a.de))} → ${esc(rotNivel(a.para))}` : a.campo === 'agenda' ? (a.para || '').startsWith('nota') ? 'nota criada' : `reagendada para ${esc(dataCurta(a.para.replace('reagendar:', '')))}` : 'mensagem reescrita';
-function blocoAjustes(t) {
+const descAj = a => a.campo === 'pessoa' ? `mandada da ${esc(QUEM[a.de] || a.de)} para a ${esc(QUEM[a.para] || a.para)}` : a.campo === 'nivel' ? `prioridade: ${esc(rotNivel(a.de))} → ${esc(rotNivel(a.para))}` : a.campo === 'agenda' ? (a.para || '').startsWith('nota') ? 'nota criada' : `reagendada para ${esc(dataCurta(a.para.replace('reagendar:', '')))}` : 'mensagem reescrita';
+function blocoAjustes(t0) {
+  const t = { ...t0, aj: t0.aj.filter(a => a.campo !== 'pessoa') };  // a troca de lista aparece na linha "Veio da ..."
   if (!t.aj.length) return '';
   const ult = t.aj[t.aj.length - 1];
   const orig = [];
@@ -423,6 +437,53 @@ async function ajustar(id) {
     toast(e.negado ? 'Este link não vale mais.' : /nada mudou/.test(e.message) ? 'Nada mudou.' : 'Não salvou: confira a internet e toque de novo.');
   } finally { ocupado--; }
 }
+// ---------- mandar paciente para a outra pessoa da equipe (Carlos, 10/12) ----------
+// A Renata manda para a Deise e a Deise para a Renata. Só tarefa aberta; o porquê é obrigatório. O cartão sai daqui e
+// entra na lista de quem recebe, com quem mandou, a hora e o porquê; fica no histórico da paciente. Nada muda no Kommo
+// nem na agenda do Faccia.
+const EQUIPE = ['renata', 'deise'];
+const destinos = p => EQUIPE.filter(x => x !== p.id);
+const podeMandar = (t, p) => podeMarcar(p) && p.papel === 'equipe' && t.estado === 'aberta';
+function formMandar(t, p) {
+  const ds = destinos(p), para = mandPara || ds[0];
+  const ok = mandPorque.trim().length >= 5 && !!para;
+  let h = '<form class="mudarf mandarf">';
+  h += ds.length > 1 ? `<label>Para quem?</label><div class="rapidos">${ds.map(x => `<button type="button" class="mq${para === x ? ' on' : ''}" data-mpara="${x}">${esc(QUEM[x])}</button>`).join('')}</div>` : `<label>Mandar para a ${esc(QUEM[para])}</label>`;
+  h += `<p class="nota-f">${esc(PAPEL_EQUIPE[para] || '')}</p>`;
+  h += `<label for="mandp">Por quê? (obrigatório)</label><div class="campo"><input id="mandp" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="${para === 'deise' ? 'Ex.: já é paciente, quer marcar o retorno' : 'Ex.: é lead novo, nunca veio à clínica'}" value="${esc(mandPorque)}">${MIC('mandp')}</div>`;
+  h += `<div class="rapidos">${(MOTIVOS_MANDAR[para] || []).map(m => `<button type="button" class="mq${mandPorque === m ? ' on' : ''}" data-mandmot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
+  h += `<p class="nota-f">Sai da sua lista e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o porquê. Fica no histórico da paciente. A agenda do Faccia e o Kommo não mudam.</p>`;
+  return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Mandar para a ${esc(QUEM[para])}</button><button class="link" type="button" data-a="mandar-cancelar">Cancelar</button></div></form>`;
+}
+async function mandarItem(id) {
+  const [t, p] = acharV(id); const raw = p?.tarefas.find(x => x.id === id);
+  if (!t || !raw) return;
+  const para = mandPara || destinos(p)[0], q = mandPorque.trim();
+  if (!para || q.length < 5) return;
+  let r;
+  ocupado++;
+  try { r = await rpc('tarefas_mandar', { p_chave: chave, p_id: id, p_para: para, p_porque: q }); }
+  catch (e) {
+    toast(e.negado ? 'Este link não vale mais.' : e.code === 'PGRST202' ? 'O Mandar ainda não foi liberado no banco.' : /aberta/.test(e.message) ? 'Só dá para mandar o que ainda está aberto.' : /lista dela/.test(e.message) ? `Já está na lista da ${QUEM[para]}.` : 'Não mandou: confira a internet e toque de novo.');
+    return;
+  } finally { ocupado--; }
+  // sai da lista de quem mandou; o Carlos vê a tarefa na lista de quem recebeu
+  p.tarefas = p.tarefas.filter(x => x.id !== id);
+  const dest = D.pessoas.find(x => x.id === para);
+  if (dest && r) dest.tarefas.push(r);
+  D.mandadas = [{ id: 0, tarefa: id, n: t.n, lead: t.lead || null, de: p.id, para, agora_com: para, estado: 'aberta', porque: q, em: new Date().toISOString(), quem: D.eu.nome }, ...(D.mandadas || [])];
+  mandando = null; mandPara = null; mandPorque = ''; abertos.delete(id);
+  redesenhar();
+  toast(`Mandada para a ${QUEM[para]}. Ela vê quem mandou e o porquê.`);
+}
+// o que esta pessoa mandou hoje (saiu da lista dela): para onde foi e se já foi feito
+function blocoMandadas(p) {
+  const it = (D.mandadas || []).filter(x => x.de === p.id);
+  if (!it.length) return '';
+  const st = x => x.agora_com !== x.para ? (x.agora_com === D.eu.id ? 'voltou para você' : `voltou para a ${esc(QUEM[x.agora_com] || x.agora_com)}`) : x.estado === 'feita' ? `a ${esc(QUEM[x.para])} já fez` : x.estado === 'adiada' ? `a ${esc(QUEM[x.para])} adiou` : `com a ${esc(QUEM[x.para])}`;
+  return `<details class="mais mandadas" data-det="mandadas"${abertos.has('mandadas') ? ' open' : ''}><summary><span><b>Mandadas hoje</b><small>${it.length} · saíram da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(p.nome)}</small></span><span class="chev">›</span></summary><div class="mais-c"><ul class="avd">${it.map(x => `<li><time>${hora(x.em)}</time> <b>${x.lead ? nomeK(x.n || '', x.lead) : nomeK(x.n || '')}</b> · ${st(x)}${x.quem && x.quem !== QUEM[x.de] ? ` · mandada por ${esc(x.quem)}` : ''}<span class="mot">${esc(x.porque || '')}</span></li>`).join('')}</ul></div></details>`;
+}
+
 // ---------- fila do Carlos (item 3, 10/12): tudo que pede a avaliação dele, num lugar só ----------
 // Entra aqui o que a equipe marcou como pendência: prioridade que baixou, mensagem com valor ou promessa,
 // pedido de avaliação, reagendamento e nota. Concordo / Não concordo; o "não concordo" pede o porquê, que ela vê no cartão.
@@ -486,7 +547,7 @@ function tarefa(t, c, p) {
   else if (t.combinado) selo = `<span class="prazo">combinado para hoje</span>`;
   else if (t.atraso) selo = `<span class="atr${t.atraso > 1 ? ' forte' : ''}">${quando(t.atraso)}</span>`;
   else if (t.h) selo = `<span class="prazo">${esc(t.h)}</span>`;
-  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
+  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (t.recebida ? `<span class="mot mand">Veio da ${esc(QUEM[t.recebida.de] || t.recebida.de)}${t.recebida.quem !== (QUEM[t.recebida.de] || '') ? ` (mandada por ${esc(t.recebida.quem)})` : ''}, ${t.recebida.em && dia(t.recebida.em) !== D.data ? esc(dataCurta(dia(t.recebida.em))) + ' ' : ''}${hora(t.recebida.em)}: ${esc(t.recebida.porque)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
   let b = '';
   const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
   const nl = notaLead(t), nc = nl ? null : notaCasa(t);
@@ -509,6 +570,7 @@ function tarefa(t, c, p) {
   if (marca && !feita && !adiada && adiando !== t.id) bts.push('<button class="link" data-a="adiar">Adiar</button>');
   if (marca && !feita && mudando !== t.id && (!t.atraso || t.m)) bts.push('<button class="link" data-a="mudar">Mudar</button>');
   if (marca && adiada) bts.push('<button class="link" data-a="hoje">Voltar para hoje</button>');
+  if (podeMandar(t, p) && mandando !== t.id) bts.push(`<button class="link lil" data-a="mandar">Mandar para ${destinos(p).length === 1 ? 'a ' + esc(QUEM[destinos(p)[0]]) : '…'}</button>`);
   if (desfaz && desfazendo !== t.id) bts.push('<button class="link" data-a="desfazer">Desfazer</button>');
   if (bts.length) b += `<div class="acoes">${bts.join('')}</div>`;
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('')}</ul>`;
@@ -517,6 +579,7 @@ function tarefa(t, c, p) {
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
   if (marca && adiando === t.id) b += formAdiar(t, p);
   if (marca && mudando === t.id) b += formMudar(t);
+  if (podeMandar(t, p) && mandando === t.id) b += formMandar(t, p);
   if (desfaz && desfazendo === t.id) b += formDesfazer(t, p);
   return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca || desfaz ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${nl || nc ? `<span class="nota-x c-${(nl || nc).faixa}">${(nl || nc).total}</span>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
 }
@@ -559,16 +622,17 @@ function anel(f, tot) {
 }
 function contadores(p) {
   const ts = lista(p);
-  const v = GRUPOS.map(g => doGrupo(ts, g).filter(aberta).length);
-  const tile = (g, n, rot) => `<button class="tile c-${g.c}${n ? '' : ' zero'}${g.id === 'atrasadas' && n ? ' sos' : ''}" data-vai="${g.id}"><span class="tile-n">${n || '✓'}</span><span class="tile-l">${esc(rot)}</span></button>`;
+  const v = Object.fromEntries(GRUPOS.map(g => [g.id, doGrupo(ts, g).filter(aberta).length]));
+  const tile = (g, n, rot, vai) => `<button class="tile c-${g.c}${n ? '' : ' zero'}${g.id === 'atrasadas' && n ? ' sos' : ''}" data-vai="${vai || g.id}"><span class="tile-n">${n || '✓'}</span><span class="tile-l">${esc(rot)}</span></button>`;
   const f = ts.filter(t => !aberta(t)).length;
-  return `<div class="pano2">${anel(f, ts.length)}<div class="tiles">${tile(GRUPOS[0], v[0], 'Atrasadas')}${tile(GRUPOS[1], v[1], 'Agora')}${tile(GRUPOS[2], v[2], 'Hoje')}${tile(GRUPOS[3], v[3], 'Espera')}</div></div>`;
+  // recebidas contam em "Agora" (o toque leva até elas)
+  return `<div class="pano2">${anel(f, ts.length)}<div class="tiles">${tile(grupoId('atrasadas'), v.atrasadas, 'Atrasadas')}${tile(grupoId('agora'), v.agora + v.recebidas, 'Agora', v.recebidas ? 'recebidas' : 'agora')}${tile(grupoId('hoje'), v.hoje, 'Hoje')}${tile(grupoId('semana'), v.semana, 'Espera')}</div></div>`;
 }
 
 // ---------- foco: a próxima coisa a fazer ----------
 function proxima(p) {
   const ts = lista(p);
-  for (const g of GRUPOS.slice(0, 3)) { const t = doGrupo(ts, g).find(aberta); if (t) return [t, g]; }
+  for (const g of GRUPOS.filter(g => g.id !== 'semana')) { const t = doGrupo(ts, g).find(aberta); if (t) return [t, g]; }
   const o = ts.find(t => t.obrig && aberta(t)); if (o) return [o, { id: 'encerrar', c: 'red' }];
   return null;
 }
@@ -583,7 +647,7 @@ function heroi(p) {
   if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Conferindo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
   const [t, g] = pr, m = t.m || '';
-  const at = t.atraso ? quando(t.atraso) : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
+  const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
   const marca = podeMarcar(p);
   return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>' : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}<button class="link" data-a="abrir-hero">Abrir</button></div></article>`;
 }
@@ -767,7 +831,7 @@ function listaDoDia(p) {
   if (p.id === 'deise') h += `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>`;
   h += GRUPOS.map(g => secao(p, g, ts)).join('');
   if (!ts.length) h += '<p class="vazio">O plano deste dia ainda não foi gravado.</p>';
-  if (p.papel !== 'dono') h += blocoVoltam(voltamDe(p), false);
+  if (p.papel !== 'dono') h += blocoMandadas(p) + blocoVoltam(voltamDe(p), false);
   return h;
 }
 // Placar do dia (Carlos, 10/12): cada uma vê só o próprio, sem comparação. A aba do Carlos segue com a equipe toda.
@@ -874,6 +938,7 @@ function render() {
     }).join('');
   }
   if (mudando && !adiando) { const i = $(mudCampo === 'm' && !mudValor ? 'mudm' : 'mudp'); if (i && document.activeElement !== i && !document.activeElement?.closest?.('.mudarf')) i.focus({ preventScroll: true }); }
+  if (mandando) { const i = $('mandp'); if (i && document.activeElement !== i && !mandPorque) i.focus({ preventScroll: true }); }
   if (adiando) { const i = $('mot'); if (i && document.activeElement !== i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
 }
 const redesenhar = () => { const y = scrollY; render(); scrollTo(0, y); };
@@ -898,7 +963,7 @@ async function carregar(silencioso) {
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
     if (primeira) { render(); restaurarTela(); carregarFontes(); return; }
-    if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'equipe'; adiando = mudando = desfazendo = null; render(); scrollTo(0, 0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
+    if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'equipe'; adiando = mudando = desfazendo = mandando = null; render(); scrollTo(0, 0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
     if (mudou && mudou.n) { redesenhar(); destacar(mudou.ids); if (mudou.msg) toast(mudou.msg); }
@@ -909,19 +974,19 @@ async function carregar(silencioso) {
     else if (!silencioso) toast('Sem conexão. Tentando de novo…');
   }
 }
-const formAberto = () => !!(adiando || mudando || desfazendo || reprovando);
+const formAberto = () => !!(adiando || mudando || desfazendo || reprovando || mandando);
 // O que mudou desde a última leitura, feito por outra pessoa (ou pelo Claude ao gravar o plano).
 const assinatura = t => `${t.estado}|${t.marcado_em || ''}|${(t.ajustes || []).length}|${(t.ajustes || []).map(a => a.aval || '').join('')}|${t.nota || ''}|${JSON.stringify(t.dados).length}`;
 function novidades(velho, novo) {
   const antes = new Map();
   for (const p of velho.pessoas) for (const t of p.tarefas) antes.set(t.id, assinatura(t));
   const ids = [], feitos = {}, adiados = {};
-  let chegaram = 0;
+  let chegaram = 0; const recebeu = {};
   for (const p of novo.pessoas) for (const t of p.tarefas) {
     const a = antes.get(t.id);
     if (a === assinatura(t)) continue;
     ids.push(t.id);
-    if (a === undefined) { if (p.id === novo.eu.id) chegaram++; continue; }
+    if (a === undefined) { if (p.id === novo.eu.id) { const m = [...(t.ajustes || [])].reverse().find(x => x.campo === 'pessoa'); if (m && m.para === p.id) recebeu[m.quem] = (recebeu[m.quem] || 0) + 1; else chegaram++; } continue; }
     if (t.marcado_por && t.marcado_por !== novo.eu.nome && a.split('|')[1] !== (t.marcado_em || '')) {
       const quem = t.marcado_por;
       if (t.estado === 'feita') feitos[quem] = (feitos[quem] || 0) + 1;
@@ -941,6 +1006,8 @@ function novidades(velho, novo) {
     const nv = novo.pessoas.flatMap(p => p.tarefas).flatMap(t => t.ajustes || []).filter(a => a.aval && avs.has(a.id) && avs.get(a.id) !== a.aval);
     if (nv.length) partes.push(nv.some(a => a.aval === 'nao') ? 'o Carlos não concordou com uma mudança sua (veja no cartão)' : `o Carlos concordou com ${nv.length > 1 ? nv.length + ' mudanças suas' : 'uma mudança sua'}`);
   }
+  for (const [q, n] of Object.entries(recebeu)) partes.push(`${q} mandou ${n === 1 ? '1 paciente' : n + ' pacientes'} para você (veja em Recebidas)`);
+  if (novo.eu.papel === 'dono') { const ja = new Set((velho.mandadas || []).map(x => x.id)); const nm = (novo.mandadas || []).filter(x => !ja.has(x.id)); for (const x of nm) partes.push(`${x.quem} mandou ${x.n || 'uma paciente'} para a ${QUEM[x.para] || x.para}`); }
   if (chegaram) partes.push(`${chegaram === 1 ? 'Chegou 1 tarefa nova' : `Chegaram ${chegaram} tarefas novas`}`);
   const n = ids.length + sumiram + ((novo.avaliar || []).length !== (velho.avaliar || []).length ? 1 : 0);
   return { n, ids, msg: partes.length ? `Atualizado: ${partes.join(' · ')}.` : '' };
@@ -995,7 +1062,7 @@ async function carregarFontes() {
 }
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
-addEventListener('hashchange', () => { if (!D) return; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; vista = 'fazer'; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (!D) return; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vista = 'fazer'; render(); scrollTo(0, 0); });
 setInterval(() => { if (document.visibilityState === 'visible') carregar(true); }, CFG.atualizarSegundos * 1000);
 setInterval(() => { if (document.visibilityState === 'visible') carregarFontes(); }, 2 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
@@ -1201,11 +1268,15 @@ document.addEventListener('click', e => {
   const mo = e.target.closest('[data-modo]'); if (mo) { modoAdiar = mo.dataset.modo; render(); return; }
   const pd = e.target.closest('[data-pend]'); if (pd) { pendAdiar = pd.dataset.pend === '1'; render(); return; }
   const mtv = e.target.closest('[data-mot]'); if (mtv) { motivo = mtv.dataset.mot; render(); return; }
-  if (a === 'adiar') { adiando = id; voltaEm = 1; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = ''; pendAdiar = true; sugAdiar = ''; motivo = PEDIU_TEMPO.test(`${t.s || ''} ${t.x || ''} ${t.i || ''}`) ? 'Pediu um tempo' : ''; abertos.add(id); render(); return; }
+  if (a === 'adiar') { mandando = null; adiando = id; voltaEm = 1; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = ''; pendAdiar = true; sugAdiar = ''; motivo = PEDIU_TEMPO.test(`${t.s || ''} ${t.x || ''} ${t.i || ''}`) ? 'Pediu um tempo' : ''; abertos.add(id); render(); return; }
   if (a === 'cancelar') { adiando = null; motivo = ''; render(); return; }
   if (a === 'hoje') { mudar(id, 'aberta'); return; }
-  if (a === 'mudar') { mudando = id; adiando = null; mudCampo = t.atraso ? 'm' : 'nivel'; mudValor = mudCampo === 'm' ? (t.m || '') : ''; mudPorque = ''; mudPedir = false; abertos.add(id); render(); return; }
+  if (a === 'mudar') { mudando = id; adiando = null; mandando = null; mudCampo = t.atraso ? 'm' : 'nivel'; mudValor = mudCampo === 'm' ? (t.m || '') : ''; mudPorque = ''; mudPedir = false; abertos.add(id); render(); return; }
   if (a === 'mudar-cancelar') { mudando = null; mudValor = ''; mudPorque = ''; render(); return; }
+  if (a === 'mandar') { mandando = id; mandPara = destinos(p)[0] || null; mandPorque = ''; adiando = null; mudando = null; abertos.add(id); render(); return; }
+  if (a === 'mandar-cancelar') { mandando = null; mandPorque = ''; render(); return; }
+  const mp = e.target.closest('[data-mpara]'); if (mp) { mandPara = mp.dataset.mpara; render(); return; }
+  const mm = e.target.closest('[data-mandmot]'); if (mm) { mandPorque = mm.dataset.mandmot; render(); return; }
   const mc = e.target.closest('[data-mcampo]'); if (mc) { mudCampo = mc.dataset.mcampo; mudValor = mudCampo === 'm' ? (t.m || '') : ''; render(); return; }
   const mn = e.target.closest('[data-mnivel]'); if (mn) { mudValor = mn.dataset.mnivel; render(); return; }
   if (e.target.closest('.adiar') || e.target.closest('.mudarf')) return;
@@ -1225,6 +1296,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'nota') { notaAdiar = e.target.value; const f = e.target.closest('form'); if (f) f.querySelector('[type=submit]').disabled = motivo.trim().length < 3 || notaAdiar.trim().length < 3; return; }
   if (e.target.id === 'sug') { sugAdiar = e.target.value; return; }
   if (e.target.id === 'naop') { reprPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = reprPorque.trim().length < 5; return; }
+  if (e.target.id === 'mandp') { mandPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = mandPorque.trim().length < 5; return; }
   if (e.target.id === 'desp') { desPorque = e.target.value; e.target.closest('form').querySelector('[type=submit]').disabled = desPorque.trim().length < 5; return; }
   const mf = e.target.closest?.('.mudarf');
   if (mf) {
@@ -1245,6 +1317,8 @@ document.addEventListener('change', e => { if (e.target.id === 'dtv') e.target.d
 document.addEventListener('submit', e => {
   const nf = e.target.closest('.naof');
   if (nf) { e.preventDefault(); if (!nf.querySelector('[type=submit]').disabled) avaliar(Number(nf.closest('[data-aj]').dataset.aj), 'nao', reprPorque.trim()); return; }
+  const mdf = e.target.closest('.mandarf');
+  if (mdf) { e.preventDefault(); if (!mdf.querySelector('[type=submit]').disabled) mandarItem(Number(mdf.closest('.task').dataset.id)); return; }
   const df = e.target.closest('.desfazerf');
   if (df) { e.preventDefault(); if (!df.querySelector('[type=submit]').disabled) desfazerItem(Number(df.closest('.task').dataset.id)); return; }
   const mf = e.target.closest('.mudarf');
