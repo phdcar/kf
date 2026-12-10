@@ -316,6 +316,7 @@ JEITO DE ESCREVER A MENSAGEM:
 - Até 3 frases curtas, no máximo uns 220 caracteres; termina com uma pergunta aberta ("o que", "como"), nunca "por quê".
 - Estrutura para objeção: acolher, resposta curta, pergunta aberta. Usar a palavra dela. "A decisão é sua" quando ela hesita.
 - Tom caloroso e elegante, português do Brasil, sem gíria, 🌷 no fim de uma frase no máximo uma vez.
+- Palavras proibidas: "cara" (nem "cara de feita"), "se fizer sentido", "taxa", "lead", "a melhor", "fico à disposição". Nunca prometer resultado nem prazo de recuperação.
 REFERÊNCIAS PARA AS ABORDAGENS (use só as que servem ao caso e diga qual usou):
 - Chris Voss (Never Split the Difference): rotular a emoção ("parece que...") e perguntas calibradas ("o que", "como").
 - Neil Rackham (SPIN Selling): perguntas de implicação e de benefício dito por ela.
@@ -327,13 +328,30 @@ REFERÊNCIAS PARA AS ABORDAGENS (use só as que servem ao caso e diga qual usou)
 - Dixon e Toman (HBR 2010): poupar esforço da paciente, já mandar o próximo passo com data.
 TOM: assertivo, educado, elegante, polido e firme. Firme quer dizer manter a regra (sem preço por mensagem, sem desconto, consulta à parte) com gentileza, sem pedir desculpas por ela e sem pressionar.
 Se faltar informação, diga o que perguntar à paciente. Não invente dados da paciente.`;
-const EXEMPLOS = ['Achei caro.', 'Vou pensar e te falo.', 'Tenho medo de ficar artificial.', 'Meu marido não quer.', 'Dá para fazer sem consulta?', 'Estou com o rosto inchado.'];
+// Respostas prontas (objecoes.js): abrem na hora, sem esperar a IA.
+const OBJ = window.OBJECOES || [];
+const semAcento = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const primeiroNome = () => iaCtx ? String(nomeF(iaCtx.n)).split(' ')[0] : '[Nome]';
+function acharObjecao(q) {
+  const t = semAcento(q); let melhor = null, nota = 0;
+  for (const o of OBJ) for (const f of o.falas) { const k = semAcento(f); if (t.includes(k) && k.length > nota) { melhor = o; nota = k.length; } }
+  return melhor;
+}
+function mostrarPronta(o, achada) {
+  const nome = primeiroNome();
+  iaSel = o.recomendada || 0;
+  mostrarIA({ ...o, pronta: true, achada, abordagens: o.abordagens.map(a => ({ ...a, mensagem: a.mensagem.replace(/\[Nome\]/g, nome) })) });
+}
+function prontasHTML() {
+  const temas = [...new Set(OBJ.map(o => o.tema))];
+  return `<details class="ia-pr"><summary>Respostas prontas para objeções <span>${OBJ.length}</span></summary>${temas.map(t => `<h5>${esc(t)}</h5><div class="ia-pr-l">${OBJ.filter(o => o.tema === t).map(o => `<button data-obj="${o.id}">${esc(o.titulo)}</button>`).join('')}</div>`).join('')}</details>`;
+}
 let iaCtx = null, iaCtl = null;
 const sampleP = (window.claude && window.claude.use) ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
 function abrirIA(t) {
   iaCtx = t || null;
   $('iactx').innerHTML = t ? `<div class="ia-ctx"><span>Sobre <b>${esc(nomeF(t.n))}</b>: ${esc(t.x)}</span><button class="link" data-a="ia-semctx" aria-label="Tirar a paciente do contexto">tirar</button></div>` : '';
-  $('iaex').innerHTML = EXEMPLOS.map(x => `<button data-ex="${esc(x)}">${esc(x)}</button>`).join('');
+  $('iaex').innerHTML = prontasHTML();
   $('iares').innerHTML = '';
   $('veu').hidden = false; $('iaf').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('iaf').classList.add('on'); $('iaq').focus({ preventScroll: true }); });
@@ -361,11 +379,13 @@ function mostrarIA(r) {
     ${r.porque ? `<h4>Por que a ★</h4><p>${esc(r.porque)}</p>` : ''}
     ${nd.length ? `<h4>Não diga</h4><ul class="nd">${nd.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${r.proximo_passo ? `<h4>Depois</h4><p>${esc(r.proximo_passo)}</p>` : ''}
-    <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p></div>`;
+    ${r.pronta ? `<p class="ia-av">Resposta pronta da KF${r.achada ? `, achada pelo que ela escreveu (“${esc(r.titulo)}”)` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
 }
-async function perguntarIA() {
+async function perguntarIA(forcar) {
   const q = $('iaq').value.trim();
   if (q.length < 3) { $('iaq').focus(); return; }
+  const o = forcar ? null : acharObjecao(q);
+  if (o) { iaCtl?.abort(); mostrarPronta(o, true); return; }
   const sample = await sampleP;
   if (!sample) { $('iares').innerHTML = `<p class="ia-av">Aqui a IA não está disponível. Na versão da equipe ela responde pelo servidor da clínica, sem precisar de conta.</p>`; return; }
   iaCtl?.abort(); iaCtl = new AbortController();
@@ -441,6 +461,8 @@ document.addEventListener('click', e => {
   if (a === 'ia') { abrirIA(null); return; }
   if (a === 'ia-fechar') { fecharIA(); return; }
   if (a === 'ia-ir') { perguntarIA(); return; }
+  if (a === 'ia-forcar') { perguntarIA(true); return; }
+  const ob = e.target.closest('[data-obj]'); if (ob) { const o = OBJ.find(x => x.id === ob.dataset.obj); if (o) { $('iaq').value = o.titulo; e.target.closest('details').open = false; mostrarPronta(o, false); $('iares').scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
   if (a === 'ia-semctx') { abrirIA(null); return; }
   if (a === 'ia-copiar') { copiar(e.target.closest('button'), $('iares').querySelector('.msg')); return; }
   const abb = e.target.closest('[data-ab]'); if (abb && iaR) { iaSel = Number(abb.dataset.ab); mostrarIA(iaR); return; }

@@ -212,6 +212,15 @@ nav a .bad.sos{color:var(--red)}
 .ia-ex{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -20px 0;padding:0 20px}
 .ia-ex::-webkit-scrollbar{display:none}
 .ia-ex button{flex:none;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:none;color:var(--soft);font-size:13px;cursor:pointer;white-space:nowrap}
+.ia-pr{margin:12px 0 0;border:1px solid var(--line);border-radius:14px;padding:0 12px}
+.ia-pr summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--lil);list-style:none}
+.ia-pr summary::-webkit-details-marker{display:none}
+.ia-pr summary span{font-size:12.5px;font-weight:600;color:var(--soft)}
+.ia-pr h5{margin:8px 0 6px;font:600 12px Inter,sans-serif;color:var(--soft)}
+.ia-pr-l{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ia-pr-l button{min-height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:none;color:var(--ink);font-size:13px;cursor:pointer}
+.ia-pr-l button:hover{border-color:var(--lil);color:var(--lil)}
+.ia-pr[open]{padding-bottom:6px}
 .ia-go{width:100%;margin-top:14px;background:var(--lil)}
 .ia-r{margin-top:18px;padding-top:4px;border-top:1px solid var(--line)}
 .ia-r h4{margin:14px 0 4px;font:600 12.5px Inter,sans-serif;color:var(--lil)}

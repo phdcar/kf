@@ -1,0 +1,300 @@
+// Saídas prontas para as objeções das pacientes (Clínica KF).
+// Mesmo formato da resposta do "Pergunte à IA": conduta, abordagens (nome, base, mensagem), recomendada, porque, nao_diga, proximo_passo.
+// [Nome] vira o primeiro nome da paciente quando há uma paciente no contexto. [dia A], [dia B] e [hora] são horários livres reais do Faccia.
+// Base: regras do manual (preço nunca por mensagem, consulta de R$ 300 paga antes e sem abatimento, sem "taxa"),
+// arquivo 03-objecoes-respostas-kf (29/11) e as referências do Pergunte à IA. Textos revisados com a Humanizer.
+window.OBJECOES = [
+  // ---------- Valor ----------
+  {
+    id: 'preco', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Quanto custa?',
+    falas: ['quanto custa', 'quanto fica', 'qual o valor', 'qual valor', 'preco', 'preço', 'quanto e o', 'quanto é o', 'valor do'],
+    conduta: 'Não passar valor de tratamento por mensagem. Puxe a queixa dela e leve para a consulta, onde a Dra. monta o plano.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Voss: rotular a emoção', mensagem: '[Nome], parece que você quer saber se cabe no seu planejamento antes de vir, e isso é cuidado com você. Cada rosto pede um plano próprio. O que você mais gostaria de ver de diferente no espelho?' },
+      { nome: 'Valor', base: 'SPIN: problema dito por ela', mensagem: '[Nome], qualquer número agora seria um palpite, e eu prefiro te dar clareza. A Dra. monta o plano com você na consulta, e ele pode ser feito por etapas. O que mais te incomoda hoje quando você se olha?' },
+      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], o valor do tratamento só sai depois que a Dra. avalia o seu rosto, porque cada plano é feito para a pessoa. A consulta é o primeiro passo. Qual período fica melhor para você, manhã ou tarde?' },
+    ],
+    recomendada: 0,
+    porque: 'Quem pergunta o preço quer saber se cabe. Dar nome a isso tira a defesa e abre espaço para ela contar a queixa, que é o que leva à consulta.',
+    nao_diga: ['"A partir de..." ou "em média fica..."', 'Preço do ml ou de qualquer procedimento', '"Depende" sem nenhuma pergunta depois'],
+    proximo_passo: 'Se ela insistir duas vezes, ofereça dois horários de consulta. Registre a queixa no Kommo.',
+  },
+  {
+    id: 'caro', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Achei caro',
+    falas: ['caro', 'orcamento', 'orçamento', 'sem dinheiro', 'nao tenho condic', 'não tenho condic', 'apertad', 'puxado'],
+    conduta: 'Não ofereça desconto. Descubra se o que pesa é o momento ou o valor. Se for o momento, combine uma data.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Entrevista motivacional: pergunta aberta', mensagem: '[Nome], obrigada por me falar com sinceridade. O que pesa mais para você agora, o momento ou o valor?' },
+      { nome: 'Valor', base: 'SPIN: implicação', mensagem: '[Nome], você me contou que [a queixa dela] te incomoda há um tempo. Quero entender o que é prioridade para você agora: como isso pesa no seu dia a dia?' },
+      { nome: 'Firme', base: 'Plano se-então (Gollwitzer)', mensagem: '[Nome], tudo bem, cada uma tem o seu momento. Qual dia fica bom para eu te chamar de novo e a gente ver isso com calma?' },
+    ],
+    recomendada: 0,
+    porque: '"Achei caro" muitas vezes esconde uma dúvida sobre o resultado. A pergunta com duas opções mostra o que pesa, sem pressionar.',
+    nao_diga: ['"Consigo um desconto para você"', '"Está barato perto do resultado"', 'Comparar com o preço de outra clínica'],
+    proximo_passo: 'Se for o momento, crie a tarefa no Kommo com a data combinada. Desconto ou exceção só com a Dra. Kamila ou a Deise.',
+  },
+  {
+    id: 'consulta-paga', tema: 'Valor', quem: 'Renata', titulo: 'Pensei que a avaliação fosse grátis',
+    falas: ['gratis', 'grátis', 'gratuit', 'pagar a consulta', 'pagar consulta', 'avaliacao', 'avaliação', 'cobra a consulta', 'consulta paga'],
+    conduta: 'Mostre o que a consulta entrega antes de repetir o valor. Se ela recusar com clareza, agradeça e registre o motivo.',
+    abordagens: [
+      { nome: 'Valor', base: 'Dixon e Toman: mostrar o que ela recebe', mensagem: '[Nome], aqui a Dra. reserva 1h30 só para você, com análise completa do rosto, fotos e um plano feito para o que você quer mudar. O que te fez procurar a Dra. agora?' },
+      { nome: 'Acolher', base: 'Voss: antecipar o que ela pensa', mensagem: '[Nome], talvez pareça estranho pagar antes de conhecer a Dra. O horário fica exclusivo seu, por isso a reserva é antecipada. O que você gostaria de saber sobre a consulta para se sentir segura?' },
+      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], a consulta é R$ 300 e não abate do tratamento: é um atendimento completo à parte. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
+    ],
+    recomendada: 0,
+    porque: 'Quem esperava avaliação grátis ainda não sabe o que a consulta entrega. Falar das 1h30, das fotos e do plano antes do valor muda a comparação.',
+    nao_diga: ['"Taxa de avaliação"', '"É política da clínica"', '"O valor é abatido depois"'],
+    proximo_passo: 'Se ela recusar o valor, registre o motivo "Não quis pagar a consulta" e deixe a porta aberta.',
+  },
+  {
+    id: 'abate', tema: 'Valor', quem: 'Renata e Deise', titulo: 'A consulta abate do procedimento?',
+    falas: ['abate', 'desconta', 'credito', 'crédito', 'abatid'],
+    conduta: 'Resposta curta: não abate. Em seguida, ofereça dois horários.',
+    abordagens: [
+      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], não abate: é um atendimento completo à parte. Você sai com o seu plano em mãos e, se quiser, já pode sair tratada no mesmo dia. Qual horário fica melhor, [dia A] ou [dia B]?' },
+      { nome: 'Valor', base: 'Dixon e Toman: mostrar o que ela recebe', mensagem: '[Nome], a consulta é o momento em que a Dra. estuda o seu rosto com calma e monta o plano com você. Ela é um atendimento à parte do tratamento. O que você mais quer entender nesse dia?' },
+    ],
+    recomendada: 0,
+    porque: 'Uma resposta curta e sem rodeio passa segurança. Emendar com dois horários leva a conversa para a decisão.',
+    nao_diga: ['"Vira crédito"', '"Depois a gente desconta"', '"É só uma taxa"'],
+    proximo_passo: 'Promessa antiga de abatimento, feita antes de 19/11, é honrada. Nesse caso avise a Dra. Kamila.',
+  },
+  {
+    id: 'promocao', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Tem desconto ou promoção?',
+    falas: ['desconto', 'promocao', 'promoção', 'black friday', 'condicao especial', 'condição especial'],
+    conduta: 'Diga a regra uma vez, com calma, e volte para o que ela quer cuidar.',
+    abordagens: [
+      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], a KF não trabalha com promoção, porque cada plano é feito para a pessoa. O que você gostaria de ver de diferente quando se olha no espelho?' },
+      { nome: 'Valor', base: 'SPIN: benefício dito por ela', mensagem: '[Nome], o plano da Dra. pode ser feito por etapas, no ritmo que você escolher. Me conta: o que você gostaria de cuidar primeiro?' },
+    ],
+    recomendada: 0,
+    porque: 'Falar da regra uma vez encerra o assunto. A pergunta logo depois devolve a conversa para o que ela quer.',
+    nao_diga: ['"Vou ver se consigo um desconto"', '"Essa semana tem uma condição especial" (se não for real)', 'Qualquer valor ou porcentagem'],
+    proximo_passo: 'Desconto ou exceção só com a Dra. Kamila ou a Deise. Não prometa nada antes de elas autorizarem.',
+  },
+
+  // ---------- Decisão ----------
+  {
+    id: 'pensar', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Vou pensar',
+    falas: ['vou pensar', 'pensar', 'vou ver', 'te falo', 'te aviso', 'depois te respondo'],
+    conduta: 'Não rebata. Pergunte o que ela quer pensar. Se ela não disser, combine o dia de retorno.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Entrevista motivacional: reflexão', mensagem: '[Nome], claro, a decisão é sua e merece calma. Para eu te ajudar com o que estiver faltando, o que você gostaria de pensar melhor?' },
+      { nome: 'Valor', base: 'SPIN: benefício dito por ela', mensagem: '[Nome], você me contou que [a queixa dela] te incomoda. Quando você imagina isso resolvido, o que muda para você?' },
+      { nome: 'Firme', base: 'Plano se-então (Gollwitzer)', mensagem: '[Nome], combinado. Qual dia fica bom para eu te chamar de novo e saber o que você decidiu?' },
+    ],
+    recomendada: 0,
+    porque: '"Vou pensar" quase sempre guarda uma dúvida que ela ainda não disse. Perguntar o que falta, sem rebater, traz essa dúvida para a conversa.',
+    nao_diga: ['"Pensar em quê?"', '"A agenda está acabando" (se não for real)', '"Fico à disposição"'],
+    proximo_passo: 'Sem resposta, crie a tarefa no Kommo com a data combinada. Nas conversas da Renata, quem combinou data agendou (5 de 5).',
+  },
+  {
+    id: 'alguem', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Preciso falar com alguém',
+    falas: ['marido', 'esposo', 'namorad', 'minha mae', 'minha mãe', 'minha filha', 'meu filho', 'falar com', 'conversar com', 'nao quer', 'não quer'],
+    conduta: 'Respeite a outra pessoa e ajude a paciente a chegar preparada nessa conversa. Combine o dia do retorno.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Voss: pergunta calibrada', mensagem: '[Nome], decidir junto é ótimo. Para eu te deixar as respostas na mão, o que você acha que vão te perguntar?' },
+      { nome: 'Valor', base: 'Entrevista motivacional: devolver a decisão a ela', mensagem: '[Nome], a opinião de quem está com você importa, e a sua também. Você me contou que [a queixa dela] te incomoda: o que você gostaria de fazer?' },
+      { nome: 'Firme', base: 'Plano se-então (Gollwitzer)', mensagem: '[Nome], combinado. Qual dia fica bom para eu te chamar e saber o que vocês conversaram?' },
+    ],
+    recomendada: 0,
+    porque: 'Muitas vezes a insegurança é dela mesma. Perguntar o que o outro vai questionar mostra a dúvida real e deixa ela preparada para a conversa em casa.',
+    nao_diga: ['"A decisão é só sua" (soa como pouco caso com o outro)', '"Ele vai adorar o resultado" (promete resultado)', 'Insistir para decidir antes de conversar'],
+    proximo_passo: 'Combine a data de retorno e crie a tarefa no Kommo.',
+  },
+  {
+    id: 'depois', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Agora não, mês que vem',
+    falas: ['mes que vem', 'mês que vem', 'agora nao', 'agora não', 'quando receber', 'ano que vem', 'mais pra frente', 'outro momento'],
+    conduta: 'Respeite o tempo dela e saia da conversa com uma data marcada.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Entrevista motivacional: afirmação', mensagem: '[Nome], tudo bem, cada uma tem o seu momento. Qual dia fica bom para eu te chamar de novo?' },
+      { nome: 'Firme', base: 'Plano se-então (Gollwitzer)', mensagem: '[Nome], combinado. Já deixo anotado para te chamar quando você me disser. Qual dia fica melhor para você?' },
+    ],
+    recomendada: 0,
+    porque: 'Respeitar o tempo dela mantém a porta aberta, e a data combinada transforma o "depois" num compromisso.',
+    nao_diga: ['"Depois pode não ter vaga" (se não for real)', '"Tá bom, qualquer coisa me chama"'],
+    proximo_passo: 'Não marque como perdido antes do retorno combinado. Crie a tarefa com data no Kommo.',
+  },
+  {
+    id: 'reserva', tema: 'Decisão', quem: 'Renata', titulo: 'Reservou e não pagou',
+    falas: ['reservei', 'nao paguei', 'não paguei', 'pix', 'comprovante'],
+    conduta: 'Três horas depois, uma mensagem leve com o Pix. No dia seguinte, fale de outra paciente querendo o horário só se for verdade.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Dixon e Toman: poupar esforço', mensagem: '[Nome], ficou alguma dúvida sobre a consulta ou o pagamento? Te deixo o Pix logo abaixo para facilitar. Como você prefere seguir?' },
+      { nome: 'Firme', base: 'Cialdini: escassez, só se for real', mensagem: '[Nome], consegui segurar sua vaga até agora, mas tem outra paciente querendo esse horário. Como você prefere seguir?' },
+    ],
+    recomendada: 0,
+    porque: 'Muitas vezes ela só esqueceu ou travou no pagamento. Deixar o Pix pronto resolve sem cobrança.',
+    nao_diga: ['"Sua vaga vai ser cancelada"', '"Tem outra paciente querendo" (se não for verdade)'],
+    proximo_passo: 'Quando ela pagar, mande "Parabéns pela decisão". Quem lança no Faccia é a Deise.',
+  },
+  {
+    id: 'sem-interesse', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Não tenho interesse',
+    falas: ['nao tenho interesse', 'não tenho interesse', 'nao quero mais', 'não quero mais', 'desisti', 'pode tirar'],
+    conduta: 'Agradeça, pergunte o motivo uma vez e deixe a porta aberta.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Pergunta de escolha', mensagem: '[Nome], tudo bem, obrigada por me responder. Para eu entender e melhorar, o que pesou mais: o momento, o valor da consulta ou algo que não ficou claro?' },
+      { nome: 'Saída honrosa', base: 'Porta aberta', mensagem: '[Nome], vou deixar seu atendimento em pausa para não te incomodar. Quando quiser, é só me chamar que eu retomo de onde paramos 🌷' },
+    ],
+    recomendada: 0,
+    porque: 'O motivo ajuda a clínica a melhorar. Um "não" claro encerra a conversa com educação.',
+    nao_diga: ['"Tem certeza?"', 'Insistir depois de um "não" claro'],
+    proximo_passo: 'Registre o motivo no Kommo antes de encerrar.',
+  },
+
+  // ---------- Agenda e distância ----------
+  {
+    id: 'longe', tema: 'Agenda e distância', quem: 'Renata e Deise', titulo: 'Moro longe',
+    falas: ['longe', 'outra cidade', 'interior', 'distancia', 'distância', 'nao moro em salvador', 'não moro em salvador', 'viagem', 'estacionamento', 'onde fica'],
+    conduta: 'Mostre que tudo pode ser resolvido numa ida só e pergunte quando ela costuma vir.',
+    abordagens: [
+      { nome: 'Valor', base: 'Dixon e Toman: poupar esforço', mensagem: '[Nome], muitas pacientes vêm de fora, e a gente organiza consulta e tratamento numa viagem só. Quando você costuma vir a Salvador?' },
+      { nome: 'Acolher', base: 'Voss: rotular a emoção', mensagem: '[Nome], parece que o deslocamento pesa na sua rotina. A consulta dura 1h30 e, dependendo do plano, dá para sair tratada no mesmo dia. Qual dia da semana fica mais fácil para você vir?' },
+      { nome: 'Firme', base: 'Pergunta de escolha', mensagem: '[Nome], a clínica fica no Horto Florestal, na Rua Waldemar Falcão, 979, Edifício Horto Offices. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
+    ],
+    recomendada: 0,
+    porque: 'Quem mora longe quer saber se vale a viagem. Saber que tudo cabe numa ida só tira esse peso.',
+    nao_diga: ['"É pertinho"', 'Prometer que vai sair tratada no mesmo dia (depende do plano da Dra.)'],
+    proximo_passo: 'Se ela for de outra cidade, registre no Kommo quando ela costuma vir.',
+  },
+  {
+    id: 'tempo', tema: 'Agenda e distância', quem: 'Renata e Deise', titulo: 'Não tenho tempo',
+    falas: ['sem tempo', 'nao tenho tempo', 'não tenho tempo', 'correria', 'corrido', 'trabalho muito', 'agenda cheia'],
+    conduta: 'Mostre que é uma ida só e pergunte qual dia costuma ser mais tranquilo.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Entrevista motivacional: reflexão', mensagem: '[Nome], a rotina não para, né? A consulta é 1h30 e, dependendo do plano, dá para sair tratada no mesmo dia. Qual dia da semana costuma ser mais tranquilo para você?' },
+      { nome: 'Firme', base: 'Pergunta de escolha', mensagem: '[Nome], tenho [dia A] às [hora] ou [dia B] às [hora]. Qual dos dois encaixa melhor na sua semana?' },
+    ],
+    recomendada: 0,
+    porque: 'Ela tem medo de perder um dia inteiro. Saber que é uma ida só e escolher o dia facilita o sim.',
+    nao_diga: ['"É rapidinho" (a consulta tem 1h30)', '"Só tenho esse horário" (se não for verdade)'],
+    proximo_passo: 'Ofereça só horários livres reais do Faccia. Quem mexe na agenda é a Renata, a Deise ou a Dra. Kamila.',
+  },
+
+  // ---------- Medo e resultado ----------
+  {
+    id: 'artificial', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Medo de ficar artificial',
+    falas: ['artificial', 'exagerad', 'de feita', 'natural', 'deformad', 'outra pessoa', 'outra coisa', 'virar'],
+    conduta: 'Dê nome ao medo, pergunte o que ela quer preservar e mande casos reais da mesma queixa.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Voss: rotular o medo', mensagem: '[Nome], parece que o seu medo é deixar de se reconhecer no espelho. A Dra. trabalha com esse cuidado o tempo todo. O que você mais quer preservar no seu rosto?' },
+      { nome: 'Valor', base: 'Cialdini: prova social com casos reais', mensagem: '[Nome], vou te mandar dois casos de pacientes com a mesma queixa que a sua, que autorizaram a imagem. Depois me conta: qual deles mais se parece com o que você imagina para você?' },
+      { nome: 'Firme', base: 'Entrevista motivacional: autonomia', mensagem: '[Nome], na consulta a Dra. te mostra o que ela vê e o que propõe, e nada é feito sem você concordar. O que você gostaria de perguntar a ela primeiro?' },
+    ],
+    recomendada: 0,
+    porque: 'É o maior medo de quem nunca fez. Dar nome a ele diminui a força do medo, e a pergunta mostra o que ela quer proteger.',
+    nao_diga: ['"Ninguém vai perceber"', '"Fica perfeito"', 'Qualquer promessa de resultado'],
+    proximo_passo: 'Mande só casos de pacientes que autorizaram a imagem (CFO 196/2019 e LGPD).',
+  },
+  {
+    id: 'dor', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Dói? Tenho medo de agulha',
+    falas: ['doi', 'dói', 'agulha', 'medo de dor', 'anestesia'],
+    conduta: 'Acolha o medo sem explicar técnica. Detalhes de anestesia são da Dra.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Voss: rotular a emoção', mensagem: '[Nome], é uma dúvida muito comum, e o medo de agulha é real para muita gente. A Dra. explica tudo com calma antes e cuida do seu conforto. O que mais te preocupa?' },
+      { nome: 'Valor', base: 'Entrevista motivacional: afirmação', mensagem: '[Nome], que bom que você perguntou antes, isso mostra cuidado com você. Na consulta a Dra. explica cada passo antes de começar. O que você gostaria de saber primeiro?' },
+    ],
+    recomendada: 0,
+    porque: 'Quem tem medo precisa se sentir ouvida antes de receber informação.',
+    nao_diga: ['"Não dói nada"', '"É só uma picadinha"', 'Qualquer explicação técnica de anestesia'],
+    proximo_passo: 'Registre o medo no Kommo para a Dra. saber antes da consulta.',
+  },
+  {
+    id: 'roxo', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Fica roxo? Posso trabalhar?',
+    falas: ['roxo', 'hematoma', 'trabalhar no dia', 'evento', 'casamento', 'recuperacao', 'recuperação'],
+    conduta: 'Não dê prazo de recuperação. Pergunte da rotina dela para escolher bem a data da consulta.',
+    abordagens: [
+      { nome: 'Valor', base: 'SPIN: situação dela', mensagem: '[Nome], cada caso é um, e a Dra. te explica na consulta o que esperar e como se organizar. Me conta da sua rotina: que compromissos você tem nas próximas semanas?' },
+      { nome: 'Firme', base: 'Regra KF: dúvida clínica vai para a Dra.', mensagem: '[Nome], essa pergunta a Dra. responde com segurança, olhando o seu caso. Eu levo para ela e te retorno hoje. Qual o melhor horário para eu te chamar?' },
+    ],
+    recomendada: 0,
+    porque: 'A pergunta sobre a rotina mostra o que ela tem medo de perder e ajuda a escolher a data da consulta.',
+    nao_diga: ['"Não fica roxo"', '"Dá para trabalhar normal no outro dia"', 'Qualquer prazo de recuperação'],
+    proximo_passo: 'Se ela citar uma data importante, como casamento ou viagem, registre no Kommo.',
+  },
+  {
+    id: 'ja-fez', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Já fiz e não gostei',
+    falas: ['nao gostei', 'não gostei', 'ja fiz', 'já fiz', 'outro lugar', 'deu errado', 'ficou ruim', 'frustr'],
+    conduta: 'Ouça a frustração antes de falar da clínica. Não comente o trabalho de outro profissional.',
+    abordagens: [
+      { nome: 'Acolher', base: 'HEARD: ouvir e mostrar empatia', mensagem: '[Nome], obrigada por me contar com sinceridade. Imagino a frustração de investir e não ver o que você esperava. O que você esperava ver no espelho e não aconteceu?' },
+      { nome: 'Valor', base: 'SPIN: benefício dito por ela', mensagem: '[Nome], é por isso que a Dra. começa sempre pela consulta, olhando o seu rosto com calma antes de qualquer decisão. O que você gostaria que fosse diferente desta vez?' },
+    ],
+    recomendada: 0,
+    porque: 'Ela precisa sentir que a frustração foi ouvida antes de confiar de novo. A pergunta mostra o que ela espera agora.',
+    nao_diga: ['"Quem fez isso em você?"', 'Qualquer comentário sobre outro profissional', '"Aqui isso não acontece"'],
+    proximo_passo: 'Registre no Kommo o que ela contou, para a Dra. ler antes da consulta.',
+  },
+
+  // ---------- Comparação e confiança ----------
+  {
+    id: 'outra-clinica', tema: 'Comparação e confiança', quem: 'Renata e Deise', titulo: 'Outra clínica cobra menos',
+    falas: ['outra clinica', 'outra clínica', 'pesquisando', 'mais barato', 'outra profissional', 'outro profissional', 'me indicou', 'cobra menos', 'comparando'],
+    conduta: 'Não fale do outro lugar. Pergunte o que é mais importante para ela na escolha e mande relatos ligados a isso.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Entrevista motivacional: afirmação', mensagem: '[Nome], que bom que você pesquisa antes, é o seu rosto. O que é mais importante para você na hora de escolher quem vai cuidar dele?' },
+      { nome: 'Valor', base: 'Cialdini: prova social', mensagem: '[Nome], pesquisar ajuda a decidir com segurança. Vou te mandar o relato de pacientes com a mesma queixa que a sua. O que mais pesa na sua escolha?' },
+      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], eu não comento o trabalho de outros profissionais, e o valor do plano só a Dra. define depois de te avaliar. O que você gostaria de saber sobre a forma como ela trabalha?' },
+    ],
+    recomendada: 0,
+    porque: 'Sem o plano, ela compara preços de coisas diferentes. Perguntar o critério dela leva a conversa para o que ela valoriza.',
+    nao_diga: ['"Lá é mais barato porque é pior"', '"A Dra. é a melhor"', '"A gente cobre o preço deles"'],
+    proximo_passo: 'Depois da resposta, mande um depoimento ou caso ligado ao critério que ela disse.',
+  },
+  {
+    id: 'credencial', tema: 'Comparação e confiança', quem: 'Renata', titulo: 'Ela é médica ou dentista?',
+    falas: ['medica', 'médica', 'dentista', 'formou', 'formacao', 'formação', 'especialista', 'crm', 'cro'],
+    conduta: 'Responda com a credencial real e apresente a Dra. por ela. Quem fala bem da Dra. é a equipe, nunca ela mesma.',
+    abordagens: [
+      { nome: 'Valor', base: 'Cialdini: autoridade dita por outra pessoa', mensagem: '[Nome], a Dra. Kamila é cirurgiã-dentista, com título de especialista em harmonização facial, e se dedica ao rejuvenescimento facial. O que você gostaria de saber sobre ela?' },
+      { nome: 'Acolher', base: 'Cialdini: prova social', mensagem: '[Nome], é importante saber quem vai cuidar de você. Vou te mandar o que algumas pacientes contaram da experiência com ela. O que mais te importa saber antes de vir?' },
+    ],
+    recomendada: 0,
+    porque: 'Credencial dita pela equipe convence mais do que a própria Dra. falando de si.',
+    nao_diga: ['"Ela é a melhor de Salvador"', '"Você já segue nossa página?"', 'Inventar tempo de formação ou cursos'],
+    proximo_passo: 'O texto oficial das credenciais ainda depende da aprovação da Dra. Kamila. Até lá, use só o que está acima.',
+  },
+  {
+    id: 'foto', tema: 'Comparação e confiança', quem: 'Renata', titulo: 'Dá para avaliar por foto?',
+    falas: ['foto', 'sem consulta', 'por video', 'por vídeo', 'online', 'direto o procedimento'],
+    conduta: 'A Dra. precisa ver o rosto de perto. Não sugira procedimento pela foto.',
+    abordagens: [
+      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], a foto ajuda, mas a Dra. precisa ver o seu rosto de perto, o movimento, e conversar com você para montar o plano. O que mais te incomoda quando você se olha hoje?' },
+      { nome: 'Valor', base: 'Dixon e Toman: mostrar o que ela recebe', mensagem: '[Nome], na consulta a Dra. faz fotos e uma análise completa do rosto em 1h30, com coisas que uma foto de celular não mostra. Qual horário fica melhor, [dia A] ou [dia B]?' },
+    ],
+    recomendada: 0,
+    porque: 'Ela quer pular uma etapa por pressa ou insegurança. A pergunta sobre a queixa traz a conversa de volta para ela.',
+    nao_diga: ['"Pela foto parece que você precisa de..."', 'Sugerir procedimento sem consulta'],
+    proximo_passo: 'Se ela mandar foto, não comente. Guarde a queixa no Kommo para a Dra.',
+  },
+
+  // ---------- Pacientes da casa (Deise) ----------
+  {
+    id: 'plano', tema: 'Pacientes da casa', quem: 'Deise', titulo: 'O plano ficou pesado',
+    falas: ['plano', 'etapa', 'pesado', 'fazer so uma parte', 'fazer só uma parte', 'orcamento da dra', 'orçamento da dra'],
+    conduta: 'Ela já confia na Dra. Comece pela prioridade dela e mostre que o plano pode ser feito por etapas. Valores, só pessoalmente.',
+    abordagens: [
+      { nome: 'Acolher', base: 'Entrevista motivacional: pergunta aberta', mensagem: '[Nome], obrigada por me falar com sinceridade. O que pesou mais para você no plano que a Dra. montou?' },
+      { nome: 'Valor', base: 'SPIN: benefício dito por ela', mensagem: '[Nome], o plano da Dra. pode ser feito por etapas. Do que vocês conversaram na consulta, o que você mais quer resolver primeiro?' },
+      { nome: 'Firme', base: 'Regra KF: preço não vai por mensagem', mensagem: '[Nome], prefiro conversar sobre valores com você pessoalmente, com o plano na mão. Qual dia fica bom para você passar aqui?' },
+    ],
+    recomendada: 1,
+    porque: 'Ela já gostou do plano. Começar pela prioridade dela torna a decisão menor e mais fácil.',
+    nao_diga: ['Qualquer valor por mensagem', '"Faço um desconto se fechar hoje"', '"12x sem juros"'],
+    proximo_passo: 'Desconto ou exceção só com a Dra. Kamila ou a Deise. Registre a prioridade dela no Kommo.',
+  },
+  {
+    id: 'pos', tema: 'Pacientes da casa', quem: 'Deise', titulo: 'Queixa no pós (inchaço, dor)',
+    falas: ['inchad', 'inchaço', 'inchaco', 'dolorid', 'vermelh', 'caroço', 'caroco', 'sangr', 'depois do procedimento', 'reação', 'reacao'],
+    conduta: 'Não oriente clinicamente. Acolha, avise a Dra. Angélica ou a Dra. Kamila e dê um prazo de retorno no mesmo dia. Quem recebeu a queixa cuida dela até resolver.',
+    abordagens: [
+      { nome: 'Acolher', base: 'HEARD e padrão Ritz-Carlton', mensagem: '[Nome], obrigada por me avisar. Já estou passando para a Dra. Angélica agora e te retorno ainda hoje com a orientação dela. Como você está se sentindo neste momento?' },
+      { nome: 'Firme', base: 'Regra KF: sem orientação clínica', mensagem: '[Nome], quero que você tenha a orientação certa, então vou levar isso agora para a Dra. Angélica. Até as [hora] eu te dou um retorno. O que mais você está sentindo?' },
+    ],
+    recomendada: 0,
+    porque: 'Ela precisa saber que alguém cuidou do caso e quando vai ter resposta. O prazo claro acalma mais do que qualquer explicação.',
+    nao_diga: ['"É normal, vai passar"', '"Coloca gelo"', 'Qualquer remédio ou cuidado clínico'],
+    proximo_passo: 'Avise a Dra. Angélica ou a Dra. Kamila agora e registre no Kommo. Se houver insatisfação, avise o Carlos na hora.',
+  },
+];
