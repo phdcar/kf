@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 28;
+const VERSAO = 30;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -65,6 +65,7 @@ let adiando = null, motivo = '', voltaEm = 1, dataVolta = null, modoAdiar = 'adi
 let mudando = null, mudCampo = 'nivel', mudValor = '', mudPorque = '', mudPedir = false;
 let desfazendo = null, desPorque = '';
 let mandando = null, mandPara = null, mandPorque = '';
+let vendoAj = null;  // gaveta com a sugestão original e o porquê de cada mudança
 const MOTIVOS_DES = ['Marquei por engano', 'Ainda não fiz', 'Ela não respondeu'];
 let ocupado = 0, ultimaCarga = 0;
 
@@ -325,7 +326,7 @@ function abrirKommo(nome) {
 
 // ---------- histórico por paciente (item 4): o que foi feito, adiado, desfeito e mudado, por quem e por quê ----------
 let histCtl = 0, histAtual = null;
-const algumaFolha = () => !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden;
+const algumaFolha = () => !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden || !$('gav').hidden;
 function abrirHist(lead, n) {
   histAtual = { lead, n };
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
@@ -383,13 +384,17 @@ function blocoAjustes(t0) {
   const t = { ...t0, aj: t0.aj.filter(a => a.campo !== 'pessoa') };  // a troca de lista aparece na linha "Veio da ..."
   if (!t.aj.length) return '';
   const ult = t.aj[t.aj.length - 1];
+  const nao = [...t.aj].reverse().find(a => a.aval === 'nao');
+  const aviso = nao && souDono() === false ? `<p class="warn">Carlos não concordou com ${descAj(nao)}${nao.aval_porque ? `: ${esc(nao.aval_porque)}` : '.'}</p>` : '';
+  return `${aviso}<button type="button" class="aj-l" data-a="ver-aj">Mudado por ${esc(ult.quem)} às ${hora(ult.em)} · ver por quê <span aria-hidden="true">›</span></button>`;
+}
+// gaveta lateral (item 5, 10/12): a sugestão original e cada mudança com o porquê, por cima da lista
+function ajustesDetalhe(t) {
   const orig = [];
   if (t.aj.some(a => a.campo === 'nivel')) orig.push(`<p><b>Prioridade sugerida:</b> ${esc(rotNivel(t.nivelSug))}</p>`);
   if (t.aj.some(a => a.campo === 'm') && t.mSug) orig.push(`<p><b>Mensagem sugerida:</b></p><div class="msg">${esc(t.mSug)}</div>`);
-  const hist = t.aj.map(a => `<li><b>${esc(a.quem)}</b>, ${hora(a.em)}: ${descAj(a)}<span class="mot">${esc(a.porque)}</span>${a.pendencia ? `<span class="pd">${a.aval === 'ok' ? 'Carlos concordou' : a.aval === 'nao' ? `Carlos não concordou${a.aval_porque ? `: ${esc(a.aval_porque)}` : ''}` : 'Carlos vai avaliar'}</span>` : ''}</li>`).join('');
-  const nao = [...t.aj].reverse().find(a => a.aval === 'nao');
-  const aviso = nao && souDono() === false ? `<p class="warn">Carlos não concordou com ${descAj(nao)}${nao.aval_porque ? `: ${esc(nao.aval_porque)}` : '.'}</p>` : '';
-  return `${aviso}<details class="ajs"${nao ? ' open' : ''}><summary>Mudado por ${esc(ult.quem)} às ${hora(ult.em)} · ver a sugestão original</summary>${orig.join('')}<ul>${hist}</ul></details>`;
+  const hist = t.aj.map(a => `<li><time>${hora(a.em)}</time><div><b>${esc(a.quem)}</b> · ${descAj(a)}<span class="mot">${esc(a.porque)}</span>${a.pendencia ? `<span class="pd">${a.aval === 'ok' ? 'Carlos concordou' : a.aval === 'nao' ? `Carlos não concordou${a.aval_porque ? `: ${esc(a.aval_porque)}` : ''}` : 'Carlos vai avaliar'}</span>` : ''}</div></li>`).join('');
+  return `<ol class="linha gv-l">${hist}</ol>${orig.length ? `<div class="gv-o">${orig.join('')}</div>` : ''}`;
 }
 function formMudar(t) {
   const regra = regraAjuste(t);
@@ -448,7 +453,7 @@ function formMandar(t, p) {
   const ds = destinos(p), para = mandPara || ds[0];
   const ok = mandPorque.trim().length >= 5 && !!para;
   let h = '<form class="mudarf mandarf">';
-  h += ds.length > 1 ? `<label>Para quem?</label><div class="rapidos">${ds.map(x => `<button type="button" class="mq${para === x ? ' on' : ''}" data-mpara="${x}">${esc(QUEM[x])}</button>`).join('')}</div>` : `<label>Mandar para a ${esc(QUEM[para])}</label>`;
+  h += ds.length > 1 ? `<label>Para quem?</label><div class="rapidos">${ds.map(x => `<button type="button" class="mq${para === x ? ' on' : ''}" data-mpara="${x}">${esc(QUEM[x])}</button>`).join('')}</div>` : '';
   h += `<p class="nota-f">${esc(PAPEL_EQUIPE[para] || '')}</p>`;
   h += `<label for="mandp">Por quê? (obrigatório)</label><div class="campo"><input id="mandp" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="${para === 'deise' ? 'Ex.: já é paciente, quer marcar o retorno' : 'Ex.: é lead novo, nunca veio à clínica'}" value="${esc(mandPorque)}">${MIC('mandp')}</div>`;
   h += `<div class="rapidos">${(MOTIVOS_MANDAR[para] || []).map(m => `<button type="button" class="mq${mandPorque === m ? ' on' : ''}" data-mandmot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
@@ -561,27 +566,27 @@ function tarefa(t, c, p) {
   b += t.i ? `<p class="note">${esc(t.i)}</p>` : '';
   if (t.m) b += `<div class="msg" data-txt>${esc(t.m)}</div>`;
   b += blocoAjustes(t);
+  // item 3 (10/12): Copiar mensagem, Abrir no Kommo e Feito ficam sempre à vista, fora do cartão aberto
+  const qa = [];
+  if (!feita) {
+    if (t.m) qa.push('<button class="q-copy" data-a="copiar">Copiar mensagem</button>');
+    if (t.lead) qa.push(`<a href="${KOMMO_URL}/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
+    else if (ehPaciente(t.n)) qa.push(`<button data-kommo="${esc(t.n)}">Abrir no Kommo</button>`);
+    if (marca) qa.push('<button class="q-feito" data-a="marcar">Feito</button>');
+  }
   const bts = [];
-  if (t.m) bts.push('<button class="copy" data-a="copiar">Copiar</button>');
-  if (t.lead) bts.push(`<a class="link" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
-  else if (ehPaciente(t.n)) bts.push(`<button class="link" data-kommo="${esc(t.n)}">Abrir no Kommo</button>`);
-  if (marca && !feita) bts.push('<button class="link grn" data-a="marcar">Feito</button>');
   if (marca && !feita) bts.push('<button class="link lil" data-a="ia-t">Perguntar à IA</button>');
-  if (marca && !feita && !adiada && adiando !== t.id) bts.push('<button class="link" data-a="adiar">Adiar</button>');
-  if (marca && !feita && mudando !== t.id && (!t.atraso || t.m)) bts.push('<button class="link" data-a="mudar">Mudar</button>');
+  if (marca && !feita && !adiada) bts.push('<button class="link" data-a="adiar">Adiar</button>');
+  if (marca && !feita && (!t.atraso || t.m)) bts.push('<button class="link" data-a="mudar">Mudar</button>');
   if (marca && adiada) bts.push('<button class="link" data-a="hoje">Voltar para hoje</button>');
   if (podeMandar(t, p) && mandando !== t.id) bts.push(`<button class="link lil" data-a="mandar">Mandar para ${destinos(p).length === 1 ? 'a ' + esc(QUEM[destinos(p)[0]]) : '…'}</button>`);
-  if (desfaz && desfazendo !== t.id) bts.push('<button class="link" data-a="desfazer">Desfazer</button>');
+  if (desfaz) bts.push('<button class="link" data-a="desfazer">Desfazer</button>');
   if (bts.length) b += `<div class="acoes">${bts.join('')}</div>`;
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('')}</ul>`;
   if (!feita) b += blocoObjecao(t);
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
-  if (marca && adiando === t.id) b += formAdiar(t, p);
-  if (marca && mudando === t.id) b += formMudar(t);
-  if (podeMandar(t, p) && mandando === t.id) b += formMandar(t, p);
-  if (desfaz && desfazendo === t.id) b += formDesfazer(t, p);
-  return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca || desfaz ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${nl || nc ? `<span class="nota-x c-${(nl || nc).faixa}">${(nl || nc).total}</span>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
+  return `<div class="${cls}${adiando === t.id || mudando === t.id || desfazendo === t.id || vendoAj === t.id || mandando === t.id ? ' na-gaveta' : ''}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca || desfaz ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${nl || nc ? `<span class="nota-x c-${(nl || nc).faixa}">${(nl || nc).total}</span>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${qa.length ? `<div class="qa">${qa.join('')}</div>` : ''}${b ? `<div class="body">${b}</div>` : ''}</div>`;
 }
 
 // ---------- adiar, reagendar ou criar nota (itens 2 e 5): a data escolhida no calendário traz a tarefa de volta ----------
@@ -614,19 +619,81 @@ function blocoVoltam(lista, comDono) {
   return `<details class="mais voltam" data-det="voltam"${abertos.has('voltam') ? ' open' : ''}><summary><span><b>Combinadas para os próximos dias</b><small>${it.length} · voltam sozinhas no dia marcado</small></span><span class="chev">›</span></summary><div class="mais-c"><ul class="avd">${it.map(x => `<li><time>${esc(diaSemana(x.volta))}, ${esc(dataCurta(x.volta))}</time> <b>${x.lead ? nomeK(x.n || '', x.lead) : esc(x.n || '')}</b>${comDono ? ` · ${esc(QUEM[x.pessoa] || x.pessoa)}` : ''}<span class="mot">${esc(x.motivo || '')}</span>${x.nota ? `<span>Nota: ${esc(x.nota)}</span>` : ''}</li>`).join('')}</ul></div></details>`;
 }
 
-// ---------- panorama do topo: anel + contadores por prioridade ----------
-const C40 = 2 * Math.PI * 40;
-function anel(f, tot) {
-  const pc = tot ? f / tot : 0;
-  return `<div class="ring"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="40" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="46" cy="46" r="40" fill="none" stroke="var(--grn)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C40 * pc} ${C40}" opacity="${pc ? 1 : 0}"/></svg><b><span>${f}/${tot}<small>resolvidas</small></span></b></div>`;
-}
-function contadores(p) {
+// ---------- resumo do topo (item 4, 10/12): uma frase no lugar do anel e dos contadores ----------
+// Ex.: "2 atrasadas, 6 esperando resposta e 12 para fazer. 4 feitas, 1 adiada." Cada número leva à sua seção.
+const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+function resumoTopo(p) {
   const ts = lista(p);
-  const v = Object.fromEntries(GRUPOS.map(g => [g.id, doGrupo(ts, g).filter(aberta).length]));
-  const tile = (g, n, rot, vai) => `<button class="tile c-${g.c}${n ? '' : ' zero'}${g.id === 'atrasadas' && n ? ' sos' : ''}" data-vai="${vai || g.id}"><span class="tile-n">${n || '✓'}</span><span class="tile-l">${esc(rot)}</span></button>`;
-  const f = ts.filter(t => !aberta(t)).length;
-  // recebidas contam em "Agora" (o toque leva até elas)
-  return `<div class="pano2">${anel(f, ts.length)}<div class="tiles">${tile(grupoId('atrasadas'), v.atrasadas, 'Atrasadas')}${tile(grupoId('agora'), v.agora + v.recebidas, 'Agora', v.recebidas ? 'recebidas' : 'agora')}${tile(grupoId('hoje'), v.hoje, 'Hoje')}${tile(grupoId('semana'), v.semana, 'Espera')}</div></div>`;
+  if (!ts.length) return '';
+  const fim = diaEncerrado();
+  const abertas = ts.filter(aberta);
+  const at = abertas.filter(t => t.atraso).length;
+  const fz = abertas.filter(t => !t.atraso && (t.obrig || t.nivel !== 'semana'));
+  const pe = abertas.filter(t => !t.atraso && !t.obrig && t.nivel === 'semana').length;
+  const esp = p.papel === 'dono' ? 0 : esperandoDe(p).length;
+  const fe = ts.filter(t => t.estado === 'feita').length, ad = ts.filter(t => t.estado === 'adiada').length;
+  const ir = fz.some(t => t.obrig) ? 'encerrar' : fz.some(t => t.rec) ? 'recebidas' : fz.some(t => t.nivel === 'agora') ? 'agora' : 'hoje';
+  const n = (txt, vai, cls) => `<button type="button" class="rs-n${cls ? ' ' + cls : ''}" data-vai="${vai}">${txt}</button>`;
+  const partes = [];
+  if (at) partes.push(n(pl(at, 'atrasada', 'atrasadas'), 'atrasadas', 'r'));
+  if (esp) partes.push(n(`${esp} esperando resposta`, 'responder', 'r'));
+  if (fz.length) partes.push(n(fim ? pl(fz.length, 'esquecida', 'esquecidas') : `${fz.length} para fazer`, ir, fim ? 'r' : ''));
+  const kh = p.papel === 'dono' ? 0 : kommoHoje(p).length;
+  if (kh) partes.push(`<button type="button" class="rs-n" data-pv-ir="hoje">${kh} do Kommo vence${kh > 1 ? 'm' : ''} hoje</button>`);
+  if (pe) partes.push(n(`${pe} pode${pe > 1 ? 'm' : ''} esperar`, 'semana'));
+  const lista1 = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
+  const feito = [fe && pl(fe, 'feita', 'feitas'), ad && pl(ad, 'adiada', 'adiadas')].filter(Boolean).join(', ');
+  // "Tudo resolvido" só depois de conferir o Kommo (regra de 10/12)
+  const frase1 = lista1 ? `${lista1}.` : `<span class="g">${p.papel === 'dono' || kommoLido() ? 'Tudo resolvido.' : 'Plano feito. Conferindo o Kommo…'}</span>`;
+  return `<p class="rtopo">${frase1}${feito ? ` <span class="rs-f">${feito}.</span>` : ''}</p>`;
+}
+
+// ---------- modo foco (item 1, 10/12): uma tarefa por vez, com "Próxima" e volta à lista ----------
+// A fila é tirada na hora de entrar (mesma ordem da lista: atrasadas > agora > ainda hoje > antes de encerrar > pode esperar)
+// e não se mexe enquanto ela anda; o que for feito fica verde no lugar. Feito ou adiado passa para a próxima sozinho.
+let foco = null;  // { p: id da pessoa, ids: [...], i }
+function filaFoco(p) {
+  const ts = lista(p), ids = [];
+  for (const g of GRUPOS.filter(g => g.id !== 'semana')) for (const t of doGrupo(ts, g)) if (aberta(t)) ids.push(t.id);
+  for (const t of ts) if (t.obrig && aberta(t)) ids.push(t.id);
+  for (const t of doGrupo(ts, grupoId('semana'))) if (aberta(t)) ids.push(t.id);
+  return ids;
+}
+function entrarFoco(p, id) {
+  const ids = filaFoco(p);
+  if (!ids.length) return;
+  foco = { p: p.id, ids, i: Math.max(0, ids.indexOf(id)) };
+  abertos.add(ids[foco.i]); render(); scrollTo(0, 0);
+}
+function andarFoco(d) {
+  if (!foco) return;
+  foco.i = Math.max(0, Math.min(foco.ids.length, foco.i + d));
+  if (foco.ids[foco.i]) abertos.add(foco.ids[foco.i]);
+  render(); scrollTo(0, 0);
+}
+function sairFoco() {
+  const id = foco?.ids[Math.min(foco.i, foco.ids.length - 1)];
+  foco = null; render();
+  const el = id && document.querySelector(`.task[data-id="${id}"]`);
+  if (el) el.scrollIntoView({ block: 'center' }); else scrollTo(0, 0);
+}
+// depois de Feito ou Adiar no modo foco, a próxima aparece sozinha (dá tempo de ver o verde)
+function seguirFoco(id) {
+  if (!foco || foco.ids[foco.i] !== id) return;
+  setTimeout(() => { if (foco && foco.ids[foco.i] === id && !formAberto()) andarFoco(1); }, 700);
+}
+const corFoco = t => t.atraso || t.obrig || t.nivel === 'agora' ? 'red' : t.nivel === 'semana' ? 'grn' : 'amb';
+function telaFoco(p) {
+  const { ids, i } = foco, tot = ids.length;
+  const topo = `<div class="foco-top"><button type="button" class="foco-sair" data-a="foco-sair"><span aria-hidden="true">‹</span> Lista</button><span class="foco-n">${i < tot ? `${i + 1} de ${tot}` : `${tot} de ${tot}`}</span></div><div class="foco-bar" aria-hidden="true"><i style="width:${Math.round(Math.min(i + 1, tot) / tot * 100)}%"></i></div>`;
+  if (i >= tot) {
+    const ab = ids.map(id => acharV(id)[0]).filter(t => t && aberta(t)).length;
+    return `<div class="foco">${topo}<article class="hero ${ab ? '' : 'feito'} foco-fim"><span class="hero-k">Fim da lista</span><h3>${ab ? `Passou por todas. ${pl(ab, 'ficou aberta', 'ficaram abertas')}.` : 'Passou por todas e resolveu tudo.'}</h3><p class="hero-x">${ab ? 'Volte à lista para ver o que falta.' : `Obrigado, ${esc(p.nome)} 🌷`}</p><div class="hero-a"><button class="copy" data-a="foco-sair">Voltar à lista</button>${i ? '<button class="ghost" data-a="foco-ant">Anterior</button>' : ''}</div></article></div>`;
+  }
+  const [t] = acharV(ids[i]);
+  if (!t) { foco.ids.splice(i, 1); return foco.ids.length ? telaFoco(p) : (foco = null, telaEquipe(p)); }
+  const ult = i === tot - 1;
+  return `<div class="foco">${topo}<div class="foco-c">${tarefa(t, corFoco(t), p)}</div><div class="foco-nav"><button type="button" class="ghost" data-a="foco-ant"${i ? '' : ' disabled'}>Anterior</button><button type="button" class="copy" data-a="foco-prox">${ult ? 'Terminar' : 'Próxima'} <span aria-hidden="true">›</span></button></div></div>`;
 }
 
 // ---------- foco: a próxima coisa a fazer ----------
@@ -638,7 +705,7 @@ function proxima(p) {
 }
 function heroi(p) {
   const cf = CONFIRMA.includes(p.id) && !atrasadas(p).length ? aConfirmar() : [];
-  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><button class="copy" data-a="copiar-hero">Copiar mensagem</button>${ehPaciente(a.p) ? `<button class="ghost" data-kommo="${esc(a.p)}">Abrir no Kommo</button>` : ''}<button class="link" data-vai="confirmar">Ver todas</button></div></article>`; }
+  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><button class="copy" data-a="copiar-hero">Copiar mensagem</button>${ehPaciente(a.p) ? `<button class="ghost" data-kommo="${esc(a.p)}">Abrir no Kommo</button>` : ''}<button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
   const pr = proxima(p);
   // plano feito, mas o Kommo mostra paciente esperando resposta: o dia não acabou (Carlos, 10/12)
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
@@ -649,7 +716,7 @@ function heroi(p) {
   const [t, g] = pr, m = t.m || '';
   const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
   const marca = podeMarcar(p);
-  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>' : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}<button class="link" data-a="abrir-hero">Abrir</button></div></article>`;
+  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>' : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
 }
 
 function frase(p) {
@@ -819,14 +886,33 @@ function blocoConfirmar(p) {
   return `<section class="fim vivo conf" id="g-confirmar"><div class="fim-h"><h2><span class="nv"><i class="pulso"></i>Confirmar consulta</span></h2><span class="pill">${it.length}</span></div><p>Marcadas para as próximas 24 horas e ainda sem confirmação no Faccia. Saem daqui quando forem confirmadas lá.</p>${it.map(a => `<div class="task open"><div class="row"><span class="ck vazio"></span><div><div class="nm"><span class="dot d-red"></span>${nomeK(a.p)}<span class="prazo">${esc(quandoAg(a))}</span></div><div class="ctx">${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</div></div></div><div class="body"><div class="msg" data-txt>${esc(msgConfirma(a))}</div><div class="acoes"><button class="copy" data-copia>Copiar</button>${ehPaciente(a.p) ? `<button class="link" data-kommo="${esc(a.p)}">Abrir no Kommo</button>` : ''}</div></div></div>`).join('')}</section>`;
 }
 
+// ---------- Responder agora · Antes de encerrar · Em alerta: mesmo peso, lado a lado (Carlos, 10/12) ----------
+// No celular: três quadros iguais lado a lado (contagem e primeiros nomes); tocar abre aquele logo abaixo.
+// Em tela larga (computador, iPad deitado): as três colunas inteiras ao mesmo tempo.
+const TRIO = ['responder', 'encerrar', 'alerta'];
+let trioSel = null, trioToque = false;
+function blocoTrio(p, ts) {
+  const lido = kommoLido();
+  const esp = p.papel !== 'dono' ? esperandoDe(p) : [], ob = ts.filter(t => t.obrig), obAb = ob.filter(t => t.estado !== 'feita'), al = alertasDe(p);
+  const alRed = al.some(a => (a.c || 'red') === 'red');
+  const nm = a => a.slice(0, 2).join(', ') + (a.length > 2 ? '…' : '');
+  const q = [
+    p.papel !== 'dono' && { k: 'responder', l: 'Responder agora', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? 'red' : 'ok', x: !lido ? 'Conferindo o Kommo' : esp.length ? nm(esp.map(x => nome1(x.nome))) : 'Ninguém esperando', html: blocoResponder(p, false) || `<section class="emalerta responder" id="g-responder"><h2><span class="nv">Responder agora</span><span class="cont">${lido ? 0 : '…'}</span></h2><p class="d">${lido ? 'Ninguém esperando resposta no Kommo agora.' : 'Conferindo o Kommo…'}</p></section>` },
+    { k: 'encerrar', l: 'Antes de encerrar', n: obAb.length, st: !ob.length ? 'ok' : obAb.length ? 'red' : 'ok', x: !ob.length ? 'Nada obrigatório' : obAb.length ? nm(obAb.map(t => nome1(t.n))) : 'Pronto', html: blocoEncerrar(p, ts) || `<section class="fim ok" id="g-encerrar"><div class="fim-h"><h2><span class="nv">Antes de encerrar o dia</span></h2><span class="pill">Pronto</span></div><p>Nada obrigatório hoje.</p></section>` },
+    { k: 'alerta', l: 'Em alerta', n: al.length, st: !al.length ? 'ok' : alRed ? 'red' : 'amb', x: al.length ? nm(al.map(a => a.n)) : 'Nada em alerta', html: blocoAlertas(p) || `<section id="g-alerta" class="emalerta"><h2><span class="nv">Em alerta</span><span class="cont">0</span></h2><p class="d">Nada em alerta agora.</p></section>` },
+  ].filter(Boolean);
+  // até a pessoa tocar num quadro, abre sozinho o mais urgente (muda quando o Kommo chega)
+  if (!trioToque || !q.some(x => x.k === trioSel)) trioSel = (q.find(x => x.st === 'red') || q.find(x => x.st === 'amb') || q[0]).k;
+  const tiles = q.map(x => `<button type="button" class="tq tq-${x.st}" data-trio="${x.k}" role="tab" aria-selected="${x.k === trioSel}" aria-controls="tp-${x.k}"><span class="tq-l">${x.st === 'red' ? '<i class="pulso"></i>' : ''}${x.l}</span><b class="tq-n">${x.st === 'ok' && !x.n ? '✓' : x.n}</b><span class="tq-x">${esc(x.x)}</span></button>`).join('');
+  return `<div class="trio n${q.length}" data-sel="${trioSel}"><div class="tq-row" role="tablist">${tiles}</div><div class="tp-row">${q.map(x => `<div class="tp" id="tp-${x.k}" data-k="${x.k}" role="tabpanel">${x.html}</div>`).join('')}</div></div>`;
+}
+
 function listaDoDia(p) {
   const ts = lista(p);
   let h = '';
   if (D.data > D.hoje) h += `<p class="aviso">Este é o plano de amanhã.</p>`;
   h += blocoConfirmar(p);  // confirmação a menos de 24h: urgente, no topo
-  if (p.papel !== 'dono') h += blocoResponder(p, false);  // quem escreveu e espera resposta, ao vivo do Kommo
-  h += blocoEncerrar(p, ts);  // Carlos (10/12): "Antes de encerrar o dia" no topo
-  h += blocoAlertas(p);
+  h += blocoTrio(p, ts);  // Responder agora · Antes de encerrar · Em alerta, com o mesmo peso
   // agenda é dinâmica: vem ao vivo do Faccia a cada abertura e a cada 5 min, nunca do plano gravado
   if (p.id === 'deise') h += `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>`;
   h += GRUPOS.map(g => secao(p, g, ts)).join('');
@@ -834,18 +920,12 @@ function listaDoDia(p) {
   if (p.papel !== 'dono') h += blocoMandadas(p) + blocoVoltam(voltamDe(p), false);
   return h;
 }
-// Placar do dia (Carlos, 10/12): cada uma vê só o próprio, sem comparação. A aba do Carlos segue com a equipe toda.
-function placar(p) {
-  const ts = lista(p); if (!ts.length) return '';
-  const fim = diaEncerrado();
-  const fe = ts.filter(t => t.estado === 'feita').length, ad = ts.filter(t => t.estado === 'adiada').length, ab = ts.filter(aberta).length;
-  return `<section class="placar" aria-label="Seu dia"><h2>${p.id === D.eu.id ? 'Seu dia' : 'Dia da ' + esc(p.nome)}</h2><div class="cn"><i class="g">${fe}<small>feitas</small></i><i class="a">${ad}<small>adiadas</small></i><i class="${fim && ab ? 'r' : ''}">${ab}<small>${fim ? 'esquecidas' : ab === 1 ? 'falta' : 'faltam'}</small></i></div></section>`;
-}
 function telaEquipe(p) {
+  if (foco && foco.p === p.id) return telaFoco(p);
   const meu = p.id === D.eu.id;
-  let h = `<h1>${esc(meu ? (p.plano?.titulo || 'Bom dia, ' + p.nome) : p.nome)}</h1><p class="sub">${esc(frase(p))}</p>`;
+  let h = `<h1>${esc(meu ? (p.plano?.titulo || 'Bom dia, ' + p.nome) : p.nome)}</h1>${resumoTopo(p)}<p class="sub">${esc(frase(p))}</p>`;
   if (!meu) h += `<p class="ver">Você está vendo a lista da ${esc(p.nome)} como ela vê. Só ela marca.</p>`;
-  h += heroi(p) + contadores(p) + placar(p) + (meu ? IA_LINHA : '');
+  h += heroi(p) + (meu ? IA_LINHA : '');
   const np = pendDe(p).filter(t => t.atraso >= 0).length;
   h += abasHTML(vista, [['fazer', 'Fazer'], ['panorama', `Panorama${np ? ` <span class="nb">${np}</span>` : ''}`], ['mais', 'Mais']], 'vista');
   if (vista === 'fazer') h += listaDoDia(p);
@@ -898,6 +978,7 @@ function feitoHoje() {
   return `<ol class="linha">${ev.map(([t, p]) => `<li class="ev-${t.estado}"><time>${hora(t.marcado_em)}</time><div><b>${esc(p.nome)} ${t.estado === 'feita' ? 'fez' : 'adiou'}</b> ${esc(t.dados?.n || '')}${t.dados?.x ? ': ' + esc(t.dados.x.charAt(0).toLowerCase() + t.dados.x.slice(1)) : ''}${t.motivo ? `<span class="mot">${esc(t.motivo)}</span>` : ''}</div></li>`).join('')}</ol>`;
 }
 function telaCarlos(p) {
+  if (foco && foco.p === p.id) return telaFoco(p);
   const eq = D.pessoas.filter(x => x.papel === 'equipe');
   const al = eq.flatMap(x => atrasadas(x).map(t => [t, x]));
   const kv = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3 && !t.antiga).length;
@@ -909,7 +990,7 @@ function telaCarlos(p) {
   h += abasHTML(vistaC, [['avaliar', `Avaliar${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['equipe', 'Equipe'], ['meu', 'Meu dia'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
   if (vistaC === 'avaliar') h += filaCarlos();
   if (vistaC === 'equipe') h += chamadaFila() + cartas() + blocoResponder(p, true) + blocoVoltam(D.voltam || [], true) + resumoDia();
-  if (vistaC === 'meu') h += `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + contadores(p) + listaDoDia(p);
+  if (vistaC === 'meu') h += resumoTopo(p) + `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + listaDoDia(p);
   if (vistaC === 'clinica') {
     const av = avisosFaccia();
     if (av.length) h += `<section class="emalerta"><h2>Faccia hoje<span class="cont">${av.length}</span></h2>${av.map(a => `<div class="al al-${a.c}"><i></i><div><b>${esc(a.n)}</b><span>${esc(a.x)}</span></div></div>`).join('')}</section>`;
@@ -924,7 +1005,7 @@ function render() {
   const p = pessoa(aba);
   if (!p) return;
   $('app').innerHTML = p.papel === 'dono' ? telaCarlos(p) : telaEquipe(p);
-  $('dia').textContent = dataLonga(D.data);
+  $('dia').innerHTML = `${esc(dataLonga(D.data))} <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>`;
   document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {
     $('nav').hidden = false;
@@ -937,11 +1018,45 @@ function render() {
       return `<a href="#${x.id}" class="${x.id === aba ? 'on' : ''}"><b>${esc(x.nome)}</b>${s}</a>`;
     }).join('');
   }
+  renderGaveta();
+  document.body.classList.toggle('focando', !!foco);
   if (mudando && !adiando) { const i = $(mudCampo === 'm' && !mudValor ? 'mudm' : 'mudp'); if (i && document.activeElement !== i && !document.activeElement?.closest?.('.mudarf')) i.focus({ preventScroll: true }); }
   if (mandando) { const i = $('mandp'); if (i && document.activeElement !== i && !mandPorque) i.focus({ preventScroll: true }); }
   if (adiando) { const i = $('mot'); if (i && document.activeElement !== i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
 }
 const redesenhar = () => { const y = scrollY; render(); scrollTo(0, y); };
+
+// ---------- gaveta lateral (item 5, 10/12): adiar, mudar, desfazer e "por que mudou" abrem por cima da lista ----------
+// O formulário é o mesmo de antes (mesmas regras e campos); só deixa de empurrar a lista. A lista fica atrás, no lugar.
+function gavetaHTML() {
+  const id = adiando || mudando || desfazendo || mandando || vendoAj;
+  if (!id || !D) return '';
+  const [t, p] = acharV(id);
+  if (!t) return '';
+  let tit, corpo, fechar;
+  if (adiando === id) { tit = { adiar: 'Adiar', reagendar: 'Reagendar', nota: 'Criar nota' }[modoAdiar]; corpo = formAdiar(t, p); fechar = 'cancelar'; }
+  else if (mudando === id) { tit = 'Mudar a sugestão'; corpo = formMudar(t); fechar = 'mudar-cancelar'; }
+  else if (desfazendo === id) { tit = 'Desfazer'; corpo = formDesfazer(t, p); fechar = 'desfazer-cancelar'; }
+  else if (mandando === id) { tit = `Mandar para a ${QUEM[mandPara || destinos(p)[0]] || '…'}`; corpo = formMandar(t, p); fechar = 'mandar-cancelar'; }
+  else { tit = 'Por que mudou'; corpo = ajustesDetalhe(t); fechar = 'aj-fechar'; }
+  return `<div class="task gv" data-id="${id}"><div class="fh"><h2 id="gvh">${tit}</h2><button class="link" data-a="${fechar}">Fechar</button></div><div class="gv-n"><b>${esc(t.n)}</b>${t.x ? `<span>${esc(t.x)}</span>` : ''}</div>${corpo}</div>`;
+}
+function renderGaveta() {
+  const g = $('gav'), h = gavetaHTML();
+  if (h) {
+    g.innerHTML = h;
+    if (g.hidden) { g.hidden = false; $('veu').hidden = false; g.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); g.classList.add('on'); }); }
+    else { g.classList.add('on'); $('veu').classList.add('on'); }
+  } else if (!g.hidden) {
+    g.classList.remove('on');
+    if ($('iaf').hidden && $('folha').hidden && $('hist').hidden) $('veu').classList.remove('on');
+    setTimeout(() => { if (gavetaHTML()) return; g.hidden = true; g.innerHTML = ''; if (!algumaFolha()) $('veu').hidden = true; }, 260);
+  }
+}
+function fecharGaveta() {
+  adiando = mudando = desfazendo = vendoAj = mandando = null; mandPorque = ''; motivo = ''; mudValor = ''; mudPorque = ''; desPorque = '';
+  redesenhar();
+}
 
 function telaSemChave(msg) {
   $('app').innerHTML = `<h1>Plano do dia</h1><p class="sub">${esc(msg)}</p>`;
@@ -963,7 +1078,7 @@ async function carregar(silencioso) {
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
     if (primeira) { render(); restaurarTela(); carregarFontes(); return; }
-    if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'equipe'; adiando = mudando = desfazendo = mandando = null; render(); scrollTo(0, 0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
+    if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'equipe'; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); scrollTo(0, 0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
     if (mudou && mudou.n) { redesenhar(); destacar(mudou.ids); if (mudou.msg) toast(mudou.msg); }
@@ -1062,7 +1177,7 @@ async function carregarFontes() {
 }
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
-addEventListener('hashchange', () => { if (!D) return; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vista = 'fazer'; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (!D) return; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; render(); scrollTo(0, 0); });
 setInterval(() => { if (document.visibilityState === 'visible') carregar(true); }, CFG.atualizarSegundos * 1000);
 setInterval(() => { if (document.visibilityState === 'visible') carregarFontes(); }, 2 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
@@ -1070,6 +1185,13 @@ document.addEventListener('visibilitychange', () => {
   if (Date.now() - ultimaCarga > 5000) carregar(true);
   if (Date.now() - fontesEm > 2 * 60 * 1000) carregarFontes();
   conferirVersao();
+});
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-trio]'); if (!b) return;
+  trioSel = b.dataset.trio; trioToque = true;
+  const tr = b.closest('.trio'); tr.dataset.sel = trioSel;
+  for (const x of tr.querySelectorAll('[data-trio]')) x.setAttribute('aria-selected', x === b);
 });
 
 // ---------- marcar (com desfazer) ----------
@@ -1220,7 +1342,7 @@ document.addEventListener('click', e => {
   if (a === 'fechar') { fecharFolha(); return; }
   const tu = e.target.closest('[data-tema-ui]'); if (tu) { P.tema = tu.dataset.temaUi; salvarPrefs(); return; }
   const tx = e.target.closest('[data-texto]'); if (tx) { P.texto = Number(tx.dataset.texto); salvarPrefs(); return; }
-  if (e.target.id === 'veu') { if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else fecharFolha(); return; }
+  if (e.target.id === 'veu') { if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else fecharFolha(); return; }
   if (a === 'ia') { abrirIA(null); return; }
   if (a === 'ia-fechar') { fecharIA(); return; }
   if (a === 'ia-ir') { perguntarIA(false); return; }
@@ -1237,14 +1359,17 @@ document.addEventListener('click', e => {
   const pvi = e.target.closest('[data-pv-ir]'); if (pvi) { vista = 'panorama'; pv = pvi.dataset.pvIr; redesenhar(); document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); return; }
   const pb = e.target.closest('[data-pv]'); if (pb) { pv = pb.dataset.pv; redesenhar(); return; }
   const vai = e.target.closest('[data-vai]');
-  if (vai) { if (souDono() && aba === D.eu.id) vistaC = 'meu'; else vista = 'fazer'; const g = vai.dataset.vai; if (g === 'semana') abertos.add('semana'); redesenhar(); document.getElementById('g-' + g)?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (vai) { if (souDono() && aba === D.eu.id) vistaC = 'meu'; else vista = 'fazer'; const g = vai.dataset.vai; if (g === 'semana') abertos.add('semana'); if (TRIO.includes(g)) { trioSel = g; trioToque = true; } redesenhar(); document.getElementById('g-' + g)?.scrollIntoView({ behavior: 'smooth' }); return; }
   const cp = e.target.closest('[data-copia]'); if (cp) { copiar(cp, cp.closest('.body').querySelector('.msg')); return; }
+  if (a === 'foco-entrar') { const p = pessoa(aba); const h = e.target.closest('[data-hero]'); if (p) entrarFoco(p, Number(h?.dataset.hero) || 0); return; }
+  if (a === 'foco-prox') { andarFoco(1); return; }
+  if (a === 'foco-ant') { andarFoco(-1); return; }
+  if (a === 'foco-sair') { sairFoco(); return; }
   const hr = e.target.closest('[data-hero]');
   if (hr && a) {
     const id = Number(hr.dataset.hero);
     if (a === 'copiar-hero') { copiar(e.target.closest('button'), hr.querySelector('.hero-m')); return; }
     if (a === 'feito-hero') { mudar(id, 'feita'); return; }
-    if (a === 'abrir-hero') { if (souDono() && aba === D.eu.id) vistaC = 'meu'; else vista = 'fazer'; abertos.add(id); redesenhar(); document.querySelector(`.task[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   }
   const avb = e.target.closest('[data-aval]');
   if (avb) { const id = Number(avb.closest('[data-aj]').dataset.aj); if (avb.dataset.aval === 'nao') { reprovando = id; reprPorque = ''; redesenhar(); setTimeout(() => $('naop')?.focus({ preventScroll: true }), 30); } else avaliar(id, 'ok'); return; }
@@ -1258,28 +1383,30 @@ document.addEventListener('click', e => {
   if (a === 'copiar-se') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   if (a === 'ia-t') { abrirIA({ n: t.n, x: t.x, s: t.s, i: t.i }); return; }
   if (a === 'marcar' || a === 'desfazer') {
-    if (t.estado === 'feita' && (podeMarcar(p) || souDono())) { desfazendo = id; desPorque = ''; adiando = null; mudando = null; abertos.add(id); render(); setTimeout(() => $('desp')?.focus(), 50); return; }
-    if (a === 'marcar' && podeMarcar(p)) mudar(id, 'feita');
+    if (t.estado === 'feita' && (podeMarcar(p) || souDono())) { desfazendo = id; desPorque = ''; adiando = null; mudando = null; vendoAj = null; mandando = null; abertos.add(id); render(); setTimeout(() => $('desp')?.focus(), 50); return; }
+    if (a === 'marcar' && podeMarcar(p)) { mudar(id, 'feita'); seguirFoco(id); }
     return;
   }
   if (a === 'desfazer-cancelar') { desfazendo = null; desPorque = ''; render(); return; }
+  if (a === 'ver-aj') { vendoAj = id; adiando = mudando = desfazendo = mandando = null; render(); return; }
+  if (a === 'aj-fechar') { vendoAj = null; render(); return; }
   const dm = e.target.closest('[data-dmot]'); if (dm) { desPorque = dm.dataset.dmot; render(); return; }
   const vb = e.target.closest('[data-volta]'); if (vb) { voltaEm = Number(vb.dataset.volta); dataVolta = null; render(); return; }
   const mo = e.target.closest('[data-modo]'); if (mo) { modoAdiar = mo.dataset.modo; render(); return; }
   const pd = e.target.closest('[data-pend]'); if (pd) { pendAdiar = pd.dataset.pend === '1'; render(); return; }
   const mtv = e.target.closest('[data-mot]'); if (mtv) { motivo = mtv.dataset.mot; render(); return; }
-  if (a === 'adiar') { mandando = null; adiando = id; voltaEm = 1; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = ''; pendAdiar = true; sugAdiar = ''; motivo = PEDIU_TEMPO.test(`${t.s || ''} ${t.x || ''} ${t.i || ''}`) ? 'Pediu um tempo' : ''; abertos.add(id); render(); return; }
+  if (a === 'adiar') { adiando = id; mudando = desfazendo = vendoAj = mandando = null; voltaEm = 1; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = ''; pendAdiar = true; sugAdiar = ''; motivo = PEDIU_TEMPO.test(`${t.s || ''} ${t.x || ''} ${t.i || ''}`) ? 'Pediu um tempo' : ''; abertos.add(id); render(); return; }
   if (a === 'cancelar') { adiando = null; motivo = ''; render(); return; }
   if (a === 'hoje') { mudar(id, 'aberta'); return; }
-  if (a === 'mudar') { mudando = id; adiando = null; mandando = null; mudCampo = t.atraso ? 'm' : 'nivel'; mudValor = mudCampo === 'm' ? (t.m || '') : ''; mudPorque = ''; mudPedir = false; abertos.add(id); render(); return; }
+  if (a === 'mudar') { mudando = id; adiando = desfazendo = vendoAj = mandando = null; mudCampo = t.atraso ? 'm' : 'nivel'; mudValor = mudCampo === 'm' ? (t.m || '') : ''; mudPorque = ''; mudPedir = false; abertos.add(id); render(); return; }
   if (a === 'mudar-cancelar') { mudando = null; mudValor = ''; mudPorque = ''; render(); return; }
-  if (a === 'mandar') { mandando = id; mandPara = destinos(p)[0] || null; mandPorque = ''; adiando = null; mudando = null; abertos.add(id); render(); return; }
+  if (a === 'mandar') { mandando = id; mandPara = destinos(p)[0] || null; mandPorque = ''; adiando = mudando = desfazendo = vendoAj = null; abertos.add(id); render(); return; }
   if (a === 'mandar-cancelar') { mandando = null; mandPorque = ''; render(); return; }
   const mp = e.target.closest('[data-mpara]'); if (mp) { mandPara = mp.dataset.mpara; render(); return; }
   const mm = e.target.closest('[data-mandmot]'); if (mm) { mandPorque = mm.dataset.mandmot; render(); return; }
   const mc = e.target.closest('[data-mcampo]'); if (mc) { mudCampo = mc.dataset.mcampo; mudValor = mudCampo === 'm' ? (t.m || '') : ''; render(); return; }
   const mn = e.target.closest('[data-mnivel]'); if (mn) { mudValor = mn.dataset.mnivel; render(); return; }
-  if (e.target.closest('.adiar') || e.target.closest('.mudarf')) return;
+  if (e.target.closest('.adiar') || e.target.closest('.mudarf') || e.target.closest('.qa') || tk.classList.contains('gv')) return;
   if (e.target.closest('.row')) { tk.classList.toggle('open'); if (tk.classList.contains('open')) abertos.add(id); else abertos.delete(id); }
 });
 document.addEventListener('toggle', e => {
@@ -1287,7 +1414,7 @@ document.addEventListener('toggle', e => {
   if (d.open) abertos.add(d.dataset.det); else abertos.delete(d.dataset.det);
 }, true);
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); }
+  if (e.key === 'Escape') { if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); }
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'iaq') perguntarIA(false);
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.al[data-vista]')) { e.preventDefault(); e.target.click(); }
 });
@@ -1337,6 +1464,7 @@ document.addEventListener('submit', e => {
   const modo = modoAdiar, pend = modo !== 'adiar' ? pendAdiar : null;
   adiando = null; motivo = ''; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = ''; pendAdiar = true; sugAdiar = '';
   mudar(id, 'adiada', m, false, v, nt, modo, pend);
+  seguirFoco(id);
 });
 
 // ---------- lembretes no celular (9h e 15h) ----------
