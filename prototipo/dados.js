@@ -10,7 +10,7 @@ window.DEMO = {
         unidade: 'leads novas',
         objetivo: 'Responder todas até 9h e agendar 1 primeira consulta paga.',
       },
-      dica: { t: 'Preço só depois do valor', no: '“O preenchimento sai a partir de R$ …”, logo na primeira resposta', yes: 'Primeiro pergunte se ela já fez harmonização, mande casos do mesmo tratamento e crie valor. Só então passe o valor oficial.' },
+      dica: { t: 'Valor por mensagem, do jeito certo', no: '“O preenchimento sai R$ …”, seco, logo na primeira resposta', yes: 'Explique o que a consulta entrega, passe uma faixa dizendo que varia muito e deixe a palavra final com a Dra. Kamila.' },
       tarefas: [
         { id: 1, nivel: 'agora', n: 'Juliana', casa: 'Pituba', x: 'Lead nova, escreveu às 9h12', prazo: 'até 9h27',
           tags: [['Instagram patrocinado', 'lil'], ['Preenchimento labial', 'brn']],
@@ -21,7 +21,7 @@ window.DEMO = {
             ['Cuidado', 'Juliana, antes de pensar em quantidade, a Dra. Kamila pensa em você 🌷\nQuer saber o que ela avalia na primeira conversa?'],
             ['Prova', 'Juliana, a maioria das nossas pacientes chegou com a mesma dúvida 🌷\nPosso te mostrar como a Dra. Kamila decide o que fica natural em cada rosto?'],
           ],
-          se: [['Quanto custa?', 'Juliana, quero te passar o valor certinho, e antes preciso entender o seu momento. Me conta: como foi a sua experiência com harmonização até hoje?'],
+          se: [['Quanto custa?', 'Juliana, te passo os valores, sim. Antes, quero que você saiba o que é a consulta: 1h30 com a Dra. Kamila, análise completa do rosto, fotos e um plano feito só para você. O que você mais gostaria de entender nesse dia?'],
                ['Só estou pesquisando.', 'Fique à vontade 🌷 O que mais você quer entender antes de decidir?']] },
         { id: 2, nivel: 'agora', n: 'Patrícia', x: 'Pagou a consulta ontem e ainda não tem data', prazo: 'até 11h',
           tags: [['Pagou', 'grn'], ['Bio do Instagram', 'lil']],
@@ -164,7 +164,7 @@ window.DEMO = {
   // Salesbot e origens (só leitura, para o Carlos).
   salesbot: [
     { x: 'Quem chega às 8h21 lê “no próximo dia útil” e some. Sugestão: trocar a frase por um horário de retorno.', onde: 'Bot de entrada' },
-    { x: '6 de 22 conversas param na etapa de preço, sem resposta. Sugestão: passar o valor só depois de perguntar se já fez harmonização e mandar casos do mesmo tratamento.', onde: 'Etapa “Orçamento”' },
+    { x: '6 de 22 conversas param na etapa de preço, sem resposta. Sugestão: antes do valor, explicar o que a consulta entrega; depois passar uma faixa variável e deixar a palavra final com a Dra. Kamila.', onde: 'Etapa “Orçamento”' },
   ],
   origens: [
     { o: 'WhatsApp', leads: 18, t: '22 min', conv: '31%' },
@@ -247,7 +247,7 @@ window.DEMO = {
   // Textos finais virão dos scripts oficiais aprovados pelo Carlos. Medicina (dor, pós) a validar com a Dra. Kamila.
   respostas: [
     { tema: 'Valor', itens: [
-      ['Quanto custa?', '[nome], quero te passar o valor certinho, e antes preciso entender o seu momento. Me conta: como foi a sua experiência com harmonização até hoje?'],
+      ['Quanto custa?', '[nome], te passo os valores, sim. Antes, quero que você saiba o que é a consulta: 1h30 com a Dra. Kamila, análise completa do rosto, fotos e um plano feito só para você. O que você mais gostaria de entender nesse dia?'],
       ['Achei caro.', 'Entendo 🌷 O que você mais quer garantir no resultado? Assim te explico o que está incluído.'],
       ['Achei caro (com gancho).', 'Entendo, [nome]. Você mencionou [o que ela busca]. É isso que a gente quer garantir no seu caso. O que você gostaria de ver na consulta sobre isso?'],
       ['Não tenho condição agora.', 'Entendo 🌷 Não precisa decidir hoje. Vou ver com a equipe as opções de pagamento e te mostro. Quando você prefere que eu retorne?'],
@@ -269,7 +269,7 @@ window.DEMO = {
     ] },
     { tema: 'Dúvidas', itens: [
       ['Vocês atendem homens?', 'Atendemos sim 🌷 Me conta o que está incomodando você nesse momento?'],
-      ['Preciso saber o valor aproximado para ver se consigo.', 'Claro, você quer saber se cabe antes de sair de casa 🌷 Já te passo o valor do procedimento. Antes, me conta: como foi a sua experiência com harmonização até hoje?'],
+      ['Preciso saber o valor aproximado para ver se consigo.', 'Claro, você quer ter uma noção antes de sair de casa 🌷 Os planos costumam ficar entre [valor menor] e [valor maior], e variam muito de um rosto para outro. Só a Dra. Kamila, olhando você, dá o valor certo. Qual horário fica melhor para você?'],
     ] },
     { tema: 'Agenda', itens: [
       ['Não tenho tempo agora.', 'Sem problema. Em que semana fica mais tranquilo para você? Eu guardo o horário.'],

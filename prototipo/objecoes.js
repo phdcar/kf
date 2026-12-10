@@ -1,23 +1,23 @@
 // Saídas prontas para as objeções das pacientes (Clínica KF).
 // Mesmo formato da resposta do "Pergunte à IA": conduta, abordagens (nome, base, mensagem), recomendada, porque, nao_diga, proximo_passo.
 // [Nome] vira o primeiro nome da paciente quando há uma paciente no contexto. [dia A], [dia B] e [hora] são horários livres reais do Faccia.
-// Base: regras do manual (preço só depois do empilhamento de valor, consulta de R$ 300 paga antes e sem abatimento, sem "taxa"),
+// Base: regras do manual (valor por mensagem só depois de explicar a consulta, em faixa variável, palavra final da Dra. Kamila; consulta de R$ 300 paga antes e sem abatimento, sem "taxa"),
 // arquivo 03-objecoes-respostas-kf (29/11) e as referências do Pergunte à IA. Textos revisados com a Humanizer.
 window.OBJECOES = [
   // ---------- Valor ----------
   {
     id: 'preco', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Quanto custa?',
-    falas: ['quanto custa', 'quanto fica', 'qual o valor', 'qual valor', 'preco', 'preço', 'quanto e o', 'quanto é o', 'valor do'],
-    conduta: 'O valor vai por mensagem, mas só depois do empilhamento de valor, nesta ordem: perguntar se ela já fez harmonização, mandar fotos de casos do mesmo tratamento, criar valor emocional e só então passar o valor oficial do procedimento. Nunca um número de cabeça para o plano: quem define o plano é a Dra. Kamila, na consulta.',
+    falas: ['quanto custa', 'quanto fica', 'qual o valor', 'qual valor', 'preco', 'preço', 'quanto e o', 'quanto é o', 'valor do', 'valor aproximado', 'media de valor', 'média de valor'],
+    conduta: 'O valor vai por mensagem, em três passos. Primeiro explique com clareza tudo o que a consulta com a Dra. Kamila entrega. Depois passe uma faixa de investimento, dizendo que ela varia muito de um rosto para outro. Por fim, deixe claro que só a Dra. Kamila dá a palavra final. A ideia é que a própria paciente conclua que sem a consulta não adianta.',
     abordagens: [
-      { nome: 'Momento dela', base: 'Passo 1 · SPIN: situação', mensagem: '[Nome], quero te passar o valor certinho, e antes preciso entender o seu momento. Me conta: como foi a sua experiência com harmonização até hoje?' },
-      { nome: 'Casos e emoção', base: 'Passo 2 · Cialdini: prova social com casos reais', mensagem: '[Nome], separei casos de pacientes que fizeram esse mesmo tratamento e autorizaram a imagem. Repara como o rosto continua sendo delas. Qual desses mais se parece com o que você imagina para você?' },
-      { nome: 'Valor', base: 'Passo 3 · Regra KF de 09/12: preço depois do valor', mensagem: '[Nome], o [procedimento] é [valor oficial]. O plano completo a Dra. Kamila monta na consulta, olhando o seu rosto, e ele pode mudar. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
+      { nome: 'O que a consulta entrega', base: 'Passo 1 · Dixon e Toman: mostrar o que ela recebe', mensagem: '[Nome], te passo os valores, sim. Antes, quero que você saiba o que é a consulta: 1h30 com a Dra. Kamila, análise completa do rosto, fotos e um plano feito só para você. O que você mais gostaria de entender nesse dia?' },
+      { nome: 'Faixa variável', base: 'Passo 2 · regra do Carlos: noção de investimento', mensagem: '[Nome], para você ter uma noção, os planos costumam ficar entre [valor menor] e [valor maior]. Varia muito: tem quem imagina pouco e precisa de mais, e quem imagina muito e precisa de menos. Como você imagina o seu?' },
+      { nome: 'Palavra da Dra.', base: 'Passo 3 · Entrevista motivacional: ela conclui sozinha', mensagem: '[Nome], por isso eu não te dou um número fechado. Só a Dra. Kamila, olhando o seu rosto, sabe o que vai fazer diferença para você. Qual horário fica melhor, [dia A] ou [dia B]?' },
     ],
     recomendada: 0,
-    porque: 'Ela quer saber se pode pagar antes de sair de casa e atravessar a cidade, e por isso o valor precisa vir. Dito antes dos casos e da emoção, ele vira só um número para comparar. Mande os três passos em ordem, um de cada vez.',
-    nao_diga: ['O valor seco, logo na primeira resposta', 'Um número de cabeça para o plano todo (ex.: "fica uns 8 mil")', 'Valor de um procedimento que ela ainda não sabe se precisa'],
-    proximo_passo: 'Use só o valor oficial do procedimento. Registre no Kommo o que ela respondeu em cada passo.',
+    porque: 'Ela quer ter noção do investimento antes de sair de casa, e a faixa responde isso. Como a faixa varia muito, ela mesma percebe que o valor real só aparece na consulta. Mande os três passos em ordem, um de cada vez.',
+    nao_diga: ['"Não passamos valor por mensagem"', 'Um valor fechado, como se fosse o final', 'A faixa antes de explicar a consulta'],
+    proximo_passo: 'Use só as faixas aprovadas pelo Carlos. Registre no Kommo o que ela respondeu em cada passo.',
   },
   {
     id: 'caro', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Achei caro',
