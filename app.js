@@ -715,6 +715,36 @@ document.addEventListener('submit', e => {
   mudar(id, 'adiada', m);
 });
 
+// ---------- lembretes no celular (9h e 15h) ----------
+const ehIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+let swReg = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; estadoLembrete(); }).catch(() => {});
+async function estadoLembrete(txt) {
+  const bt = $('lembrete'), d = $('lembrete-d'); if (!bt) return;
+  const pode = 'PushManager' in window && 'Notification' in window && swReg;
+  if (!pode) { bt.hidden = true; d.textContent = ehIOS && !instalado ? 'No iPhone: toque em Compartilhar e "Adicionar à Tela de Início", abra o Plano KF por lá e volte aqui.' : 'Este navegador não recebe lembretes.'; return; }
+  const sub = await swReg.pushManager.getSubscription();
+  bt.hidden = false; bt.textContent = sub ? 'Desligar lembretes' : 'Ativar lembretes'; bt.dataset.on = sub ? '1' : '';
+  d.textContent = txt || (sub ? 'Ligado neste aparelho: às 9h e às 15h, um aviso com o que falta de hoje.' : Notification.permission === 'denied' ? 'Os avisos estão bloqueados nas configurações do navegador para este site.' : 'Às 9h e às 15h, um aviso com o que falta de hoje.');
+}
+document.addEventListener('click', async e => {
+  if (e.target.id !== 'lembrete' || !swReg) return;
+  const bt = e.target; bt.disabled = true;
+  try {
+    let sub = await swReg.pushManager.getSubscription();
+    if (bt.dataset.on) { if (sub) { await rpc('tarefas_push', { p_chave: chave, p_sub: sub.toJSON(), p_ativo: false }).catch(() => {}); await sub.unsubscribe(); } await estadoLembrete('Lembretes desligados neste aparelho.'); }
+    else {
+      if (await Notification.requestPermission() !== 'granted') { await estadoLembrete('Sem permissão para avisos. Libere nas configurações do navegador.'); return; }
+      sub = sub || await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(CFG.vapid) });
+      await rpc('tarefas_push', { p_chave: chave, p_sub: sub.toJSON(), p_ativo: true });
+      await estadoLembrete('Pronto. Às 9h e às 15h chega o aviso neste aparelho.');
+    }
+  } catch (x) { await estadoLembrete('Não consegui ligar agora. Tente de novo mais tarde.'); }
+  finally { bt.disabled = false; }
+});
+
 aplicarPrefs();
 carregar();
 }
