@@ -30,6 +30,9 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   90 dias, em todas as listas, com quem, a hora e o porquê (e a avaliação do Carlos). De lá, "Abrir no Kommo".
   SQL: `supabase/migracao-historico.sql`.
 
+- **Aviso quando a combinada volta**: no lembrete das 9h, quem tem tarefa adiada ou reagendada voltando hoje recebe
+  um aviso à parte ("Voltam hoje · 2", com o nome abreviado e o porquê). SQL: `supabase/migracao-aviso.sql`.
+
 ## Privacidade
 Este repositório é público e **não contém dado de paciente**. As tarefas ficam no Supabase, num schema
 separado (`tarefas`) que a API não expõe. A página só chama `tarefas_abrir` e `tarefas_marcar`, e as duas
