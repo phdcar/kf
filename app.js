@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 33;
+const VERSAO = 34;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -136,7 +136,12 @@ const pessoa = id => D.pessoas.find(p => p.id === id);
 const souDono = () => D.eu.papel === 'dono';
 const podeMarcar = p => p.id === D.eu.id;
 // nome de pessoa com a inicial maiúscula em cada palavra, menos de, da, do, das, dos, e (Carlos, 10/12)
-const PARTICULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'di', 'du', 'del', 'van', 'von']);
+// REGRA DA CASA (Carlos, 10/12): todo nome de pessoa com a primeira letra de cada palavra maiúscula e o resto minúsculo;
+// de, da, do, das, dos, e sempre minúsculos. A mesma regra está no servidor (kf-tarefas) e no banco (tarefas.nome_bonito).
+const PARTICULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+// cartão de paciente do plano: marcado com pac, ligado a um lead ou no formato "Nome S."
+const NOME_INICIAL = /^[\p{L}'’-]+( [\p{L}'’-]+)* \p{L}\.$/u;
+const ehNome = d => !!(d && d.n && (d.pac || d.lead || NOME_INICIAL.test(String(d.n).trim())));
 function nomeBonito(n) {
   const s = String(n || '').trim().replace(/\s+/g, ' ');
   if (!s) return s;
@@ -147,7 +152,7 @@ function nomeBonito(n) {
   }).join(' ');
 }
 function vis(t, p) {
-  const d0 = t.dados || {}, d = t.lead || d0.lead ? { ...d0, n: nomeBonito(d0.n) } : d0;
+  const d0 = t.dados || {}, d = t.lead || ehNome(d0) ? { ...d0, n: nomeBonito(d0.n) } : d0;
   const g = (p.plano?.grupos || []).find(x => x.id === t.grupo) || {};
   const atraso = t.atrasada_de && !d.combinado ? Math.max(1, difDias(D.data, t.atrasada_de)) : 0;
   const nivelSug = d.nivel || NIVEL_COR[g.c] || 'hoje';
