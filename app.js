@@ -204,7 +204,7 @@ function pendDe(p) {
 }
 function alertasDe(p) {
   const al = [...(p.plano?.alertas || [])];
-  const velhas = pendDe(p).filter(t => t.atraso >= 3).sort((a, b) => b.atraso - a.atraso);
+  const velhas = pendDe(p).filter(t => t.atraso >= 3 && !t.antiga).sort((a, b) => b.atraso - a.atraso);
   if (velhas.length) al.push({ c: 'red', n: `${velhas.length} pendência${velhas.length > 1 ? 's' : ''} do Kommo parada${velhas.length > 1 ? 's' : ''} há 3 dias ou mais`, x: velhas.slice(0, 3).map(t => t.lead ? t.lead.nome : t.texto).join(', ') + (velhas.length > 3 ? ' e outras. Veja no Panorama.' : '.'), go: 'panorama' });
   return al;
 }
@@ -283,6 +283,8 @@ function listaDoDia(p) {
   let h = '';
   if (D.data > D.hoje) h += `<p class="aviso">Este é o plano de amanhã.</p>`;
   h += blocoAlertas(p);
+  // agenda é dinâmica: vem ao vivo do Faccia a cada abertura e a cada 5 min, nunca do plano gravado
+  if (p.id === 'deise') h += `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>`;
   h += GRUPOS.map(g => secao(p, g, ts)).join('');
   h += blocoEncerrar(p, ts);
   if (!ts.length) h += '<p class="vazio">O plano deste dia ainda não foi gravado.</p>';
@@ -322,7 +324,7 @@ function feitoHoje() {
 function telaCarlos(p) {
   const eq = D.pessoas.filter(x => x.papel === 'equipe');
   const al = eq.flatMap(x => atrasadas(x).map(t => [t, x]));
-  const kv = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3).length;
+  const kv = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3 && !t.antiga).length;
   const primeiro = al[0];
   let h = `<h1>Ao vivo</h1><p class="sub">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${kv ? ` ${kv} pendência${kv > 1 ? 's' : ''} do Kommo parada${kv > 1 ? 's' : ''} há 3 dias ou mais.` : ''}</p>`;
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no panorama</button>` : ''}</div></article>`;

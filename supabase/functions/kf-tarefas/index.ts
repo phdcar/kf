@@ -95,7 +95,15 @@ async function agenda() {
 async function kommo(path: string) {
   const tk = env('KOMMO_TOKEN').trim().replace(/^bearer\s+/i, '').replace(/^["']|["']$/g, '');
   if (!tk) throw new Error('sem KOMMO_TOKEN');
-  const r = await fetch(KOMMO + path, { headers: { Authorization: `Bearer ${tk}`, Accept: 'application/json' } });
+  const h = { Authorization: `Bearer ${tk}`, Accept: 'application/json' };
+  let r = await fetch(KOMMO + path, { headers: h });
+  if (r.status === 401) {
+    // o token traz o domínio de API da conta; tenta por ele antes de desistir
+    let api = '';
+    try { const b = tk.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); api = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))).api_domain || ''; } catch { /* */ }
+    const corpo = (await r.text()).slice(0, 200);
+    if (api) { const r2 = await fetch(`https://${api}${path}`, { headers: h }); if (r2.status !== 401) r = r2; else console.error('kf-tarefas kommo 401', corpo, '| via api:', (await r2.text()).slice(0, 200)); }
+  }
   if (r.status === 204) return null;
   if (r.status === 401) {
     // diagnóstico sem expor o token: validade e domínio gravados no próprio token
@@ -143,10 +151,22 @@ async function pendencias() {
       prazo: prazo ? new Date(prazo).toISOString() : null, dia: prazo ? ymd(prazo) : null, atraso,
       lead: l ? { id: l.id, nome: nomeBonito(l.name || '') || `Lead ${l.id}`, funil: f?.nome || '', etapa: f?.etapas.get(l.status_id) || '' } : null,
       url: l ? `${KOMMO}/leads/detail/${l.id}` : null,
-      dono,
+      dono, fechado: l ? (l.status_id === 142 || l.status_id === 143) : false,
     };
   });
-  return { itens, em: agora };
+  // Contar pacientes, não tarefas: uma por lead (a mais atrasada), sem lead fechado
+  // e sem tarefa para depois de 7 dias. Atrasada há mais de 30 dias = antiga (não entra no alerta).
+  const limite = addDia(ymd(agora), 7);
+  const porLead = new Map<string, any>();
+  for (const t of itens) {
+    if (t.fechado || (t.dia && t.dia > limite)) continue;
+    const k = t.lead ? 'L' + t.lead.id : 'T' + t.id;
+    const o = porLead.get(k);
+    if (!o) porLead.set(k, { ...t, n: 1 });
+    else { o.n++; if (t.atraso > o.atraso) porLead.set(k, { ...t, n: o.n }); }
+  }
+  const unicos = [...porLead.values()].map(({ fechado, ...t }) => ({ ...t, antiga: t.atraso > 30 }));
+  return { itens: unicos, tarefas: itens.length, em: agora };
 }
 
 // ---------- Pergunte à IA ----------
@@ -230,7 +250,7 @@ Deno.serve(async (req: Request) => {
     if (!eu) return json({ erro: 'acesso negado' }, 403);
 
     if (q.acao === 'fontes') {
-      const [ag, pe] = await Promise.allSettled([comCache('faccia-agenda', TTL, agenda), comCache('kommo-pendencias', TTL, pendencias)]);
+      const [ag, pe] = await Promise.allSettled([comCache('faccia-agenda', TTL, agenda), comCache('kommo-pend-v2', TTL, pendencias)]);
       const out: any = {};
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
       if (pe.status === 'fulfilled') {
