@@ -95,7 +95,15 @@ async function agenda() {
 async function kommo(path: string) {
   const tk = env('KOMMO_TOKEN').trim().replace(/^bearer\s+/i, '').replace(/^["']|["']$/g, '');
   if (!tk) throw new Error('sem KOMMO_TOKEN');
-  const r = await fetch(KOMMO + path, { headers: { Authorization: `Bearer ${tk}`, Accept: 'application/json' } });
+  const h = { Authorization: `Bearer ${tk}`, Accept: 'application/json' };
+  let r = await fetch(KOMMO + path, { headers: h });
+  if (r.status === 401) {
+    // o token traz o domínio de API da conta; tenta por ele antes de desistir
+    let api = '';
+    try { const b = tk.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); api = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))).api_domain || ''; } catch { /* */ }
+    const corpo = (await r.text()).slice(0, 200);
+    if (api) { const r2 = await fetch(`https://${api}${path}`, { headers: h }); if (r2.status !== 401) r = r2; else console.error('kf-tarefas kommo 401', corpo, '| via api:', (await r2.text()).slice(0, 200)); }
+  }
   if (r.status === 204) return null;
   if (r.status === 401) {
     // diagnóstico sem expor o token: validade e domínio gravados no próprio token
