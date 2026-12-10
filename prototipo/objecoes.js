@@ -12,7 +12,7 @@ window.OBJECOES = [
     abordagens: [
       { nome: 'Acolher', base: 'Voss: rotular a emoção', mensagem: '[Nome], parece que você quer saber se cabe no seu planejamento antes de vir, e isso é cuidado com você. Cada rosto pede um plano próprio. O que você mais gostaria de ver de diferente no espelho?' },
       { nome: 'Valor', base: 'SPIN: problema dito por ela', mensagem: '[Nome], qualquer número agora seria um palpite, e eu prefiro te dar clareza. A Dra. monta o plano com você na consulta, e ele pode ser feito por etapas. O que mais te incomoda hoje quando você se olha?' },
-      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], o valor do tratamento só sai depois que a Dra. avalia o seu rosto, porque cada plano é feito para a pessoa. A consulta é o primeiro passo. Qual período fica melhor para você, manhã ou tarde?' },
+      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], a Dra. define o valor do tratamento depois de conhecer o seu rosto, porque cada plano é feito para a pessoa. A consulta é o primeiro passo. Qual período fica melhor para você, manhã ou tarde?' },
     ],
     recomendada: 0,
     porque: 'Quem pergunta o preço quer saber se cabe. Dar nome a isso tira a defesa e abre espaço para ela contar a queixa, que é o que leva à consulta.',
@@ -40,7 +40,7 @@ window.OBJECOES = [
     abordagens: [
       { nome: 'Valor', base: 'Dixon e Toman: mostrar o que ela recebe', mensagem: '[Nome], aqui a Dra. reserva 1h30 só para você, com análise completa do rosto, fotos e um plano feito para o que você quer mudar. O que te fez procurar a Dra. agora?' },
       { nome: 'Acolher', base: 'Voss: antecipar o que ela pensa', mensagem: '[Nome], talvez pareça estranho pagar antes de conhecer a Dra. O horário fica exclusivo seu, por isso a reserva é antecipada. O que você gostaria de saber sobre a consulta para se sentir segura?' },
-      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], a consulta é R$ 300 e não abate do tratamento: é um atendimento completo à parte. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
+      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], o valor da consulta é R$ 300, e ela é um atendimento completo, à parte do tratamento. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
     ],
     recomendada: 0,
     porque: 'Quem esperava avaliação grátis ainda não sabe o que a consulta entrega. Falar das 1h30, das fotos e do plano antes do valor muda a comparação.',
@@ -122,7 +122,7 @@ window.OBJECOES = [
     conduta: 'Três horas depois, uma mensagem leve com o Pix. No dia seguinte, fale de outra paciente querendo o horário só se for verdade.',
     abordagens: [
       { nome: 'Acolher', base: 'Dixon e Toman: poupar esforço', mensagem: '[Nome], ficou alguma dúvida sobre a consulta ou o pagamento? Te deixo o Pix logo abaixo para facilitar. Como você prefere seguir?' },
-      { nome: 'Firme', base: 'Cialdini: escassez, só se for real', mensagem: '[Nome], consegui segurar sua vaga até agora, mas tem outra paciente querendo esse horário. Como você prefere seguir?' },
+      { nome: 'Firme', base: 'Cialdini: escassez, só se for real', mensagem: '[Nome], estou guardando a sua vaga com carinho, e tenho outra paciente interessada nesse horário. Como você prefere seguir?' },
     ],
     recomendada: 0,
     porque: 'Muitas vezes ela só esqueceu ou travou no pagamento. Deixar o Pix pronto resolve sem cobrança.',
@@ -235,7 +235,7 @@ window.OBJECOES = [
     abordagens: [
       { nome: 'Acolher', base: 'Entrevista motivacional: afirmação', mensagem: '[Nome], que bom que você pesquisa antes, é o seu rosto. O que é mais importante para você na hora de escolher quem vai cuidar dele?' },
       { nome: 'Valor', base: 'Cialdini: prova social', mensagem: '[Nome], pesquisar ajuda a decidir com segurança. Vou te mandar o relato de pacientes com a mesma queixa que a sua. O que mais pesa na sua escolha?' },
-      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], eu não comento o trabalho de outros profissionais, e o valor do plano só a Dra. define depois de te avaliar. O que você gostaria de saber sobre a forma como ela trabalha?' },
+      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], cada profissional tem o seu jeito de trabalhar, e o plano da Dra. só fica claro depois que ela te avalia. O que você gostaria de saber sobre a forma como ela cuida das pacientes?' },
     ],
     recomendada: 0,
     porque: 'Sem o plano, ela compara preços de coisas diferentes. Perguntar o critério dela leva a conversa para o que ela valoriza.',
