@@ -184,7 +184,7 @@ function linhaTempo(l) {
   let h = `<div class="cn hist-cn"><i class="g">${fe}<small>feitas</small></i><i class="a">${ad}<small>adiadas</small></i><i>${mu}<small>mudanças</small></i>${de ? `<i class="r">${de}<small>desfeitas</small></i>` : ''}</div>`;
   for (const t of l) {
     const itens = [];
-    itens.push({ em: null, c: 'base', h: t.combinado ? 'Voltou no dia combinado' : t.atrasada ? 'Veio atrasada do dia anterior' : 'Entrou no plano', d: t.x || '' });
+    itens.push({ em: null, c: 'base', h: t.combinado ? 'Voltou no dia combinado' : t.atrasada ? 'Veio atrasada do dia anterior' : 'Entrou no plano', d: '', x: t.x || '' });
     const agenda = t.ajustes.filter(a => a.campo === 'agenda');
     for (const e of t.eventos) {
       if (e.estado === 'adiada' && agenda.some(a => Math.abs(Date.parse(a.em) - Date.parse(e.em)) < 5000)) continue;
@@ -411,6 +411,10 @@ function heroi(p) {
   const cf = CONFIRMA.includes(p.id) && !atrasadas(p).length ? aConfirmar() : [];
   if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><button class="copy" data-a="copiar-hero">Copiar mensagem</button>${ehPaciente(a.p) ? `<button class="ghost" data-kommo="${esc(a.p)}">Abrir no Kommo</button>` : ''}<button class="link" data-vai="confirmar">Ver todas</button></div></article>`; }
   const pr = proxima(p);
+  // plano feito, mas o Kommo mostra paciente esperando resposta: o dia não acabou (Carlos, 10/12)
+  const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
+  if (!pr && !esp.length && kh.length) return `<article class="hero"><span class="hero-k">Plano feito · falta o Kommo de hoje</span><h3>${kh.length} ${kh.length > 1 ? 'tarefas do Kommo vencem' : 'tarefa do Kommo vence'} hoje</h3><p class="hero-x">${esc(kh.slice(0, 3).map(t => t.lead?.nome || t.texto).filter(Boolean).join(', '))}${kh.length > 3 ? ' e outras' : ''}.</p><div class="hero-a"><button class="copy" data-pv-ir="hoje">Ver no Panorama</button></div></article>`;
+  if (!pr && esp.length) return `<article class="hero urg"><span class="hero-k">Plano feito · falta responder</span><h3>${esp.length} ${esp.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta</h3><p class="hero-x">${esc(esp.slice(0, 3).map(x => x.nome).filter(Boolean).join(', '))}${esp.length > 3 ? ' e outras' : ''}. Escreveram e ainda não tiveram resposta no Kommo.</p><div class="hero-a"><button class="copy" data-vai="responder">Ver quem é</button></div></article>`;
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
   const [t, g] = pr, m = t.m || '';
   const at = t.atraso ? quando(t.atraso) : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
@@ -421,7 +425,7 @@ function heroi(p) {
 function frase(p) {
   const at = atrasadas(p).length, f = faltam(p).length;
   if (at) return `${at === 1 ? 'Uma coisa espera' : at + ' coisas esperam'} desde ontem ou antes. Comece por ${at === 1 ? 'ela' : 'elas'}.`;
-  if (p.tarefas.length && !f) return `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
+  if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
   return p.plano?.sub || '';
 }
 
@@ -448,6 +452,21 @@ function blocoEncerrar(p, ts) {
 const ETAPA_POOL = /^(resgate.*|ctt\s*\d*|inativo|ativo|base|alunos|empresas|contatos internos|ultima chance|última chance|negocia[cç][aã]o futura|paciente modelo)$/i;
 const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); return p.papel === 'dono' ? it : it.filter(t => t.dono === p.id); };
 const linkLead = x => x.id ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome);
+// ---------- responder agora (Carlos, 10/12: "entrou lead, tem que estar vivo") ----------
+// Quem mandou mensagem no Kommo e ainda não teve resposta, do mais recente ao mais antigo. Atualiza a cada 2 minutos.
+const esperandoDe = p => [...sinaisDe(p, 'aguardando'), ...sinaisDe(p, 'semRetorno')];
+// tarefas do Kommo que vencem hoje (da própria pessoa): também impedem o "tudo resolvido"
+const kommoHoje = p => p.papel === 'dono' ? [] : pendDe(p).filter(t => t.atraso === 0);
+const aindaVivo = p => esperandoDe(p).length + kommoHoje(p).length;
+const idadeEsp = x => x.minutos != null && x.minutos < 60 ? `${Math.max(1, x.minutos)} min` : `${x.horas}h`;
+function blocoResponder(p, comDono) {
+  const it = esperandoDe(p);
+  if (!it.length) return '';
+  const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
+  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60; return `<div class="pz"><div class="pz-r pz-s"><span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span><div><div class="pz-n"><b>${linkLead(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}</div></div></div></div>`; }).join('');
+  const em = F?.sinais?.em ? `Kommo às ${hora(F.sinais.em)}.` : '';
+  return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}${it.length > 15 ? `<p class="nota-f">E mais ${it.length - 15}.</p>` : ''}</section>`;
+}
 function blocoSinais(p) {
   if (!F?.sinais) return '';
   const comDono = p.papel === 'dono';
@@ -476,8 +495,7 @@ function avisosFaccia() {
 function alertasDe(p) {
   const al = [...(p.plano?.alertas || [])];
   if (CONFIRMA.includes(p.id)) al.push(...avisosFaccia());
-  const sr = sinaisDe(p, 'semRetorno');
-  if (sr.length) al.push({ c: 'red', n: `${sr.length} ${sr.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta há 2h ou mais`, x: sr.slice(0, 3).map(x => x.nome).join(', ') + (sr.length > 3 ? ' e outras. Veja no Panorama.' : '.'), go: 'panorama' });
+  // quem espera resposta tem bloco próprio, ao vivo ("Responder agora")
   const velhas = pendDe(p).filter(t => t.atraso >= 3 && !t.antiga).sort((a, b) => b.atraso - a.atraso);
   if (velhas.length) al.push({ c: 'red', n: `${velhas.length} pendência${velhas.length > 1 ? 's' : ''} do Kommo parada${velhas.length > 1 ? 's' : ''} há 3 dias ou mais`, x: (() => { const nm = velhas.map(t => t.lead ? t.lead.nome : '').filter(n => n && !/^(auto)?lead[: #]/i.test(n)); return nm.length ? nm.slice(0, 3).join(', ') + (velhas.length > 3 ? ' e outras. Veja no Panorama.' : '.') : 'Veja quem está esperando no Panorama.'; })(), go: 'panorama' });
   return al;
@@ -574,6 +592,7 @@ function listaDoDia(p) {
   let h = '';
   if (D.data > D.hoje) h += `<p class="aviso">Este é o plano de amanhã.</p>`;
   h += blocoConfirmar(p);  // confirmação a menos de 24h: urgente, no topo
+  if (p.papel !== 'dono') h += blocoResponder(p, false);  // quem escreveu e espera resposta, ao vivo do Kommo
   h += blocoEncerrar(p, ts);  // Carlos (10/12): "Antes de encerrar o dia" no topo
   h += blocoAlertas(p);
   // agenda é dinâmica: vem ao vivo do Faccia a cada abertura e a cada 5 min, nunca do plano gravado
@@ -657,7 +676,7 @@ function telaCarlos(p) {
   h += IA_LINHA;
   h += abasHTML(vistaC, [['avaliar', `Avaliar${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['equipe', 'Equipe'], ['meu', 'Meu dia'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
   if (vistaC === 'avaliar') h += filaCarlos();
-  if (vistaC === 'equipe') h += chamadaFila() + cartas() + blocoVoltam(D.voltam || [], true) + resumoDia();
+  if (vistaC === 'equipe') h += chamadaFila() + cartas() + blocoResponder(p, true) + blocoVoltam(D.voltam || [], true) + resumoDia();
   if (vistaC === 'meu') h += `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + contadores(p) + listaDoDia(p);
   if (vistaC === 'clinica') {
     const av = avisosFaccia();
@@ -681,7 +700,7 @@ function render() {
     const ordem = [...D.pessoas.filter(x => x.papel === 'equipe'), ...D.pessoas.filter(x => x.papel === 'dono')];
     $('nav').innerHTML = ordem.map(x => {
       let s;
-      if (x.papel === 'equipe') { const f = faltam(x).length, a = atrasadas(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
+      if (x.papel === 'equipe') { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo hoje</span>` : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
       else { const a = D.pessoas.reduce((n, y) => n + (y.papel === 'equipe' ? atrasadas(y).length : 0), 0); const nf = (D.avaliar || []).length; s = a ? `<span class="bad sos">${a} em alerta</span>` : nf ? `<span class="bad">${nf} para avaliar</span>` : `<span class="bad vivo">ao vivo</span>`; }
       return `<a href="#${x.id}" class="${x.id === aba ? 'on' : ''}"><b>${esc(x.nome)}</b>${s}</a>`;
     }).join('');
@@ -799,17 +818,22 @@ function escolherAba() {
 }
 async function carregarFontes() {
   if (!chave || !D) return;
+  const antes = F?.sinais ? new Set(esperandoIds()) : null;
   try { F = await funcao({ acao: 'fontes' }); fontesEm = Date.now(); }
   catch (e) { if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
   if (!formAberto()) redesenhar();
+  // mensagem nova no Kommo para quem está com a página aberta: aviso curto com o nome
+  if (antes && F?.sinais) { const p = pessoa(aba), novos = p ? esperandoDe(p).filter(x => !antes.has(chaveEsp(x))) : []; if (novos.length && !formAberto()) toast(novos.length === 1 ? `Mensagem nova: ${novos[0].nome}. Veja em Responder agora.` : `${novos.length} mensagens novas no Kommo. Veja em Responder agora.`); }
 }
+const chaveEsp = x => `${x.id || x.nome}`;
+const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
 addEventListener('hashchange', () => { if (!D) return; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; vista = 'fazer'; render(); scrollTo(0, 0); });
 setInterval(() => { if (document.visibilityState === 'visible') carregar(true); }, CFG.atualizarSegundos * 1000);
-setInterval(() => { if (document.visibilityState === 'visible') carregarFontes(); }, 5 * 60 * 1000);
+setInterval(() => { if (document.visibilityState === 'visible') carregarFontes(); }, 2 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (Date.now() - ultimaCarga > 5000) carregar(true);
-  if (Date.now() - fontesEm > 5 * 60 * 1000) carregarFontes();
+  if (Date.now() - fontesEm > 2 * 60 * 1000) carregarFontes();
   conferirVersao();
 });
 
@@ -842,7 +866,7 @@ async function mudar(id, estado, mot, semAviso, volta, nota, modo, pend) {
   if (estado !== 'feita') return;
   document.querySelector(`.task[data-id="${id}"]`)?.classList.add('pulse');
   try { navigator.vibrate?.(12); } catch (e) {}
-  if (antesFalta && !faltam(p).length) return toast(`Dia encerrado, ${p.nome}. Obrigado 🌷`, true, undo);
+  if (antesFalta && !faltam(p).length) { const sr = esperandoDe(p).length, kh = kommoHoje(p).length; return sr || kh ? toast(`Plano de hoje feito. ${sr ? `Ainda ${sr > 1 ? `${sr} pacientes esperam` : '1 paciente espera'} resposta: veja em Responder agora.` : `Faltam ${kh} do Kommo que vencem hoje.`}`, false, undo) : toast(`Dia encerrado, ${p.nome}. Obrigado 🌷`, true, undo); }
   if (antesAt && !atrasadas(p).length) return toast('Nada mais atrasado. Respira 🌷', true, undo);
   toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'Ela'), false, undo);
 }
@@ -975,6 +999,7 @@ document.addEventListener('click', e => {
   if (pi) { const t = (F?.pendencias?.itens || []).find(x => String(x.id) === pi.dataset.pia); if (t) abrirIA({ n: t.lead?.nome || '', x: [t.texto, t.lead?.etapa, t.atraso > 0 ? `pendente há ${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') }); return; }
   const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; redesenhar(); if (vt.classList.contains('al')) document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); return; }
   const vc = e.target.closest('[data-vista-c]'); if (vc) { vistaC = vc.dataset.vistaC; redesenhar(); return; }
+  const pvi = e.target.closest('[data-pv-ir]'); if (pvi) { vista = 'panorama'; pv = pvi.dataset.pvIr; redesenhar(); document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); return; }
   const pb = e.target.closest('[data-pv]'); if (pb) { pv = pb.dataset.pv; redesenhar(); return; }
   const vai = e.target.closest('[data-vai]');
   if (vai) { if (souDono() && aba === D.eu.id) vistaC = 'meu'; else vista = 'fazer'; const g = vai.dataset.vai; if (g === 'semana') abertos.add('semana'); redesenhar(); document.getElementById('g-' + g)?.scrollIntoView({ behavior: 'smooth' }); return; }
