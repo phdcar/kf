@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 35;
+const VERSAO = 36;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1050,6 +1050,7 @@ function render() {
       else { const a = D.pessoas.reduce((n, y) => n + (y.papel === 'equipe' ? atrasadas(y).length : 0), 0); const nf = (D.avaliar || []).length; s = a ? `<span class="bad sos">${a} em alerta</span>` : nf ? `<span class="bad">${nf} para avaliar</span>` : `<span class="bad vivo">ao vivo</span>`; }
       return `<a href="#${x.id}" class="${x.id === aba ? 'on' : ''}"><b>${esc(x.nome)}</b>${s}</a>`;
     }).join('');
+    navLente();
   }
   renderGaveta();
   document.body.classList.toggle('focando', !!foco);
@@ -1229,6 +1230,84 @@ async function carregarFontes() {
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
 addEventListener('hashchange', () => { if (!D) return; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; render(); scrollTo(0, 0); });
+// ---------- barra das abas em vidro (v36): a lente escorrega até a aba escolhida, estica no caminho e volta como gota;
+// dá para segurar e arrastar o dedo pela barra (a lente vai junto e cresce, como no iOS 26). A luz segue o dedo ou o mouse.
+const lente = document.createElement('i');
+lente.className = 'lente'; lente.setAttribute('aria-hidden', 'true');
+let lenteX = null, lenteAnim = null, arrasto = null;
+const menosMov = matchMedia('(prefers-reduced-motion: reduce)');
+function lenteAlvo() { const a = $('nav').querySelector('a.on'); return a ? { x: a.offsetLeft, w: a.offsetWidth, h: a.offsetHeight, y: a.offsetTop } : null; }
+function lentePor(x, w, h, y, esc = '') { lente.style.width = `${w}px`; lente.style.height = `${h}px`; lente.style.top = `${y}px`; lente.style.transform = `translate3d(${x}px,0,0)${esc}`; }
+function navLente() {
+  const nav = $('nav');
+  nav.prepend(lente);
+  if (arrasto) return;
+  const a = lenteAlvo();
+  if (!a) { lente.hidden = true; return; }
+  lente.hidden = false;
+  if (lenteX === null || Math.abs(lenteX - a.x) < 1 || menosMov.matches) { lenteAnim?.cancel(); lentePor(a.x, a.w, a.h, a.y); lenteX = a.x; return; }
+  escorregar(lenteX, a);
+}
+function escorregar(de, a) {
+  const para = a.x, dist = Math.abs(para - de), estica = Math.min(1 + dist / a.w * 0.22, 1.32), meio = de + (para - de) * 0.55;
+  lenteAnim?.cancel();
+  lentePor(para, a.w, a.h, a.y);
+  lenteX = para;
+  lenteAnim = lente.animate([
+    { transform: `translate3d(${de}px,0,0) scale(1,1)`, easing: 'cubic-bezier(.45,0,.55,1)' },
+    { transform: `translate3d(${meio}px,0,0) scale(${estica},${2 - estica})`, offset: .45, easing: 'cubic-bezier(.2,.9,.3,1.25)' },
+    { transform: `translate3d(${para}px,0,0) scale(.96,1.04)`, offset: .8, easing: 'ease-out' },
+    { transform: `translate3d(${para}px,0,0) scale(1,1)` }
+  ], { duration: 560 });
+  lente.classList.remove('brilha'); void lente.offsetWidth; lente.classList.add('brilha');
+}
+function navLuz(e) {
+  const nav = $('nav'), r = nav.getBoundingClientRect();
+  nav.style.setProperty('--lx', `${((e.clientX - r.left) / r.width * 100).toFixed(1)}%`);
+  nav.style.setProperty('--ly', `${((e.clientY - r.top) / r.height * 100).toFixed(1)}%`);
+}
+(() => {
+  const nav = $('nav'); if (!nav) return;
+  const abaEm = x => [...nav.querySelectorAll('a')].find(a => { const r = a.getBoundingClientRect(); return x >= r.left && x <= r.right; });
+  nav.addEventListener('pointermove', e => {
+    navLuz(e); nav.classList.add('luz');
+    if (!arrasto) return;
+    const dx = e.clientX - arrasto.x0;
+    if (!arrasto.mexeu && Math.abs(dx) < 6) return;
+    arrasto.mexeu = true;
+    const a = arrasto.a, max = nav.clientWidth - a.w - a.x0min;
+    const x = Math.max(a.x0min, Math.min(max, arrasto.l0 + dx));
+    lenteAnim?.cancel(); lentePor(x, a.w, a.h, a.y, ' scale(1.1,1.12)'); lenteX = x;
+    const sob = abaEm(e.clientX); nav.querySelectorAll('a').forEach(b => b.classList.toggle('sob', b === sob));
+  });
+  nav.addEventListener('pointerdown', e => {
+    if (e.button || !lenteAlvo()) return;
+    navLuz(e); nav.classList.add('luz', 'tocando');
+    const a = lenteAlvo(), first = nav.querySelector('a');
+    arrasto = { x0: e.clientX, l0: lenteX ?? a.x, a: { ...a, x0min: first.offsetLeft }, mexeu: false };
+    const sob = abaEm(e.clientX);
+    if (sob && !sob.classList.contains('on')) { arrasto.toque = sob; }
+    lente.classList.add('pega');
+    try { nav.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  const soltar = e => {
+    if (!arrasto) return;
+    const ar = arrasto; arrasto = null;
+    nav.classList.remove('tocando'); lente.classList.remove('pega');
+    if (e.pointerType !== 'mouse') setTimeout(() => nav.classList.remove('luz'), 700);
+    nav.querySelectorAll('a.sob').forEach(b => b.classList.remove('sob'));
+    const alvo = e.type === 'pointercancel' ? null : abaEm(e.clientX);
+    if (ar.mexeu) { nav.dataset.semClique = '1'; setTimeout(() => delete nav.dataset.semClique, 50); }
+    if (alvo && !alvo.classList.contains('on')) { location.hash = alvo.getAttribute('href'); return; }
+    const a = lenteAlvo(); if (a) escorregar(lenteX ?? a.x, a);
+  };
+  nav.addEventListener('dragstart', e => e.preventDefault());
+  nav.addEventListener('pointerup', soltar); nav.addEventListener('pointercancel', soltar);
+  nav.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') nav.classList.remove('luz'); });
+  nav.addEventListener('click', e => { if (nav.dataset.semClique) { e.preventDefault(); e.stopPropagation(); } }, true);
+  addEventListener('resize', () => { lenteX = null; if (!nav.hidden) navLente(); });
+})();
+
 // barra das abas presa ao pé da tela (v35): no iPhone, o Safari às vezes deixa a área visível fora do lugar
 // (barra de endereço encolhendo, teclado que fechou) e a barra "anda" com a rolagem. Corrige com a área visível real.
 // Com o teclado aberto, a barra sai da frente; com zoom de pinça, não mexe.
