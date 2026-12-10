@@ -20,6 +20,16 @@ try {
   if (chave) localStorage.setItem('kf-plano-chave', chave);
   else chave = localStorage.getItem('kf-plano-chave') || '';
 } catch (e) {}
+// Tela de Início (iPhone): o app instalado não enxerga o que o Safari guardou e abre pelo start_url do manifest.
+// Por isso o manifest leva o link pessoal de quem está instalando; sem isso o app abre sem a chave.
+if (chave) try {
+  const base = new URL('./', location.href).href, abs = p => new URL(p, base).href;
+  const man = { name: 'Plano do dia · Clínica KF', short_name: 'Plano KF', start_url: `${base}?k=${encodeURIComponent(chave)}`, scope: base, display: 'standalone', background_color: '#f4f4f2', theme_color: '#f4f4f2',
+    icons: [['icon-192.png?v=2', '192x192'], ['icon-512.png?v=2', '512x512'], ['apple-touch-icon.png?v=2', '180x180']].map(([src, sizes]) => ({ src: abs(src), sizes, type: 'image/png' })) };
+  const ln = document.querySelector('link[rel=manifest]');
+  if (ln) ln.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(man));
+  if (!new URLSearchParams(location.search).get('k')) history.replaceState(null, '', `${location.pathname}?k=${encodeURIComponent(chave)}${location.hash}`);
+} catch (e) {}
 
 // ---------- preferências do aparelho (aparência e tamanho do texto) ----------
 const PK = 'kf-plano-prefs';
