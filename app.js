@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 31;
+const VERSAO = 32;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -448,7 +448,8 @@ async function ajustar(id) {
 // nem na agenda do Faccia.
 const EQUIPE = ['renata', 'deise'];
 const destinos = p => EQUIPE.filter(x => x !== p.id);
-const podeMandar = (t, p) => podeMarcar(p) && p.papel === 'equipe' && t.estado === 'aberta';
+// o Carlos também transfere, olhando a aba da Renata ou da Deise (antes só a dona via o botão)
+const podeMandar = (t, p) => (podeMarcar(p) || souDono()) && p.papel === 'equipe' && t.estado === 'aberta';
 function formMandar(t, p) {
   const ds = destinos(p), para = mandPara || ds[0];
   const ok = mandPorque.trim().length >= 5 && !!para;
@@ -457,8 +458,8 @@ function formMandar(t, p) {
   h += `<p class="nota-f">${esc(PAPEL_EQUIPE[para] || '')}</p>`;
   h += `<label for="mandp">Por quê? (obrigatório)</label><div class="campo"><input id="mandp" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="${para === 'deise' ? 'Ex.: já é paciente, quer marcar o retorno' : 'Ex.: é lead novo, nunca veio à clínica'}" value="${esc(mandPorque)}">${MIC('mandp')}</div>`;
   h += `<div class="rapidos">${(MOTIVOS_MANDAR[para] || []).map(m => `<button type="button" class="mq${mandPorque === m ? ' on' : ''}" data-mandmot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
-  h += `<p class="nota-f">Sai da sua lista e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o porquê. Fica no histórico da paciente. A agenda do Faccia e o Kommo não mudam.</p>`;
-  return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Mandar para a ${esc(QUEM[para])}</button><button class="link" type="button" data-a="mandar-cancelar">Cancelar</button></div></form>`;
+  h += `<p class="nota-f">Sai da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(QUEM[p.id] || p.nome)} e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o porquê. Fica no histórico da paciente. A agenda do Faccia e o Kommo não mudam.</p>`;
+  return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Transferir para a ${esc(QUEM[para])}</button><button class="link" type="button" data-a="mandar-cancelar">Cancelar</button></div></form>`;
 }
 async function mandarItem(id) {
   const [t, p] = acharV(id); const raw = p?.tarefas.find(x => x.id === id);
@@ -573,13 +574,14 @@ function tarefa(t, c, p) {
     if (t.lead) qa.push(`<a href="${KOMMO_URL}/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
     else if (ehPaciente(t.n)) qa.push(`<button data-kommo="${esc(t.n)}">Abrir no Kommo</button>`);
     if (marca) qa.push('<button class="q-feito" data-a="marcar">Feito</button>');
+    // transferir paciente fica à vista no cartão, junto de Feito (Carlos, 10/12: "não vejo esse botão")
+    if (podeMandar(t, p) && mandando !== t.id) qa.push(`<button class="q-transf" data-a="mandar">Transferir para ${destinos(p).length === 1 ? 'a ' + esc(QUEM[destinos(p)[0]]) : '…'}</button>`);
   }
   const bts = [];
   if (marca && !feita) bts.push('<button class="link lil" data-a="ia-t">Perguntar à IA</button>');
   if (marca && !feita && !adiada) bts.push('<button class="link" data-a="adiar">Adiar</button>');
   if (marca && !feita && (!t.atraso || t.m)) bts.push('<button class="link" data-a="mudar">Mudar</button>');
   if (marca && adiada) bts.push('<button class="link" data-a="hoje">Voltar para hoje</button>');
-  if (podeMandar(t, p) && mandando !== t.id) bts.push(`<button class="link lil" data-a="mandar">Mandar para ${destinos(p).length === 1 ? 'a ' + esc(QUEM[destinos(p)[0]]) : '…'}</button>`);
   if (desfaz) bts.push('<button class="link" data-a="desfazer">Desfazer</button>');
   if (bts.length) b += `<div class="acoes">${bts.join('')}</div>`;
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('')}</ul>`;
@@ -929,7 +931,7 @@ function telaEquipe(p) {
   if (foco && foco.p === p.id) return telaFoco(p);
   const meu = p.id === D.eu.id;
   let h = `<h1>${esc(meu ? (p.plano?.titulo || 'Bom dia, ' + p.nome) : p.nome)}</h1>${resumoTopo(p)}<p class="sub">${esc(frase(p))}</p>`;
-  if (!meu) h += `<p class="ver">Você está vendo a lista da ${esc(p.nome)} como ela vê. Só ela marca.</p>`;
+  if (!meu) h += `<p class="ver">Você está vendo a lista da ${esc(p.nome)} como ela vê. Só ela marca; você pode transferir a paciente para a outra lista.</p>`;
   h += heroi(p) + (meu ? IA_LINHA : '');
   const np = pendDe(p).filter(t => t.atraso >= 0).length;
   h += abasHTML(vista, [['fazer', 'Fazer'], ['panorama', `Panorama${np ? ` <span class="nb">${np}</span>` : ''}`], ['mais', 'Mais']], 'vista');
@@ -1042,7 +1044,7 @@ function gavetaHTML() {
   if (adiando === id) { tit = { adiar: 'Adiar', reagendar: 'Reagendar', nota: 'Criar nota' }[modoAdiar]; corpo = formAdiar(t, p); fechar = 'cancelar'; }
   else if (mudando === id) { tit = 'Mudar a sugestão'; corpo = formMudar(t); fechar = 'mudar-cancelar'; }
   else if (desfazendo === id) { tit = 'Desfazer'; corpo = formDesfazer(t, p); fechar = 'desfazer-cancelar'; }
-  else if (mandando === id) { tit = `Mandar para a ${QUEM[mandPara || destinos(p)[0]] || '…'}`; corpo = formMandar(t, p); fechar = 'mandar-cancelar'; }
+  else if (mandando === id) { tit = `Transferir para a ${QUEM[mandPara || destinos(p)[0]] || '…'}`; corpo = formMandar(t, p); fechar = 'mandar-cancelar'; }
   else { tit = 'Por que mudou'; corpo = ajustesDetalhe(t); fechar = 'aj-fechar'; }
   return `<div class="task gv" data-id="${id}"><div class="fh"><h2 id="gvh">${tit}</h2><button class="link" data-a="${fechar}">Fechar</button></div><div class="gv-n"><b>${esc(t.n)}</b>${t.x ? `<span>${esc(t.x)}</span>` : ''}</div>${corpo}</div>`;
 }
