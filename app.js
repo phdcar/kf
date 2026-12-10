@@ -3,6 +3,9 @@
 // agenda do Faccia e pendências do Kommo pela função kf-tarefas (só leitura), Pergunte à IA pelo servidor.
 {
 const CFG = window.KF;
+// Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
+// percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
+const VERSAO = 20;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,7 +31,8 @@ if (chave) try {
     icons: [['icon-192.png?v=2', '192x192'], ['icon-512.png?v=2', '512x512'], ['apple-touch-icon.png?v=2', '180x180']].map(([src, sizes]) => ({ src: abs(src), sizes, type: 'image/png' })) };
   const ln = document.querySelector('link[rel=manifest]');
   if (ln) ln.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(man));
-  if (!new URLSearchParams(location.search).get('k')) history.replaceState(null, '', `${location.pathname}?k=${encodeURIComponent(chave)}${location.hash}`);
+  const qs = new URLSearchParams(location.search);
+  if (!qs.get('k') || qs.has('r')) history.replaceState(null, '', `${location.pathname}?k=${encodeURIComponent(chave)}${location.hash}`);
 } catch (e) {}
 
 // ---------- preferências do aparelho (aparência e tamanho do texto) ----------
@@ -587,12 +591,18 @@ async function carregar(silencioso) {
   try {
     const novo = await rpc('tarefas_abrir', { p_chave: chave });
     if (ocupado) return;
-    const primeira = !D;
+    const primeira = !D, virou = D && novo.hoje !== D.hoje;
+    const mudou = !primeira && !virou ? novidades(D, novo) : null;
     D = novo;
     ultimaCarga = Date.now();
-    $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = 'ao vivo';
+    $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = `ao vivo · ${hora(novo.agora)}`;
+    $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
-    if (primeira) { render(); carregarFontes(); } else if (!adiando && !mudando && !desfazendo) redesenhar();
+    if (primeira) { render(); restaurarTela(); carregarFontes(); return; }
+    if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'equipe'; adiando = mudando = desfazendo = null; render(); scrollTo(0, 0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
+    // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
+    if (formAberto()) return;
+    if (mudou && mudou.n) { redesenhar(); destacar(mudou.ids); if (mudou.msg) toast(mudou.msg); }
   } catch (e) {
     if (e.negado) { try { localStorage.removeItem('kf-plano-chave'); } catch (x) {} telaSemChave('Este link não vale mais. Peça um novo ao Carlos.'); return; }
     $('live').hidden = false; $('live').classList.add('off'); $('live').lastChild.textContent = 'sem conexão';
@@ -600,6 +610,72 @@ async function carregar(silencioso) {
     else if (!silencioso) toast('Sem conexão. Tentando de novo…');
   }
 }
+const formAberto = () => !!(adiando || mudando || desfazendo);
+// O que mudou desde a última leitura, feito por outra pessoa (ou pelo Claude ao gravar o plano).
+const assinatura = t => `${t.estado}|${t.marcado_em || ''}|${(t.ajustes || []).length}|${(t.ajustes || []).map(a => a.aval || '').join('')}|${t.nota || ''}|${JSON.stringify(t.dados).length}`;
+function novidades(velho, novo) {
+  const antes = new Map();
+  for (const p of velho.pessoas) for (const t of p.tarefas) antes.set(t.id, assinatura(t));
+  const ids = [], feitos = {}, adiados = {};
+  let chegaram = 0;
+  for (const p of novo.pessoas) for (const t of p.tarefas) {
+    const a = antes.get(t.id);
+    if (a === assinatura(t)) continue;
+    ids.push(t.id);
+    if (a === undefined) { if (p.id === novo.eu.id) chegaram++; continue; }
+    if (t.marcado_por && t.marcado_por !== novo.eu.nome && a.split('|')[1] !== (t.marcado_em || '')) {
+      const quem = t.marcado_por;
+      if (t.estado === 'feita') feitos[quem] = (feitos[quem] || 0) + 1;
+      if (t.estado === 'adiada') adiados[quem] = (adiados[quem] || 0) + 1;
+    }
+  }
+  const sumiram = [...antes.keys()].filter(id => !novo.pessoas.some(p => p.tarefas.some(t => t.id === id))).length;
+  const partes = [];
+  if (novo.eu.papel === 'dono') {
+    for (const [q, n] of Object.entries(feitos)) partes.push(`${q} fez ${n}`);
+    for (const [q, n] of Object.entries(adiados)) partes.push(`${q} adiou ${n}`);
+    const av = (novo.avaliar || []).length - (velho.avaliar || []).length;
+    if (av > 0) partes.push(`${av} ${av > 1 ? 'mudanças novas' : 'mudança nova'} para avaliar`);
+  }
+  if (chegaram) partes.push(`${chegaram === 1 ? 'Chegou 1 tarefa nova' : `Chegaram ${chegaram} tarefas novas`}`);
+  const n = ids.length + sumiram + ((novo.avaliar || []).length !== (velho.avaliar || []).length ? 1 : 0);
+  return { n, ids, msg: partes.length ? `Atualizado: ${partes.join(' · ')}.` : '' };
+}
+function destacar(ids) {
+  for (const id of ids) document.querySelector(`.task[data-id="${id}"]`)?.classList.add('novo');
+  setTimeout(() => { for (const el of document.querySelectorAll('.task.novo')) el.classList.remove('novo'); }, 6000);
+}
+
+// ---------- código novo chega sozinho ----------
+// A cada 3 minutos (e ao voltar para a página) confere version.json. Se mudou e ninguém está no meio de
+// um formulário, guarda a tela (aba, seção, rolagem, cartões abertos) e abre a versão nova no mesmo lugar.
+const TELA = 'kf-plano-tela';
+function guardarTela() {
+  try { sessionStorage.setItem(TELA, JSON.stringify({ aba, vista, vistaC, pv, y: scrollY, abertos: [...abertos], em: Date.now() })); } catch (e) {}
+}
+function restaurarTela() {
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem(TELA)); sessionStorage.removeItem(TELA); } catch (e) {}
+  if (!s || Date.now() - s.em > 60000) return;
+  vista = s.vista || vista; vistaC = s.vistaC || vistaC; pv = s.pv || pv;
+  for (const a of s.abertos || []) abertos.add(a);
+  render(); scrollTo(0, s.y || 0);
+}
+let versaoNova = false;
+async function conferirVersao() {
+  if (!D) return;
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    const j = await r.json();
+    if (Number(j.v) > VERSAO) versaoNova = true;
+  } catch (e) { return; }
+  if (!versaoNova || formAberto() || ocupado || !$('iaf').hidden || !$('folha').hidden || reco) return;
+  guardarTela();
+  const u = new URL(location.href); u.searchParams.set('r', Date.now());
+  location.replace(u.href);
+}
+setInterval(() => { if (document.visibilityState === 'visible') conferirVersao(); }, 3 * 60 * 1000);
+
 function escolherAba() {
   const h = location.hash.slice(1);
   aba = souDono() && pessoa(h) ? h : D.eu.id;
@@ -608,15 +684,16 @@ async function carregarFontes() {
   if (!chave || !D) return;
   try { F = await funcao({ acao: 'fontes' }); fontesEm = Date.now(); }
   catch (e) { if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
-  if (!adiando && !mudando && !desfazendo) redesenhar();
+  if (!formAberto()) redesenhar();
 }
 addEventListener('hashchange', () => { if (!D) return; if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; vista = 'fazer'; render(); scrollTo(0, 0); });
-setInterval(() => { if (document.visibilityState === 'visible' && !adiando && !mudando && !desfazendo) carregar(true); }, CFG.atualizarSegundos * 1000);
+setInterval(() => { if (document.visibilityState === 'visible') carregar(true); }, CFG.atualizarSegundos * 1000);
 setInterval(() => { if (document.visibilityState === 'visible') carregarFontes(); }, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (Date.now() - ultimaCarga > 5000) carregar(true);
   if (Date.now() - fontesEm > 5 * 60 * 1000) carregarFontes();
+  conferirVersao();
 });
 
 // ---------- marcar (com desfazer) ----------

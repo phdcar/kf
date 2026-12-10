@@ -485,3 +485,7 @@ details.ajs .msg{opacity:.8}
 .av .acoes{margin-top:2px}
 .sub-l{border:0;background:none;padding:0;font:inherit;color:var(--lil);font-weight:600;text-decoration:underline;cursor:pointer}
 .av>div>span.mot{color:var(--amb);font-weight:500}.av>div>span.pd{color:var(--lil)}
+/* atualização sozinha: o que mudou desde a última leitura acende por alguns segundos */
+.task.novo{animation:kf-novo 6s ease-out}
+@keyframes kf-novo{0%,30%{box-shadow:0 0 0 2px var(--lil);background:var(--lilbg)}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.task.novo{animation:none;box-shadow:0 0 0 2px var(--lil)}}
