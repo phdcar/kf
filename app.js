@@ -52,7 +52,7 @@ let D = null;            // resposta de tarefas_abrir
 let F = null, fontesEm = 0;  // agenda do Faccia e pendências do Kommo
 let aba = null, vista = 'fazer', vistaC = 'equipe', pv = 'atr';
 const abertos = new Set();
-let adiando = null, motivo = '', voltaEm = 1;
+let adiando = null, motivo = '', voltaEm = 1, dataVolta = null, modoAdiar = 'adiar', notaAdiar = '';
 // mudar o que o sistema sugeriu (Carlos, 10/12): prioridade ou mensagem, sempre com o porquê
 let mudando = null, mudCampo = 'nivel', mudValor = '', mudPorque = '', mudPedir = false;
 let ocupado = 0, ultimaCarga = 0;
@@ -246,7 +246,7 @@ function tarefa(t, c, p) {
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('')}</ul>`;
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
-  if (marca && adiando === t.id) b += `<form class="adiar"><label>Volta quando?</label><div class="rapidos">${VOLTAS.map(([n, l]) => `<button type="button" class="mq${voltaEm === n ? ' on' : ''}" data-volta="${n}">${l}</button>`).join('')}</div><label for="mot">Por quê?</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Adiar</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
+  if (marca && adiando === t.id) b += `<form class="adiar"><label>O que fazer?</label><div class="rapidos">${[['adiar', 'Só adiar'], ['reagendar', 'Reagendar'], ['nota', 'Criar nota']].map(([m, l]) => `<button type="button" class="mq${modoAdiar === m ? ' on' : ''}" data-modo="${m}">${l}</button>`).join('')}</div><label>Volta quando?</label><div class="rapidos">${VOLTAS.map(([n, l]) => `<button type="button" class="mq${!dataVolta && voltaEm === n ? ' on' : ''}" data-volta="${n}">${l}</button>`).join('')}</div><div class="campo"><input type="date" id="dtv" min="${diaVolta(D.data, 1)}" max="${diaVolta(D.data, 60)}" value="${esc(dataVolta || '')}" aria-label="Escolher a data no calendário"></div>${modoAdiar === 'nota' ? `<label for="nota">Nota para o retorno</label><div class="campo"><textarea id="nota" rows="3" maxlength="500" placeholder="O que lembrar na hora de retornar">${esc(notaAdiar)}</textarea>${MIC('nota')}</div>` : ''}<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Adiar</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
   if (marca && mudando === t.id) b += formMudar(t);
   return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
 }
@@ -605,7 +605,7 @@ function toast(m, festa, undo) {
   desfazer = undo || null; $('tdes').hidden = !undo;
   el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => { el.classList.remove('on'); desfazer = null; }, undo ? 5000 : 3200);
 }
-async function mudar(id, estado, mot, semAviso, volta) {
+async function mudar(id, estado, mot, semAviso, volta, nota) {
   const [, p] = acharV(id); const t = p?.tarefas.find(x => x.id === id);
   if (!t) return;
   const antesFalta = faltam(p).length, antesAt = atrasadas(p).length;
@@ -614,7 +614,7 @@ async function mudar(id, estado, mot, semAviso, volta) {
   redesenhar();
   ocupado++;
   try {
-    const r = await rpc('tarefas_marcar', { p_chave: chave, p_id: id, p_estado: estado, p_motivo: mot || null, ...(estado === 'adiada' && volta ? { p_volta: volta } : {}) });
+    const r = await rpc('tarefas_marcar', { p_chave: chave, p_id: id, p_estado: estado, p_motivo: mot || null, ...(estado === 'adiada' && volta ? { p_volta: volta } : {}), ...(estado === 'adiada' && nota ? { p_nota: nota } : {}) });
     Object.assign(t, r);
   } catch (e) {
     Object.assign(t, antes); redesenhar();
@@ -623,7 +623,7 @@ async function mudar(id, estado, mot, semAviso, volta) {
   } finally { ocupado--; }
   if (semAviso) return;
   const undo = () => mudar(id, antes.estado, antes.motivo, true).then(() => toast('Desfeito.'));
-  if (estado === 'adiada') return toast(`Volta ${rotVolta(volta, D.data)}. O Carlos vê o motivo.`, false, undo);
+  if (estado === 'adiada') return toast(`${nota ? 'Nota criada' : modoAdiar === 'reagendar' ? 'Reagendada' : 'Adiada'}: volta ${rotVolta(volta, D.data)}. O Carlos vê o porquê.`, false, undo);
   if (estado !== 'feita') return;
   document.querySelector(`.task[data-id="${id}"]`)?.classList.add('pulse');
   try { navigator.vibrate?.(12); } catch (e) {}
@@ -777,9 +777,10 @@ document.addEventListener('click', e => {
   if (a === 'copiar-se') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   if (a === 'ia-t') { abrirIA({ n: t.n, x: t.x, s: t.s, i: t.i }); return; }
   if (a === 'marcar') { if (podeMarcar(p)) mudar(id, t.estado === 'feita' ? 'aberta' : 'feita'); return; }
-  const vb = e.target.closest('[data-volta]'); if (vb) { voltaEm = Number(vb.dataset.volta); render(); return; }
+  const vb = e.target.closest('[data-volta]'); if (vb) { voltaEm = Number(vb.dataset.volta); dataVolta = null; render(); return; }
+  const mo = e.target.closest('[data-modo]'); if (mo) { modoAdiar = mo.dataset.modo; render(); return; }
   const mtv = e.target.closest('[data-mot]'); if (mtv) { motivo = mtv.dataset.mot; render(); return; }
-  if (a === 'adiar') { adiando = id; voltaEm = 1; motivo = PEDIU_TEMPO.test(`${t.s || ''} ${t.x || ''} ${t.i || ''}`) ? 'Pediu um tempo' : ''; abertos.add(id); render(); return; }
+  if (a === 'adiar') { adiando = id; voltaEm = 1; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = ''; motivo = PEDIU_TEMPO.test(`${t.s || ''} ${t.x || ''} ${t.i || ''}`) ? 'Pediu um tempo' : ''; abertos.add(id); render(); return; }
   if (a === 'cancelar') { adiando = null; motivo = ''; render(); return; }
   if (a === 'hoje') { mudar(id, 'aberta'); return; }
   if (a === 'mudar') { mudando = id; adiando = null; mudCampo = t.atraso ? 'm' : 'nivel'; mudValor = mudCampo === 'm' ? (t.m || '') : ''; mudPorque = ''; mudPedir = false; abertos.add(id); render(); return; }
@@ -799,6 +800,8 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.al[data-vista]')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'dtv') { dataVolta = e.target.value || null; if (dataVolta) { voltaEm = 0; render(); } return; }
+  if (e.target.id === 'nota') { notaAdiar = e.target.value; const f = e.target.closest('form'); if (f) f.querySelector('[type=submit]').disabled = motivo.trim().length < 3 || notaAdiar.trim().length < 3; return; }
   const mf = e.target.closest?.('.mudarf');
   if (mf) {
     if (e.target.id === 'mudm') mudValor = e.target.value;
@@ -822,9 +825,11 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const id = Number(f.closest('.task').dataset.id), m = motivo.trim();
   if (m.length < 3) return;
-  const v = diaVolta(D.data, voltaEm);
-  adiando = null; motivo = '';
-  mudar(id, 'adiada', m, false, v);
+  const v = dataVolta || diaVolta(D.data, voltaEm);
+  const nt = modoAdiar === 'nota' ? notaAdiar.trim() : '';
+  if (modoAdiar === 'nota' && nt.length < 3) return;
+  adiando = null; motivo = ''; dataVolta = null; modoAdiar = 'adiar'; notaAdiar = '';
+  mudar(id, 'adiada', m, false, v, nt);
 });
 
 // ---------- lembretes no celular (9h e 15h) ----------
