@@ -827,14 +827,18 @@ function blocoConfirmar(p) {
 // ---------- Responder agora · Antes de encerrar · Em alerta: mesmo peso, lado a lado (Carlos, 10/12) ----------
 // No celular: três quadros iguais lado a lado (contagem e primeiros nomes); tocar abre aquele logo abaixo.
 // Em tela larga (computador, iPad deitado): as três colunas inteiras ao mesmo tempo.
-const TRIO = ['responder', 'encerrar', 'alerta'];
+const TRIO = ['confirmar', 'responder', 'encerrar', 'alerta'];
 let trioSel = null, trioToque = false;
+const CURTO = { confirmar: 'Confirmar', responder: 'Responder', encerrar: 'Encerrar', alerta: 'Alerta' };
 function blocoTrio(p, ts) {
   const lido = kommoLido();
   const esp = p.papel !== 'dono' ? esperandoDe(p) : [], ob = ts.filter(t => t.obrig), obAb = ob.filter(t => t.estado !== 'feita'), al = alertasDe(p);
   const alRed = al.some(a => (a.c || 'red') === 'red');
   const nm = a => a.slice(0, 2).join(', ') + (a.length > 2 ? '…' : '');
+  // Deise: "Confirmar consulta" (próximas 24h sem confirmação no Faccia) entra como quarto quadro, com o mesmo peso
+  const cf = CONFIRMA.includes(p.id) ? aConfirmar() : null;
   const q = [
+    cf && { k: 'confirmar', l: 'Confirmar consulta', n: cf.length, st: cf.length ? 'red' : 'ok', x: cf.length ? nm(cf.map(a => nome1(a.p))) : 'Tudo confirmado', html: blocoConfirmar(p) || `<section class="fim ok conf" id="g-confirmar"><div class="fim-h"><h2><span class="nv">Confirmar consulta</span></h2><span class="pill">0</span></div><p>Nenhuma consulta das próximas 24 horas sem confirmação no Faccia.</p></section>` },
     p.papel !== 'dono' && { k: 'responder', l: 'Responder agora', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? 'red' : 'ok', x: !lido ? 'Conferindo o Kommo' : esp.length ? nm(esp.map(x => nome1(x.nome))) : 'Ninguém esperando', html: blocoResponder(p, false) || `<section class="emalerta responder" id="g-responder"><h2><span class="nv">Responder agora</span><span class="cont">${lido ? 0 : '…'}</span></h2><p class="d">${lido ? 'Ninguém esperando resposta no Kommo agora.' : 'Conferindo o Kommo…'}</p></section>` },
     { k: 'encerrar', l: 'Antes de encerrar', n: obAb.length, st: !ob.length ? 'ok' : obAb.length ? 'red' : 'ok', x: !ob.length ? 'Nada obrigatório' : obAb.length ? nm(obAb.map(t => nome1(t.n))) : 'Pronto', html: blocoEncerrar(p, ts) || `<section class="fim ok" id="g-encerrar"><div class="fim-h"><h2><span class="nv">Antes de encerrar o dia</span></h2><span class="pill">Pronto</span></div><p>Nada obrigatório hoje.</p></section>` },
     { k: 'alerta', l: 'Em alerta', n: al.length, st: !al.length ? 'ok' : alRed ? 'red' : 'amb', x: al.length ? nm(al.map(a => a.n)) : 'Nada em alerta', html: blocoAlertas(p) || `<section id="g-alerta" class="emalerta"><h2><span class="nv">Em alerta</span><span class="cont">0</span></h2><p class="d">Nada em alerta agora.</p></section>` },
@@ -843,7 +847,7 @@ function blocoTrio(p, ts) {
   if (!trioToque || !q.some(x => x.k === trioSel)) trioSel = (q.find(x => x.st === 'red') || q.find(x => x.st === 'amb') || q[0]).k;
   // radar (Carlos, 10/12): ondas saindo de "Responder agora" e "Em alerta" quando têm item
   const onda = x => x.k !== 'encerrar' && (x.st === 'red' || x.st === 'amb') ? ` onda onda-${x.st}` : '';
-  const tiles = q.map(x => `<button type="button" class="tq tq-${x.st}${onda(x)}" data-trio="${x.k}" role="tab" aria-selected="${x.k === trioSel}" aria-controls="tp-${x.k}"><span class="tq-l">${x.st === 'red' ? '<i class="pulso"></i>' : ''}${x.l}</span><b class="tq-n">${x.st === 'ok' && !x.n ? '✓' : x.n}</b><span class="tq-x">${esc(x.x)}</span></button>`).join('');
+  const tiles = q.map(x => `<button type="button" class="tq tq-${x.st}${onda(x)}" data-trio="${x.k}" role="tab" aria-selected="${x.k === trioSel}" aria-controls="tp-${x.k}"><span class="tq-l">${x.st === 'red' ? '<i class="pulso"></i>' : ''}${q.length > 3 ? CURTO[x.k] : x.l}</span><b class="tq-n">${x.st === 'ok' && !x.n ? '✓' : x.n}</b><span class="tq-x">${esc(x.x)}</span></button>`).join('');
   return `<div class="trio n${q.length}" data-sel="${trioSel}"><div class="tq-row" role="tablist">${tiles}</div><div class="tp-row">${q.map(x => `<div class="tp${onda(x)}" id="tp-${x.k}" data-k="${x.k}" role="tabpanel">${x.html}</div>`).join('')}</div></div>`;
 }
 
@@ -851,7 +855,6 @@ function listaDoDia(p) {
   const ts = lista(p);
   let h = '';
   if (D.data > D.hoje) h += `<p class="aviso">Este é o plano de amanhã.</p>`;
-  h += blocoConfirmar(p);  // confirmação a menos de 24h: urgente, no topo
   h += blocoTrio(p, ts);  // Responder agora · Antes de encerrar · Em alerta, com o mesmo peso
   // agenda é dinâmica: vem ao vivo do Faccia a cada abertura e a cada 5 min, nunca do plano gravado
   if (p.id === 'deise') h += `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>`;
