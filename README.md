@@ -21,6 +21,11 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   ou promessa, pedido de avaliação, reagendamento e nota). Concordo / Não concordo; o "não concordo" pede o porquê, que
   ela vê no cartão. Às 9h e às 15h chega um aviso à parte com a fila. SQL: `supabase/migracao-fila.sql`.
 
+- **Adiar, reagendar ou criar nota**: volta amanhã, em 2 dias, em 1 semana ou na data do calendário (até 60 dias).
+  No dia escolhido a tarefa entra em "Agora" como combinada para hoje, com o porquê e a nota. `tarefas.virar_dia()` roda
+  sozinha às 5h05 (seg a sáb) e faz isso. "Combinadas para os próximos dias" mostra o que ainda vai voltar.
+  SQL: `supabase/migracao-reagendar.sql` (depois de `migracao-fila.sql`).
+
 ## Privacidade
 Este repositório é público e **não contém dado de paciente**. As tarefas ficam no Supabase, num schema
 separado (`tarefas`) que a API não expõe. A página só chama `tarefas_abrir` e `tarefas_marcar`, e as duas
