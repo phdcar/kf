@@ -30,6 +30,17 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   90 dias, em todas as listas, com quem, a hora e o porquê (e a avaliação do Carlos). De lá, "Abrir no Kommo".
   SQL: `supabase/migracao-historico.sql`.
 
+- **Deise: pacientes da casa** (Carlos, 10/12: "Renata lida com leads, Deise com pacientes da casa, recorrência, rechamada").
+  Tudo o que a Renata tem (marcar e desfazer, adiar/reagendar com calendário e nota, histórico, lista ao vivo, fila do Carlos,
+  aviso das 9h e volta sozinha) vale igual para a Deise. A diferença está na ordem e no cartão: confirmações > Comece por aqui >
+  retorno > recorrência > rechamada > resgate > o resto, e dentro de cada um a **chance de voltar** (momento do retorno até 35,
+  visitas até 20, saldo 20 ou orçamento aprovado 15, resposta até 15, bairro 🏠 10; freio = 0). O cartão mostra o tipo e a linha
+  do Faccia (última visita, visitas, procedimento). Ao reagendar ela vê a agenda do Faccia daquele dia (só leitura, até 7 dias)
+  e pode deixar um horário para sugerir à paciente, que volta na nota; no resgate, sem horário nem preço. O histórico mostra o
+  que está marcado no Faccia para ela. Itens da Deise podem levar `"casa"`: `{"tipo":"retorno"|"recorrencia"|"rechamada"|"resgate",
+  "procedimento","ultima":"AAAA-MM-DD","visitas","intervalo":dias,"saldo":bool,"orcamento":bool,"respondeu":"ISO","bairro",
+  "casa_bairro":bool,"freio"}`. Sem `casa`, o tipo sai do grupo (acompanhar = retorno, reativar = resgate) ou do texto.
+
 ## Privacidade
 Este repositório é público e **não contém dado de paciente**. As tarefas ficam no Supabase, num schema
 separado (`tarefas`) que a API não expõe. A página só chama `tarefas_abrir` e `tarefas_marcar`, e as duas
