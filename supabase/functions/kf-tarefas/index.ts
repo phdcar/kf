@@ -130,9 +130,19 @@ async function pendencias() {
   const leads = new Map<number, any>();
   for (let i = 0; i < leadIds.length; i += 200) {
     const q = leadIds.slice(i, i + 200).map(id => `filter[id][]=${id}`).join('&');
-    const j: any = await kommo(`/api/v4/leads?${q}&limit=250`);
+    const j: any = await kommo(`/api/v4/leads?${q}&limit=250&with=contacts`);
     for (const l of j?._embedded?.leads || []) leads.set(l.id, l);
   }
+  // nome da paciente vem do contato principal (o card do lead quase sempre se chama "Lead #...")
+  const contatoDe = (l: any) => { const cs = l?._embedded?.contacts || []; return (cs.find((c: any) => c.is_main) || cs[0])?.id; };
+  const cIds = [...new Set([...leads.values()].map(contatoDe).filter(Boolean))] as number[];
+  const nomes = new Map<number, string>();
+  for (let i = 0; i < cIds.length; i += 200) {
+    const q = cIds.slice(i, i + 200).map(id => `filter[id][]=${id}`).join('&');
+    const j: any = await kommo(`/api/v4/contacts?${q}&limit=250`).catch(() => null);
+    for (const c of j?._embedded?.contacts || []) if (c.name) nomes.set(c.id, String(c.name).trim());
+  }
+  const nomeLead = (l: any) => { const n = String(l.name || '').trim(); const cn = nomes.get(contatoDe(l)); return (!n || /^(autolead: )?lead #/i.test(n) || /^#\d+$/.test(n)) && cn ? cn : n; };
   const pj: any = await kommo('/api/v4/leads/pipelines');
   const funis = new Map<number, { nome: string; etapas: Map<number, string> }>();
   for (const p of pj?._embedded?.pipelines || []) funis.set(p.id, { nome: p.name, etapas: new Map((p._embedded?.statuses || []).map((s: any) => [s.id, s.name])) });
@@ -149,7 +159,7 @@ async function pendencias() {
     return {
       id: t.id, texto: String(t.text || '').trim() || tipos.get(t.task_type_id) || 'Tarefa', tipo: tipos.get(t.task_type_id) || '',
       prazo: prazo ? new Date(prazo).toISOString() : null, dia: prazo ? ymd(prazo) : null, atraso,
-      lead: l ? { id: l.id, nome: nomeBonito(l.name || '') || `Lead ${l.id}`, funil: f?.nome || '', etapa: f?.etapas.get(l.status_id) || '' } : null,
+      lead: l ? { id: l.id, nome: nomeBonito(nomeLead(l)) || `Lead ${l.id}`, funil: f?.nome || '', etapa: f?.etapas.get(l.status_id) || '' } : null,
       url: l ? `${KOMMO}/leads/detail/${l.id}` : null,
       dono, fechado: l ? (l.status_id === 142 || l.status_id === 143) : false,
     };
@@ -250,7 +260,7 @@ Deno.serve(async (req: Request) => {
     if (!eu) return json({ erro: 'acesso negado' }, 403);
 
     if (q.acao === 'fontes') {
-      const [ag, pe] = await Promise.allSettled([comCache('faccia-agenda', TTL, agenda), comCache('kommo-pend-v2', TTL, pendencias)]);
+      const [ag, pe] = await Promise.allSettled([comCache('faccia-agenda', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias)]);
       const out: any = {};
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
       if (pe.status === 'fulfilled') {
