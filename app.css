@@ -458,3 +458,30 @@ h5.rt{margin:10px 0 6px;font:600 12px Inter,sans-serif;color:var(--soft)}
 .rs b{font:700 16px/1.3 Inter,sans-serif}.rs p{margin:4px 0 0;font-size:14px;line-height:1.45}
 .rs .r{color:var(--red)}.rs ul{margin:6px 0 0;padding-left:18px;font-size:14px}.rs li .mot{display:block}
 .rs .g{color:var(--grn)}
+/* mudar a sugestão, com justificativa (Carlos, 10/12) */
+.mudarf{margin-top:10px;padding:12px;border-radius:14px;background:var(--lilbg)}
+.mudarf label{display:block;font-size:14px;font-weight:600;color:var(--lil);margin:10px 0 6px}
+.mudarf label:first-child{margin-top:0}
+.mudarf input[type=text],.mudarf input:not([type]),.mudarf textarea{width:100%;min-height:44px;border:1px solid color-mix(in srgb,var(--lil) 35%,transparent);border-radius:10px;padding:10px 48px 10px 12px;font:16px/1.45 Inter,sans-serif;background:var(--bg);color:var(--ink)}
+.mudarf textarea{resize:vertical}
+.mudarf .mic{top:2px}
+.mudarf .copy{background:var(--lil)}
+.mudarf .copy:disabled{opacity:.45;cursor:default}
+.mudarf .mq:disabled{opacity:.5;cursor:default}
+.mudarf label.pedir{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:500;min-height:44px}
+.mudarf label.pedir input{width:22px;height:22px;min-height:0;accent-color:var(--lil)}
+.pd-aviso{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--amb)}
+.pd{display:inline-block;margin-top:4px;font:600 12.5px/1.3 Inter,sans-serif;color:var(--lil)}
+details.ajs{margin:10px 0 0;font-size:14px}
+details.ajs summary{cursor:pointer;color:var(--lil);font-weight:600;min-height:32px;list-style:none}
+details.ajs summary::-webkit-details-marker{display:none}
+details.ajs ul{margin:6px 0 0;padding-left:18px}details.ajs li{margin-bottom:6px}details.ajs li .mot{display:block}
+details.ajs .msg{opacity:.8}
+.avaliar>h2{color:var(--lil)}
+.av{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
+.av:first-of-type{border-top:0}
+.av b{font:600 15.5px/1.3 Inter,system-ui,sans-serif;display:block}
+.av>div>span{display:block;font-size:14px;color:var(--soft);line-height:1.4}
+.av .acoes{margin-top:2px}
+.sub-l{border:0;background:none;padding:0;font:inherit;color:var(--lil);font-weight:600;text-decoration:underline;cursor:pointer}
+.av>div>span.mot{color:var(--amb);font-weight:500}.av>div>span.pd{color:var(--lil)}

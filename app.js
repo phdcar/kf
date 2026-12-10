@@ -7,7 +7,11 @@ const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MIC = id => `<button type="button" class="mic" data-mic="${id}" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>`;
-const MOTIVOS = ['Aguarda a paciente', 'Sem resposta', 'Sem horário livre'];
+const MOTIVOS = ['Pediu um tempo', 'Aguarda a paciente', 'Sem resposta', 'Sem horário livre'];
+const PEDIU_TEMPO = /(pediu|preciso|precisa|quer) (de )?(um )?tempo|vou pensar|vai pensar|entr[ao] em contato|te (aviso|chamo|retorno)|mais (pra|para) frente|o mais breve/i;
+const VOLTAS = [[1, 'Amanhã'], [2, 'Em 2 dias'], [3, 'Em 3 dias']];
+const diaVolta = (base, n) => { const d = new Date(base + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const rotVolta = (v, base) => { if (!v) return 'amanhã'; const n = difDias(v, base); return n <= 1 ? 'amanhã' : `${diaSemana(v)}, ${dataCurta(v)}`; };
 const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷'];
 
 // ---------- chave pessoal ----------
@@ -15,6 +19,16 @@ let chave = new URLSearchParams(location.search).get('k') || '';
 try {
   if (chave) localStorage.setItem('kf-plano-chave', chave);
   else chave = localStorage.getItem('kf-plano-chave') || '';
+} catch (e) {}
+// Tela de Início (iPhone): o app instalado não enxerga o que o Safari guardou e abre pelo start_url do manifest.
+// Por isso o manifest leva o link pessoal de quem está instalando; sem isso o app abre sem a chave.
+if (chave) try {
+  const base = new URL('./', location.href).href, abs = p => new URL(p, base).href;
+  const man = { name: 'Plano do dia · Clínica KF', short_name: 'Plano KF', start_url: `${base}?k=${encodeURIComponent(chave)}`, scope: base, display: 'standalone', background_color: '#f4f4f2', theme_color: '#f4f4f2',
+    icons: [['icon-192.png?v=2', '192x192'], ['icon-512.png?v=2', '512x512'], ['apple-touch-icon.png?v=2', '180x180']].map(([src, sizes]) => ({ src: abs(src), sizes, type: 'image/png' })) };
+  const ln = document.querySelector('link[rel=manifest]');
+  if (ln) ln.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(man));
+  if (!new URLSearchParams(location.search).get('k')) history.replaceState(null, '', `${location.pathname}?k=${encodeURIComponent(chave)}${location.hash}`);
 } catch (e) {}
 
 // ---------- preferências do aparelho (aparência e tamanho do texto) ----------
@@ -38,7 +52,9 @@ let D = null;            // resposta de tarefas_abrir
 let F = null, fontesEm = 0;  // agenda do Faccia e pendências do Kommo
 let aba = null, vista = 'fazer', vistaC = 'equipe', pv = 'atr';
 const abertos = new Set();
-let adiando = null, motivo = '';
+let adiando = null, motivo = '', voltaEm = 1;
+// mudar o que o sistema sugeriu (Carlos, 10/12): prioridade ou mensagem, sempre com o porquê
+let mudando = null, mudCampo = 'nivel', mudValor = '', mudPorque = '', mudPedir = false;
 let ocupado = 0, ultimaCarga = 0;
 
 async function rpc(fn, body) {
@@ -103,8 +119,11 @@ const podeMarcar = p => p.id === D.eu.id;
 function vis(t, p) {
   const d = t.dados || {};
   const g = (p.plano?.grupos || []).find(x => x.id === t.grupo) || {};
-  const atraso = t.atrasada_de ? Math.max(1, difDias(D.data, t.atrasada_de)) : 0;
-  return { ...d, id: t.id, raw: t, estado: t.estado, atraso, obrig: t.obrigatoria, nivel: d.nivel || NIVEL_COR[g.c] || 'hoje', tema: g.l || '' };
+  const atraso = t.atrasada_de && !d.combinado ? Math.max(1, difDias(D.data, t.atrasada_de)) : 0;
+  const nivelSug = d.nivel || NIVEL_COR[g.c] || 'hoje';
+  const aj = t.ajustes || [], ult = c => [...aj].reverse().find(a => a.campo === c);
+  const an = ult('nivel'), am = ult('m');
+  return { ...d, id: t.id, raw: t, estado: t.estado, atraso, obrig: t.obrigatoria, nivel: an ? an.para : nivelSug, m: am ? am.para : d.m, nivelSug, mSug: d.m, aj, tema: g.l || '' };
 }
 const lista = p => p.tarefas.map(t => vis(t, p));
 const aberta = t => t.estado === 'aberta';
@@ -132,6 +151,68 @@ function abrirKommo(nome) {
     .catch(() => { if (w) w.location.href = busca; else location.href = busca; });
 }
 
+// ---------- mudanças da equipe (prioridade e mensagem), com justificativa ----------
+const NIVEIS = [['agora', 'Agora'], ['hoje', 'Ainda hoje'], ['semana', 'Pode esperar']];
+const rotNivel = v => (NIVEIS.find(x => x[0] === v) || [, v || '—'])[1];
+const VALOR_PROMESSA = /(r\$|\d+ ?mil|valor|pre[cç]o|desconto|parcel|promo|garant|prometo|gr[aá]tis|de gra[cç]a|cortesia|brinde|reembols|devolu)/i;
+const ordN = v => ['agora', 'hoje', 'semana'].indexOf(v);
+function regraAjuste(t) {
+  if (mudCampo === 'nivel') return mudValor && ordN(mudValor) > ordN(t.nivel) ? 'Baixar a prioridade' : '';
+  return mudValor.trim() && VALOR_PROMESSA.test(mudValor) ? 'A mensagem fala de valor ou promessa' : '';
+}
+const descAj = a => a.campo === 'nivel' ? `prioridade: ${esc(rotNivel(a.de))} → ${esc(rotNivel(a.para))}` : 'mensagem reescrita';
+function blocoAjustes(t) {
+  if (!t.aj.length) return '';
+  const ult = t.aj[t.aj.length - 1];
+  const orig = [];
+  if (t.aj.some(a => a.campo === 'nivel')) orig.push(`<p><b>Prioridade sugerida:</b> ${esc(rotNivel(t.nivelSug))}</p>`);
+  if (t.aj.some(a => a.campo === 'm') && t.mSug) orig.push(`<p><b>Mensagem sugerida:</b></p><div class="msg">${esc(t.mSug)}</div>`);
+  const hist = t.aj.map(a => `<li><b>${esc(a.quem)}</b>, ${hora(a.em)}: ${descAj(a)}<span class="mot">${esc(a.porque)}</span>${a.pendencia ? `<span class="pd">${a.aval === 'ok' ? 'Carlos concordou' : a.aval === 'nao' ? 'Carlos não concordou' : 'Carlos vai avaliar'}</span>` : ''}</li>`).join('');
+  return `<details class="ajs"><summary>Mudado por ${esc(ult.quem)} às ${hora(ult.em)} · ver a sugestão original</summary>${orig.join('')}<ul>${hist}</ul></details>`;
+}
+function formMudar(t) {
+  const regra = regraAjuste(t);
+  const ok = mudPorque.trim().length >= 5 && (mudCampo === 'nivel' ? mudValor && mudValor !== t.nivel : mudValor.trim() && mudValor.trim() !== (t.m || '').trim());
+  const campos = [!t.atraso && ['nivel', 'Prioridade'], t.m && ['m', 'Mensagem']].filter(Boolean);
+  let h = `<form class="mudarf"><label>O que mudar?</label><div class="rapidos">${campos.map(([c, l]) => `<button type="button" class="mq${mudCampo === c ? ' on' : ''}" data-mcampo="${c}">${l}</button>`).join('')}</div>`;
+  if (mudCampo === 'nivel') h += `<label>Nova prioridade</label><div class="rapidos">${NIVEIS.map(([v, l]) => `<button type="button" class="mq${mudValor === v ? ' on' : ''}${t.nivel === v ? ' atual' : ''}" data-mnivel="${v}"${t.nivel === v ? ' disabled' : ''}>${l}${t.nivel === v ? ' (agora)' : ''}</button>`).join('')}</div>`;
+  else h += `<label for="mudm">Nova mensagem</label><div class="campo"><textarea id="mudm" rows="6" maxlength="2000">${esc(mudValor)}</textarea>${MIC('mudm')}</div>`;
+  h += `<label for="mudp">Por quê? (obrigatório)</label><div class="campo"><input id="mudp" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela já respondeu e pediu para falar à tarde" value="${esc(mudPorque)}">${MIC('mudp')}</div>`;
+  h += regra ? `<p class="pd-aviso">${esc(regra)}: o Carlos recebe para avaliar.</p>` : `<label class="pedir"><input type="checkbox" id="mudpedir"${mudPedir ? ' checked' : ''}> Pedir para o Carlos avaliar</label>`;
+  h += `<p class="nota-f">Fica registrado quem mudou, a hora e o porquê. A sugestão original continua visível.</p><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Salvar mudança</button><button class="link" type="button" data-a="mudar-cancelar">Cancelar</button></div></form>`;
+  return h;
+}
+async function ajustar(id) {
+  const [t, p] = acharV(id); const raw = p?.tarefas.find(x => x.id === id);
+  if (!t || !raw) return;
+  const valor = mudCampo === 'nivel' ? mudValor : mudValor.trim(), de = mudCampo === 'nivel' ? t.nivel : (t.m || '');
+  const corpo = { p_chave: chave, p_id: id, p_campo: mudCampo, p_valor: valor, p_porque: mudPorque.trim(), p_de: de, p_pedir: mudPedir };
+  const pend = !!regraAjuste(t) || mudPedir;
+  ocupado++;
+  try {
+    const r = await rpc('tarefas_ajustar', corpo);
+    Object.assign(raw, r);
+    mudando = null; mudValor = ''; mudPorque = ''; mudPedir = false;
+    redesenhar();
+    toast(pend ? 'Mudança salva. O Carlos vai avaliar.' : 'Mudança salva. O Carlos vê o porquê.');
+  } catch (e) {
+    toast(e.negado ? 'Este link não vale mais.' : /nada mudou/.test(e.message) ? 'Nada mudou.' : 'Não salvou: confira a internet e toque de novo.');
+  } finally { ocupado--; }
+}
+// aba do Carlos: o que a equipe mudou e o que espera a avaliação dele
+function paraAvaliar() {
+  const l = D.avaliar || [];
+  if (!l.length) return '';
+  return `<section class="emalerta avaliar" id="avaliar"><h2>Para você avaliar<span class="cont">${l.length}</span></h2>${l.map(a => `<div class="av" data-aj="${a.id}"><div><b>${a.lead ? nomeK(a.n || '', a.lead) : esc(a.n || '')}</b><span>${esc(a.quem)}, ${a.data !== D.data ? `${esc(dataCurta(a.data))} ` : ''}${hora(a.em)} · ${descAj(a)}</span>${a.campo === 'm' ? `<details class="ajs"><summary>Ver antes e depois</summary><p><b>Sugerida:</b></p><div class="msg">${esc(a.de || '')}</div><p><b>Nova:</b></p><div class="msg">${esc(a.para)}</div></details>` : ''}<span class="mot">Por quê: ${esc(a.porque)}</span><span class="pd">${esc(a.regra || '')}</span></div><div class="acoes"><button class="link grn" data-aval="ok">Concordo</button><button class="link" data-aval="nao">Não concordo</button></div></div>`).join('')}</section>`;
+}
+async function avaliar(id, aval) {
+  try { await rpc('tarefas_avaliar', { p_chave: chave, p_ajuste: id, p_aval: aval }); }
+  catch (e) { toast('Não salvou: confira a internet e toque de novo.'); return; }
+  D.avaliar = (D.avaliar || []).filter(a => a.id !== id);
+  for (const p of D.pessoas) for (const t of p.tarefas) for (const a of t.ajustes || []) if (a.id === id) a.aval = aval;
+  redesenhar(); toast(aval === 'ok' ? 'Anotado: você concordou.' : 'Anotado: você não concordou. Vale falar com ela.');
+}
+
 // ---------- cartão de tarefa (mesmo desenho do plano original) ----------
 function tarefa(t, c, p) {
   const feita = t.estado === 'feita', adiada = t.estado === 'adiada', marca = podeMarcar(p);
@@ -139,10 +220,11 @@ function tarefa(t, c, p) {
   let selo = '';
   const quem = souDono() && !marca && t.raw.marcado_por ? ` · ${esc(t.raw.marcado_por)}` : '';
   if (feita) selo = `<span class="hora">✓ ${hora(t.raw.marcado_em)}${quem}</span>`;
-  else if (adiada) selo = `<span class="hora am">amanhã</span>`;
+  else if (adiada) selo = `<span class="hora am">volta ${esc(rotVolta(t.raw.volta, D.data))}</span>`;
+  else if (t.combinado) selo = `<span class="prazo">combinado para hoje</span>`;
   else if (t.atraso) selo = `<span class="atr${t.atraso > 1 ? ' forte' : ''}">${quando(t.atraso)}</span>`;
   else if (t.h) selo = `<span class="prazo">${esc(t.h)}</span>`;
-  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '');
+  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">Adiada antes: ${esc(t.motivo_ontem)}</span>` : '');
   let b = '';
   const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
   if (t.tema && !t.atraso) chips.unshift(`<span class="tag c-brn">${esc(t.tema)}</span>`);
@@ -150,19 +232,22 @@ function tarefa(t, c, p) {
   b += t.s ? `<p class="said">${esc(t.s)}</p>` : '';
   b += t.i ? `<p class="note">${esc(t.i)}</p>` : '';
   if (t.m) b += `<div class="msg" data-txt>${esc(t.m)}</div>`;
+  b += blocoAjustes(t);
   const bts = [];
   if (t.m) bts.push('<button class="copy" data-a="copiar">Copiar</button>');
   if (t.lead) bts.push(`<a class="link" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
   else if (ehPaciente(t.n)) bts.push(`<button class="link" data-kommo="${esc(t.n)}">Abrir no Kommo</button>`);
   if (marca && !feita) bts.push('<button class="link grn" data-a="marcar">Feito</button>');
   if (marca && !feita) bts.push('<button class="link lil" data-a="ia-t">Perguntar à IA</button>');
-  if (marca && !feita && !adiada && adiando !== t.id) bts.push('<button class="link" data-a="adiar">Deixar para amanhã</button>');
+  if (marca && !feita && !adiada && adiando !== t.id) bts.push('<button class="link" data-a="adiar">Adiar</button>');
+  if (marca && !feita && mudando !== t.id && (!t.atraso || t.m)) bts.push('<button class="link" data-a="mudar">Mudar</button>');
   if (marca && adiada) bts.push('<button class="link" data-a="hoje">Voltar para hoje</button>');
   if (bts.length) b += `<div class="acoes">${bts.join('')}</div>`;
   if (t.se) b += `<ul class="if">${t.se.map(([q, a]) => `<li><b>Se disser:</b> ${esc(q)}<br><span data-txt>${esc(a)}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('')}</ul>`;
   b += t.nt ? `<p class="note">➜ ${esc(t.nt)}</p>` : '';
   b += t.w ? `<p class="warn">⚠ ${esc(t.w)}</p>` : '';
-  if (marca && adiando === t.id) b += `<form class="adiar"><label for="mot">Por que fica para amanhã?</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Deixar para amanhã</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
+  if (marca && adiando === t.id) b += `<form class="adiar"><label>Volta quando?</label><div class="rapidos">${VOLTAS.map(([n, l]) => `<button type="button" class="mq${voltaEm === n ? ' on' : ''}" data-volta="${n}">${l}</button>`).join('')}</div><label for="mot">Por quê?</label><div class="campo"><input id="mot" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela pediu para falar amanhã" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${MOTIVOS.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${motivo.trim().length < 3 ? ' disabled' : ''}>Adiar</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
+  if (marca && mudando === t.id) b += formMudar(t);
   return `<div class="${cls}" data-id="${t.id}"><div class="row"><button class="ck" data-a="marcar"${marca ? '' : ' disabled'} aria-label="${feita ? 'Desmarcar' : 'Marcar como feito'}: ${esc(t.n)}"><i></i></button><div><div class="nm"><span class="dot d-${c}"></span>${nomeK(t.n, t.lead)}${selo}</div><div class="ctx">${t.lead ? `<a class="lead" href="https://kfclnc979.kommo.com/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">#${esc(t.lead)}</a>` : ''}${esc(t.x)}${extra}</div></div><div class="chev">›</div></div>${b ? `<div class="body">${b}</div>` : ''}</div>`;
 }
 
@@ -408,6 +493,8 @@ function resumoDia() {
     let h = `<div class="rs"><b>${esc(p.nome)}</b><p>${fe.length} feita${fe.length === 1 ? '' : 's'}, ${ad.length} adiada${ad.length === 1 ? '' : 's'}, ${ab.length} ${fim ? (ab.length === 1 ? 'esquecida' : 'esquecidas') : 'em aberto'}. ${ob.length ? `<span class="r">Dia não encerrado: ${nomes(ob)}.</span>` : ts.some(t => t.obrig) ? 'Obrigatórias feitas.' : ''}</p>`;
     if (ad.length) h += `<ul>${ad.map(t => `<li>${esc(t.n)}<span class="mot">${esc(t.raw.motivo || '')}</span></li>`).join('')}</ul>`;
     if (fim && ab.length) h += `<p class="r">Ficaram sem marcar: ${nomes(ab)}.</p>`;
+    const mu = ts.flatMap(t => t.aj.map(a => [t, a]));
+    if (mu.length) h += `<p>Mudou ${mu.length === 1 ? '1 sugestão' : `${mu.length} sugestões`}:</p><ul>${mu.map(([t, a]) => `<li>${esc(t.n)}, ${hora(a.em)}: ${descAj(a)}<span class="mot">${esc(a.porque)}</span>${a.pendencia ? `<span class="pd">${a.aval === 'ok' ? 'você concordou' : a.aval === 'nao' ? 'você não concordou' : 'espera sua avaliação'}</span>` : ''}</li>`).join('')}</ul>`;
     return h + '</div>';
   });
   // pendências obrigatórias do próprio Carlos (ex.: fechar o caixa do Faccia), feitas por ele no Faccia
@@ -428,11 +515,12 @@ function telaCarlos(p) {
   const al = eq.flatMap(x => atrasadas(x).map(t => [t, x]));
   const kv = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3 && !t.antiga).length;
   const primeiro = al[0];
-  let h = `<h1>Ao vivo</h1><p class="sub">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${kv ? ` ${kv} pendência${kv > 1 ? 's' : ''} do Kommo parada${kv > 1 ? 's' : ''} há 3 dias ou mais.` : ''}</p>`;
+  const nav = (D.avaliar || []).length;
+  let h = `<h1>Ao vivo</h1><p class="sub">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="sub-l" data-vista-c="equipe">${nav} ${nav > 1 ? "mudanças" : "mudança"} para você avaliar</button>` : ''}${kv ? ` ${kv} pendência${kv > 1 ? 's' : ''} do Kommo parada${kv > 1 ? 's' : ''} há 3 dias ou mais.` : ''}</p>`;
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no panorama</button>` : ''}</div></article>`;
   h += IA_LINHA;
   h += abasHTML(vistaC, [['equipe', 'Equipe'], ['meu', 'Meu dia'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
-  if (vistaC === 'equipe') h += cartas() + resumoDia();
+  if (vistaC === 'equipe') h += paraAvaliar() + cartas() + resumoDia();
   if (vistaC === 'meu') h += `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + contadores(p) + listaDoDia(p);
   if (vistaC === 'clinica') {
     const av = avisosFaccia();
@@ -461,6 +549,7 @@ function render() {
       return `<a href="#${x.id}" class="${x.id === aba ? 'on' : ''}"><b>${esc(x.nome)}</b>${s}</a>`;
     }).join('');
   }
+  if (mudando && !adiando) { const i = $(mudCampo === 'm' && !mudValor ? 'mudm' : 'mudp'); if (i && document.activeElement !== i && !document.activeElement?.closest?.('.mudarf')) i.focus({ preventScroll: true }); }
   if (adiando) { const i = $('mot'); if (i && document.activeElement !== i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
 }
 const redesenhar = () => { const y = scrollY; render(); scrollTo(0, y); };
@@ -482,7 +571,7 @@ async function carregar(silencioso) {
     ultimaCarga = Date.now();
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = 'ao vivo';
     escolherAba();
-    if (primeira) { render(); carregarFontes(); } else if (!adiando) redesenhar();
+    if (primeira) { render(); carregarFontes(); } else if (!adiando && !mudando) redesenhar();
   } catch (e) {
     if (e.negado) { try { localStorage.removeItem('kf-plano-chave'); } catch (x) {} telaSemChave('Este link não vale mais. Peça um novo ao Carlos.'); return; }
     $('live').hidden = false; $('live').classList.add('off'); $('live').lastChild.textContent = 'sem conexão';
@@ -498,10 +587,10 @@ async function carregarFontes() {
   if (!chave || !D) return;
   try { F = await funcao({ acao: 'fontes' }); fontesEm = Date.now(); }
   catch (e) { if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
-  if (!adiando) redesenhar();
+  if (!adiando && !mudando) redesenhar();
 }
-addEventListener('hashchange', () => { if (!D) return; if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; vista = 'fazer'; render(); scrollTo(0, 0); });
-setInterval(() => { if (document.visibilityState === 'visible' && !adiando) carregar(true); }, CFG.atualizarSegundos * 1000);
+addEventListener('hashchange', () => { if (!D) return; if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; vista = 'fazer'; render(); scrollTo(0, 0); });
+setInterval(() => { if (document.visibilityState === 'visible' && !adiando && !mudando) carregar(true); }, CFG.atualizarSegundos * 1000);
 setInterval(() => { if (document.visibilityState === 'visible') carregarFontes(); }, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
@@ -516,16 +605,16 @@ function toast(m, festa, undo) {
   desfazer = undo || null; $('tdes').hidden = !undo;
   el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => { el.classList.remove('on'); desfazer = null; }, undo ? 5000 : 3200);
 }
-async function mudar(id, estado, mot, semAviso) {
+async function mudar(id, estado, mot, semAviso, volta) {
   const [, p] = acharV(id); const t = p?.tarefas.find(x => x.id === id);
   if (!t) return;
   const antesFalta = faltam(p).length, antesAt = atrasadas(p).length;
   const antes = { estado: t.estado, marcado_em: t.marcado_em, marcado_por: t.marcado_por, motivo: t.motivo };
-  Object.assign(t, { estado, marcado_em: estado === 'aberta' ? null : new Date().toISOString(), marcado_por: estado === 'aberta' ? null : D.eu.nome, motivo: estado === 'adiada' ? mot : null });
+  Object.assign(t, { estado, marcado_em: estado === 'aberta' ? null : new Date().toISOString(), marcado_por: estado === 'aberta' ? null : D.eu.nome, motivo: estado === 'adiada' ? mot : null, volta: estado === 'adiada' ? (volta || null) : null });
   redesenhar();
   ocupado++;
   try {
-    const r = await rpc('tarefas_marcar', { p_chave: chave, p_id: id, p_estado: estado, p_motivo: mot || null });
+    const r = await rpc('tarefas_marcar', { p_chave: chave, p_id: id, p_estado: estado, p_motivo: mot || null, ...(estado === 'adiada' && volta ? { p_volta: volta } : {}) });
     Object.assign(t, r);
   } catch (e) {
     Object.assign(t, antes); redesenhar();
@@ -534,7 +623,7 @@ async function mudar(id, estado, mot, semAviso) {
   } finally { ocupado--; }
   if (semAviso) return;
   const undo = () => mudar(id, antes.estado, antes.motivo, true).then(() => toast('Desfeito.'));
-  if (estado === 'adiada') return toast('Fica para amanhã. O Carlos vê o motivo.', false, undo);
+  if (estado === 'adiada') return toast(`Volta ${rotVolta(volta, D.data)}. O Carlos vê o motivo.`, false, undo);
   if (estado !== 'feita') return;
   document.querySelector(`.task[data-id="${id}"]`)?.classList.add('pulse');
   try { navigator.vibrate?.(12); } catch (e) {}
@@ -679,6 +768,7 @@ document.addEventListener('click', e => {
     if (a === 'feito-hero') { mudar(id, 'feita'); return; }
     if (a === 'abrir-hero') { if (souDono() && aba === D.eu.id) vistaC = 'meu'; else vista = 'fazer'; abertos.add(id); redesenhar(); document.querySelector(`.task[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   }
+  const avb = e.target.closest('[data-aval]'); if (avb) { avaliar(Number(avb.closest('[data-aj]').dataset.aj), avb.dataset.aval); return; }
   const tk = e.target.closest('.task');
   if (!tk || !D) return;
   const id = Number(tk.dataset.id), [t, p] = acharV(id);
@@ -687,11 +777,16 @@ document.addEventListener('click', e => {
   if (a === 'copiar-se') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   if (a === 'ia-t') { abrirIA({ n: t.n, x: t.x, s: t.s, i: t.i }); return; }
   if (a === 'marcar') { if (podeMarcar(p)) mudar(id, t.estado === 'feita' ? 'aberta' : 'feita'); return; }
+  const vb = e.target.closest('[data-volta]'); if (vb) { voltaEm = Number(vb.dataset.volta); render(); return; }
   const mtv = e.target.closest('[data-mot]'); if (mtv) { motivo = mtv.dataset.mot; render(); return; }
-  if (a === 'adiar') { adiando = id; motivo = ''; abertos.add(id); render(); return; }
+  if (a === 'adiar') { adiando = id; voltaEm = 1; motivo = PEDIU_TEMPO.test(`${t.s || ''} ${t.x || ''} ${t.i || ''}`) ? 'Pediu um tempo' : ''; abertos.add(id); render(); return; }
   if (a === 'cancelar') { adiando = null; motivo = ''; render(); return; }
   if (a === 'hoje') { mudar(id, 'aberta'); return; }
-  if (e.target.closest('.adiar')) return;
+  if (a === 'mudar') { mudando = id; adiando = null; mudCampo = t.atraso ? 'm' : 'nivel'; mudValor = mudCampo === 'm' ? (t.m || '') : ''; mudPorque = ''; mudPedir = false; abertos.add(id); render(); return; }
+  if (a === 'mudar-cancelar') { mudando = null; mudValor = ''; mudPorque = ''; render(); return; }
+  const mc = e.target.closest('[data-mcampo]'); if (mc) { mudCampo = mc.dataset.mcampo; mudValor = mudCampo === 'm' ? (t.m || '') : ''; render(); return; }
+  const mn = e.target.closest('[data-mnivel]'); if (mn) { mudValor = mn.dataset.mnivel; render(); return; }
+  if (e.target.closest('.adiar') || e.target.closest('.mudarf')) return;
   if (e.target.closest('.row')) { tk.classList.toggle('open'); if (tk.classList.contains('open')) abertos.add(id); else abertos.delete(id); }
 });
 document.addEventListener('toggle', e => {
@@ -704,18 +799,32 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.al[data-vista]')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('input', e => {
+  const mf = e.target.closest?.('.mudarf');
+  if (mf) {
+    if (e.target.id === 'mudm') mudValor = e.target.value;
+    if (e.target.id === 'mudp') mudPorque = e.target.value;
+    if (e.target.id === 'mudpedir') mudPedir = e.target.checked;
+    const [t] = acharV(mudando); if (!t) return;
+    const ok = mudPorque.trim().length >= 5 && (mudCampo === 'nivel' ? mudValor && mudValor !== t.nivel : mudValor.trim() && mudValor.trim() !== (t.m || '').trim());
+    mf.querySelector('[type=submit]').disabled = !ok;
+    if (e.target.id === 'mudm') { const tem = !!regraAjuste(t), aviso = mf.querySelector('.pd-aviso'); if (tem !== !!aviso) { const pos = e.target.selectionStart; render(); const n = $('mudm'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } }
+    return;
+  }
   if (e.target.id !== 'mot') return;
   motivo = e.target.value;
   e.target.closest('form').querySelector('[type=submit]').disabled = motivo.trim().length < 3;
 });
 document.addEventListener('submit', e => {
+  const mf = e.target.closest('.mudarf');
+  if (mf) { e.preventDefault(); if (!mf.querySelector('[type=submit]').disabled) ajustar(Number(mf.closest('.task').dataset.id)); return; }
   const f = e.target.closest('.adiar');
   if (!f) return;
   e.preventDefault();
   const id = Number(f.closest('.task').dataset.id), m = motivo.trim();
   if (m.length < 3) return;
+  const v = diaVolta(D.data, voltaEm);
   adiando = null; motivo = '';
-  mudar(id, 'adiada', m);
+  mudar(id, 'adiada', m, false, v);
 });
 
 // ---------- lembretes no celular (9h e 15h) ----------
