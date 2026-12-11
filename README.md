@@ -44,7 +44,7 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
 - **Mandar paciente entre Renata e Deise** (Carlos, 10/12). Em cada cartão aberto da equipe, "Mandar para a Deise" (ou para a
   Renata), com o porquê obrigatório e motivos rápidos. O cartão sai da lista de quem mandou (que vê "Mandadas hoje") e entra em
   "Recebidas" na de quem recebeu, com quem mandou, a hora e o porquê; fica no histórico da paciente. Regra: Renata = leads; Deise =
-  pacientes da casa. Só troca de lista: nada no Kommo nem na agenda do Faccia. Registro em `tarefas.ajustes` (campo `pessoa`).
+  pacientes da casa. No cartão, o botão é discreto, no canto direito da linha: ícone de troca e o nome de quem recebe ("⇄ Deise"), 11/12. Só troca de lista: nada no Kommo nem na agenda do Faccia. Registro em `tarefas.ajustes` (campo `pessoa`).
   SQL: `supabase/migracao-mandar.sql`.
 
 ## Privacidade
