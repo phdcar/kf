@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 40;
+const VERSAO = 41;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -330,6 +330,7 @@ function blocoNota(t) {
 
 // ---------- tocar no nome abre a conversa no Kommo (Carlos, 10/12) ----------
 const KOMMO_URL = 'https://kfclnc979.kommo.com';
+const KOMMO_POR = 'Kommo';  // marcado_por das tarefas que o servidor marcou sozinho (feito sozinho, v41)
 const NAO_PACIENTE = /^(Ninguém|Qualificação|Mover|Saldos|Orçamentos|Contato sem nome|Kommo|Reserva|—)/i;
 const ehPaciente = n => n && !NAO_PACIENTE.test(n) && !/ e /.test(n);
 // tocar no nome abre o histórico da paciente (item 4, 10/12); de lá, um toque abre o Kommo
@@ -651,8 +652,10 @@ function tarefa(t, c, p) {
   const feita = t.estado === 'feita', adiada = t.estado === 'adiada', marca = podeMarcar(p), desfaz = feita && (marca || souDono());
   const cls = ['task', feita && 'done', adiada && 'adiada', abertos.has(t.id) && 'open'].filter(Boolean).join(' ');
   let selo = '';
-  const quem = souDono() && !marca && t.raw.marcado_por ? ` · ${esc(t.raw.marcado_por)}` : '';
-  if (feita) selo = `<span class="hora">✓ ${hora(t.raw.marcado_em)}${quem}</span>`;
+  // feito sozinho (v41): quando o Kommo marcou, todo mundo vê "pelo Kommo" ao lado da hora em que a mensagem saiu
+  const pk = t.raw.marcado_por === KOMMO_POR;
+  const quem = pk ? ' · pelo Kommo' : souDono() && !marca && t.raw.marcado_por ? ` · ${esc(t.raw.marcado_por)}` : '';
+  if (feita) selo = `<span class="hora${pk ? ' pk' : ''}"${pk ? ' title="A mensagem saiu no Kommo e o cartão ficou feito sozinho."' : ''}>✓ ${hora(t.raw.marcado_em)}${quem}</span>`;
   else if (adiada) selo = `<span class="hora am">volta ${esc(rotVolta(t.raw.volta, D.data))}</span>`;
   else if (t.combinado) selo = `<span class="prazo">combinado para hoje</span>`;
   else if (t.atraso) selo = `<span class="atr${t.atraso > 1 ? ' forte' : ''}">${quando(t.atraso)}</span>`;
@@ -1097,7 +1100,7 @@ function resumoDia() {
 function feitoHoje() {
   const ev = D.pessoas.filter(p => p.papel === 'equipe').flatMap(p => p.tarefas.filter(t => t.marcado_em).map(t => [t, p])).sort((a, b) => b[0].marcado_em.localeCompare(a[0].marcado_em));
   if (!ev.length) return '<p>Nada marcado ainda.</p>';
-  return `<ol class="linha">${ev.map(([t, p]) => `<li class="ev-${t.estado}"><time>${hora(t.marcado_em)}</time><div><b>${esc(p.nome)} ${t.estado === 'feita' ? 'fez' : 'adiou'}</b> ${esc(t.dados?.n || '')}${t.dados?.x ? ': ' + esc(t.dados.x.charAt(0).toLowerCase() + t.dados.x.slice(1)) : ''}${t.motivo ? `<span class="mot">${esc(t.motivo)}</span>` : ''}</div></li>`).join('')}</ol>`;
+  return `<ol class="linha">${ev.map(([t, p]) => `<li class="ev-${t.estado}"><time>${hora(t.marcado_em)}</time><div><b>${esc(p.nome)} ${t.estado === 'feita' ? (t.marcado_por === KOMMO_POR ? 'fez (marcado pelo Kommo)' : 'fez') : 'adiou'}</b> ${esc(t.dados?.n || '')}${t.dados?.x ? ': ' + esc(t.dados.x.charAt(0).toLowerCase() + t.dados.x.slice(1)) : ''}${t.motivo ? `<span class="mot">${esc(t.motivo)}</span>` : ''}</div></li>`).join('')}</ol>`;
 }
 function telaCarlos(p) {
   if (foco && foco.p === p.id) return telaFoco(p);
@@ -1265,6 +1268,7 @@ function novidades(velho, novo) {
   const antes = new Map();
   for (const p of velho.pessoas) for (const t of p.tarefas) antes.set(t.id, assinatura(t));
   const ids = [], feitos = {}, adiados = {};
+  let peloKommo = 0;
   let chegaram = 0; const recebeu = {};
   for (const p of novo.pessoas) for (const t of p.tarefas) {
     const a = antes.get(t.id);
@@ -1273,6 +1277,7 @@ function novidades(velho, novo) {
     if (a === undefined) { if (p.id === novo.eu.id) { const m = [...(t.ajustes || [])].reverse().find(x => x.campo === 'pessoa'); if (m && m.para === p.id) recebeu[m.quem] = (recebeu[m.quem] || 0) + 1; else chegaram++; } continue; }
     if (t.marcado_por && t.marcado_por !== novo.eu.nome && a.split('|')[1] !== (t.marcado_em || '')) {
       const quem = t.marcado_por;
+      if (quem === KOMMO_POR) { if (t.estado === 'feita' && (novo.eu.papel === 'dono' || p.id === novo.eu.id)) peloKommo++; continue; }
       if (t.estado === 'feita') feitos[quem] = (feitos[quem] || 0) + 1;
       if (t.estado === 'adiada') adiados[quem] = (adiados[quem] || 0) + 1;
     }
@@ -1290,6 +1295,7 @@ function novidades(velho, novo) {
     const nv = novo.pessoas.flatMap(p => p.tarefas).flatMap(t => t.ajustes || []).filter(a => a.aval && avs.has(a.id) && avs.get(a.id) !== a.aval);
     if (nv.length) partes.push(nv.some(a => a.aval === 'nao') ? 'o Carlos não concordou com uma mudança sua (veja no cartão)' : `o Carlos concordou com ${nv.length > 1 ? nv.length + ' mudanças suas' : 'uma mudança sua'}`);
   }
+  if (peloKommo) partes.push(peloKommo === 1 ? 'o Kommo marcou 1 como feita (a mensagem saiu)' : `o Kommo marcou ${peloKommo} como feitas (as mensagens saíram)`);
   for (const [q, n] of Object.entries(recebeu)) partes.push(`${q} transferiu ${n === 1 ? '1 paciente' : n + ' pacientes'} para você (veja em Recebidas)`);
   if (novo.eu.papel === 'dono') { const ja = new Set((velho.mandadas || []).map(x => x.id)); const nm = (novo.mandadas || []).filter(x => !ja.has(x.id)); for (const x of nm) partes.push(`${x.quem} transferiu ${x.n || 'uma paciente'} para a ${QUEM[x.para] || x.para}`); }
   if (chegaram) partes.push(`${chegaram === 1 ? 'Chegou 1 tarefa nova' : `Chegaram ${chegaram} tarefas novas`}`);
@@ -1349,6 +1355,7 @@ async function carregarFontes() {
   try { F = arrumarNomes(await funcao({ acao: 'fontes' })); fontesEm = Date.now(); }
   catch (e) { if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
   if (!formAberto()) redesenhar();
+  if (F?.sinais?.feitos > 0) carregar(true);  // o Kommo acabou de marcar tarefas: traz já, sem esperar
   // mensagem nova no Kommo para quem está com a página aberta: aviso curto com o nome
   if (antes && F?.sinais) { const p = pessoa(aba), novos = p ? esperandoDe(p).filter(x => !antes.has(chaveEsp(x))) : []; if (novos.length && !formAberto() && !avisoDe(p)) toast(novos.length === 1 ? `Mensagem nova: ${novos[0].nome}. Veja em Responder agora.` : `${novos.length} mensagens novas no Kommo. Veja em Responder agora.`); }
 }

@@ -269,7 +269,90 @@ async function sinais() {
   const semRetorno = todosEsperando.filter(x => x.minutos >= 120).sort((a, b) => b.minutos - a.minutos);
   const aguardando = todosEsperando.filter(x => x.minutos < 120).sort((a, b) => a.minutos - b.minutos);
   const sp = semPasso.map(info).map(({ fechado, ...x }) => x);
-  return { semRetorno, aguardando, semPasso: sp, em: agora };
+  // Feito sozinho: aproveita as mesmas mensagens lidas acima; se falhar, os sinais seguem normais
+  const feitos = await feitoSozinho(ev).catch(e => { console.error('kf-tarefas feito sozinho', String((e as Error)?.message || e)); return 0; });
+  return { semRetorno, aguardando, semPasso: sp, feitos, em: agora };
+}
+
+// ---------- feito sozinho (Carlos, 11/12): o cartão fica feito quando o Kommo mostra que a mensagem saiu ----------
+// Só leitura no Kommo: a hora da mensagem enviada e quem enviou, nunca o texto. A única escrita é marcar a tarefa de hoje
+// como feita no próprio Tarefas (tarefas_srv_kommo_feito), com marcado_por 'Kommo'.
+// Conta só mensagem enviada por alguém da equipe dentro do Kommo (created_by > 0). O Kommo grava com 0 tanto as mensagens
+// dos robôs (SalesBot, confirmações automáticas) quanto as enviadas pelo celular, sem diferença na API; por isso essas
+// ficam de fora e o cartão continua sendo marcado à mão.
+// Casa a tarefa pelo número do lead; sem lead, pelo nome completo da paciente (ou "Nome S."), só quando não há dúvida.
+const GRUPOS_MSG = new Set(['comece', 'responder', 'primeira', 'acompanhar', 'fechar', 'reativar', 'recebidas']);
+const NAO_PACIENTE = /^(ninguém|qualificação|mover|saldos|orçamentos|contato sem nome|kommo|reserva|lista|contatos|—)/i;
+const semAcento = (x: string) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const palavras = (x: string) => semAcento(String(x || '').replace(/\s*\(.*?\)\s*/g, ' ')).replace(/[^a-z0-9. ]+/g, ' ').split(/\s+/).filter(w => w && !PARTICULAS.has(w));
+// "Livia Santana" = "Lívia Santana"; "Carla F." = "Carla Fernandes"; "Rita" só casa com quem se chama só "Rita"
+function mesmoNomeK(cartao: string, kommo: string) {
+  const a = palavras(cartao), b = palavras(kommo).map(w => w.replace(/\.$/, ''));
+  if (!a.length || !b.length) return false;
+  const ini = a.length >= 2 && /^[a-z]\.$/.test(a[a.length - 1]) ? a[a.length - 1][0] : '';
+  if (ini) { const base = a.slice(0, -1); return b.length > base.length && base.every((w, i) => b[i] === w) && b.slice(base.length).some(w => w[0] === ini); }
+  return a.length === b.length && a.every(w => b.includes(w));
+}
+const elegivel = (t: any) => {
+  const n = String(t.n || '').trim();
+  if (!n || NAO_PACIENTE.test(n) || / e |,/.test(n)) return false;
+  return !!t.lead || !!t.m || GRUPOS_MSG.has(t.grupo);
+};
+async function feitoSozinho(ev: any[]) {
+  const desde = Date.parse(ymd(Date.now()) + 'T03:00:00Z') / 1000;  // meia-noite de hoje na Bahia
+  const saiu = new Map<string, { tipo: string; id: number; em: number }>();
+  for (const e of ev) {
+    if (e.type !== 'outgoing_chat_message' || !(Number(e.created_by) > 0) || e.created_at < desde) continue;
+    const k = `${e.entity_type}:${e.entity_id}`, o = saiu.get(k);
+    if (!o || e.created_at < o.em) saiu.set(k, { tipo: e.entity_type, id: e.entity_id, em: e.created_at });  // a primeira de hoje
+  }
+  if (!saiu.size) return 0;
+  const cand = ((await rpc('tarefas_srv_kommo_candidatas', {})) || []).filter(elegivel);
+  if (!cand.length) return 0;
+  // nomes e leads de quem recebeu mensagem hoje (lead -> nome do lead e do contato principal; contato -> nome e leads)
+  const quem = [...saiu.values()].map(o => ({ ...o, leads: o.tipo === 'lead' ? [o.id] : [] as number[], nomes: [] as string[] }));
+  const lIds = quem.filter(q => q.tipo === 'lead').map(q => q.id), cIds = quem.filter(q => q.tipo === 'contact').map(q => q.id);
+  const contatoDoLead = new Map<number, number>();
+  for (let i = 0; i < lIds.length; i += 200) {
+    const q = lIds.slice(i, i + 200).map(id => `filter[id][]=${id}`).join('&');
+    const j: any = await kommo(`/api/v4/leads?${q}&limit=250&with=contacts`);
+    for (const l of j?._embedded?.leads || []) {
+      const x = quem.find(o => o.tipo === 'lead' && o.id === l.id);
+      const n = String(l.name || '').trim();
+      if (x && n && !/^(autolead: )?lead #/i.test(n) && !/^#\d+$/.test(n)) x.nomes.push(n);
+      const cs = l._embedded?.contacts || [], c = (cs.find((c: any) => c.is_main) || cs[0])?.id;
+      if (c) contatoDoLead.set(l.id, c);
+    }
+  }
+  const nomeContato = new Map<number, string>(), leadsDoContato = new Map<number, number[]>();
+  const todosC = [...new Set([...cIds, ...contatoDoLead.values()])];
+  for (let i = 0; i < todosC.length; i += 200) {
+    const q = todosC.slice(i, i + 200).map(id => `filter[id][]=${id}`).join('&');
+    const j: any = await kommo(`/api/v4/contacts?${q}&limit=250&with=leads`);
+    for (const c of j?._embedded?.contacts || []) { nomeContato.set(c.id, String(c.name || '').trim()); leadsDoContato.set(c.id, (c._embedded?.leads || []).map((l: any) => l.id)); }
+  }
+  for (const x of quem) {
+    if (x.tipo === 'contact') { x.leads.push(...(leadsDoContato.get(x.id) || [])); const n = nomeContato.get(x.id); if (n) x.nomes.push(n); }
+    else { const c = contatoDoLead.get(x.id); const n = c ? nomeContato.get(c) : ''; if (n) x.nomes.push(n); }
+  }
+  // casa cada tarefa com quem recebeu mensagem; com dúvida (duas pessoas ou duas tarefas da mesma lista), não marca
+  const achou = new Map<number, { q: typeof quem[number]; porLead: boolean }>();
+  for (const t of cand) {
+    const lead = Number(t.lead) || 0;
+    const porLead = lead ? quem.filter(q => q.leads.includes(lead)) : [];
+    const porNome = porLead.length ? [] : quem.filter(q => q.nomes.some(n => mesmoNomeK(t.n, n)));
+    const m = porLead.length ? porLead : porNome;
+    if (m.length === 1) achou.set(t.id, { q: m[0], porLead: !!porLead.length });
+  }
+  const itens: { id: number; em: string }[] = [];
+  for (const t of cand) {
+    const a = achou.get(t.id);
+    if (!a) continue;
+    // a mesma pessoa casou com duas tarefas da mesma lista só pelo nome: deixa para a equipe marcar
+    if (!a.porLead && cand.some((o: any) => o.id !== t.id && o.pessoa === t.pessoa && achou.get(o.id)?.q === a.q)) continue;
+    itens.push({ id: t.id, em: new Date(a.q.em * 1000).toISOString() });
+  }
+  return itens.length ? Number(await rpc('tarefas_srv_kommo_feito', { p_itens: itens })) || 0 : 0;
 }
 
 // ---------- Pergunte à IA ----------
@@ -401,7 +484,7 @@ Deno.serve(async (req: Request) => {
       } else out.pendenciasErro = 'Não consegui ler as pendências do Kommo agora.';
       if (si.status === 'fulfilled') {
         const v = si.value as any, meu = (t: any) => eu.papel === 'dono' || t.dono === eu.id;
-        out.sinais = { semRetorno: (v.semRetorno || []).filter(meu), aguardando: (v.aguardando || []).filter(meu), semPasso: (v.semPasso || []).filter(meu), em: v.em };
+        out.sinais = { semRetorno: (v.semRetorno || []).filter(meu), aguardando: (v.aguardando || []).filter(meu), semPasso: (v.semPasso || []).filter(meu), feitos: v.idade ? 0 : Number(v.feitos) || 0, em: v.em };
       } else console.error('kf-tarefas sinais', String((si.reason as Error)?.message || si.reason));
       return json(out);
     }
