@@ -48,6 +48,14 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   então esses não marcam. Cartão desfeito à mão nunca volta a ser marcado sozinho. No cartão: "✓ HH:MM · pelo Kommo"; aviso
   "o Kommo marcou N como feitas". Do Kommo, só leitura (eventos, leads, contatos); nada muda lá. SQL:
   `supabase/migracao-feito-sozinho.sql` (duas funções, só para a função do servidor).
+- **Tela única** (v42, Carlos, 11/12): a aba Hoje vira um painel único. No alto, o cartão do dia (anel de feitas, a frase do
+  dia e uma linha das 8h às 19h com a hora de cada marcação), depois a próxima tarefa e seis quadros de vidro. Equipe:
+  Esperando, Atrasadas, Para hoje, Radar, Agenda (vira "Confirmar" quando a Deise tem horários a confirmar) e Vem por aí.
+  Carlos: Avaliar, Radar, Esperando, Equipe, Meu dia e Na clínica. Cada quadro mostra até 4 nomes; tocar abre a lista inteira
+  numa folha, com tudo o que já existia (marcar, adiar, mudar, transferir, desfazer, IA). Tocar em quem espera resposta abre a
+  ficha com "Respostas para mandar agora": 3 sugestões da IA feitas com a hora e a etapa do Kommo (a IA não lê a mensagem
+  dela; para isso, colar em Perguntar à IA). "Esperando" fica na ordem de quem escreveu por último. Só muda o app; nada no
+  Kommo nem no servidor.
 - **Mensagem de erro da IA** (v40): quando a falha é no servidor (por exemplo, chave da IA recusada), o app não manda mais
   "conferir a internet"; diz que a IA está fora do ar e, para o Carlos, que a chave no Supabase precisa ser conferida.
 

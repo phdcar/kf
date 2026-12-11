@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 41;
+const VERSAO = 42;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -58,7 +58,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarPre
 // ---------- estado ----------
 let D = null;            // resposta de tarefas_abrir
 let F = null, fontesEm = 0;  // agenda do Faccia e pendências do Kommo
-let aba = null, vista = 'fazer', vistaC = 'equipe', pv = 'atr';
+let aba = null, vista = 'fazer', vistaC = 'hoje', pv = 'atr';
 const abertos = new Set();
 let adiando = null, motivo = '', voltaEm = 1, dataVolta = null, modoAdiar = 'adiar', notaAdiar = '', pendAdiar = true, sugAdiar = '';
 // mudar o que o sistema sugeriu (Carlos, 10/12): prioridade ou mensagem, sempre com o porquê
@@ -347,15 +347,18 @@ function abrirKommo(nome) {
 
 // ---------- histórico por paciente (item 4): o que foi feito, adiado, desfeito e mudado, por quem e por quê ----------
 let histCtl = 0, histAtual = null;
-const algumaFolha = () => !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden || !$('gav').hidden;
-function abrirHist(lead, n, auto) {
+const algumaFolha = semQd => !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden || !$('gav').hidden || (!semQd && !$('qd').hidden);
+// o véu só apaga quando nenhuma folha fica aberta (a do quadro costuma ficar por baixo da gaveta, da ficha e da IA)
+const veuFora = () => { if (!quadro) $('veu').classList.remove('on'); };
+function abrirHist(lead, n, auto, esp) {
   histAtual = { lead, n };
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
   $('hh').textContent = n || 'Histórico';
-  $('histc').innerHTML = `<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div>`;
+  const espL = esp ? (() => { const m = minDesde(esp); return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>`; })() : '';
+  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div>`;
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
-  abrirGanchos(n, auto);
+  abrirGanchos(n, auto, esp);
   const eu = ++histCtl;
   rpc('tarefas_historico', { p_chave: chave, p_lead: lead || null, p_nome: n || null })
     .then(l => { if (eu === histCtl) $('histl').innerHTML = linhaTempo(l || []); })
@@ -363,7 +366,7 @@ function abrirHist(lead, n, auto) {
 }
 function fecharHist() {
   histCtl++; histAtual = null; fecharGanchos();
-  $('veu').classList.remove('on'); $('hist').classList.remove('on');
+  veuFora(); $('hist').classList.remove('on');
   setTimeout(() => { $('hist').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250);
 }
 // ---------- ideias de gancho (Carlos, 11/12): tocar no nome traz 3 mensagens para puxar a conversa, sem digitar nada ----------
@@ -390,8 +393,8 @@ function tarefaDe(n) {
   }
   return melhor;
 }
-function pedidoGanchos(t, n) {
-  const l = ['Ela não mandou nada novo para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que ela já disse ou fez, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
+function pedidoGanchos(t, n, esp) {
+  const l = esp ? [pedidoEsp(esp, n)] : ['Ela não mandou nada novo para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que ela já disse ou fez, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
   if (t?.m) l.push(`Mensagem que o plano sugeriu (pode melhorar): "${t.m}"`);
   if (t?.nt) l.push(`Nota do plano: ${t.nt}`);
   if (t?.w) l.push(`Cuidado: ${t.w}`);
@@ -401,11 +404,23 @@ function pedidoGanchos(t, n) {
   if (ag.length) l.push(`No Faccia: ${ag.slice(0, 2).map(a => `${a.dia} às ${a.h}, ${a.tipo}`).join('; ')}.`);
   return l.join('\n');
 }
-function abrirGanchos(n, auto) {
+// quem está esperando resposta (Carlos, 11/12): três respostas para mandar agora, cada uma com um objetivo.
+// O servidor só lê os dados do Kommo (etapa, hora), não o texto da mensagem; por isso a IA não inventa o que ela disse.
+function pedidoEsp(x, n) {
+  const m = minDesde(x), nome = String(n || '').trim().split(/\s+/)[0] || 'Ela';
+  return [`${nome} escreveu no Kommo às ${hora(x.desde)} e ainda espera resposta (há ${idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) })}).${x.etapa ? ` Etapa no Kommo: ${x.etapa}.` : ''}${x.novo ? ' É um contato novo.' : ''}`,
+    'Não tenho o texto da mensagem dela; não invente o que ela disse. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:',
+    '1) acolher, agradecer o contato e perguntar, com uma pergunta aberta, o que ela procura;',
+    '2) explicar em poucas palavras como é a consulta com a Dra. Kamila e o que ela leva da consulta;',
+    '3) convidar para a consulta, oferecendo uma data próxima.',
+    m >= 120 ? 'Ela espera há mais de 2 horas: peça desculpas pela demora em uma frase curta, sem exagero.' : ''].filter(Boolean).join('\n');
+}
+function abrirGanchos(n, auto, esp) {
   gCtl?.abort(); gSeq++;
   if (!n || !ehPaciente(n)) { gch = null; desenharGanchos(); return; }
   const ach = tarefaDe(n);
-  gch = { k: chaveG(n), n, t: ach?.t || null, r: ganchosGuardados()[chaveG(n)] || null, sel: 0, carregando: false, erro: null };
+  const k = (esp ? 'esp:' : '') + chaveG(n);
+  gch = { k, n, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null };
   if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
   const minha = ach && ach.p.id === D.eu.id && ach.t.estado === 'aberta' && podeMarcar(ach.p);
   if (!gch.r && (auto || minha)) criarGanchos(true); else desenharGanchos();
@@ -419,7 +434,7 @@ async function criarGanchos(forcar) {
   g.carregando = true; g.erro = null; desenharGanchos();
   const t = g.t, ctx = { n: g.n, x: t?.x || '', s: t?.s || '', i: t?.i || '' };
   try {
-    const out = await funcao({ acao: 'ia', pergunta: pedidoGanchos(t, g.n), contexto: ctx }, gCtl.signal);
+    const out = await funcao({ acao: 'ia', pergunta: pedidoGanchos(t, g.n, g.esp), contexto: ctx }, gCtl.signal);
     if (eu !== gSeq) return;
     const ab = (out.r?.abordagens || []).filter(a => a && a.mensagem);
     if (out.erro) g.erro = out.erro;
@@ -436,15 +451,15 @@ function desenharGanchos() {
   if (!gch) { el.hidden = true; return; }
   el.hidden = false;
   const nome = esc(String(gch.n).trim().split(/\s+/)[0]), ab = gch.r?.abordagens || [];
-  let h = '<h3>Ideias de gancho</h3>';
-  if (gch.carregando) h += `<p class="gch-s">Pensando em três jeitos de puxar a conversa com ${nome}…</p><div class="ia-load"><i></i><i></i><i></i></div>`;
+  let h = gch.esp ? '<h3>Respostas para mandar agora</h3>' : '<h3>Ideias de gancho</h3>';
+  if (gch.carregando) h += `<p class="gch-s">${gch.esp ? `Pensando em três respostas para ${nome}: acolher, explicar a consulta e convidar…` : `Pensando em três jeitos de puxar a conversa com ${nome}…`}</p><div class="ia-load"><i></i><i></i><i></i></div>`;
   else if (ab.length) {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
     h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? ' ★' : ''}</button>`).join('')}</div>
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
       <div class="acoes"><button class="copy" data-a="gch-copiar">Copiar mensagem</button><button class="link lil" data-a="gch-outras">Outras ideias</button></div>
-      <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`;
-  } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `Três mensagens para puxar a conversa com ${nome}, a partir do que ela já disse.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
+      <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA não lê a mensagem dela, só a hora e a etapa no Kommo; para uma resposta sob medida, cole a mensagem em Perguntar à IA.' : ''}</p>`;
+  } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que ela já disse.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
   el.innerHTML = h;
 }
 function linhaTempo(l) {
@@ -878,11 +893,13 @@ const kommoHoje = p => p.papel === 'dono' ? [] : pendDe(p).filter(t => t.atraso 
 const kommoLido = () => !!F && !F.pendenciasErro;
 const aindaVivo = p => esperandoDe(p).length + kommoHoje(p).length;
 const idadeEsp = x => x.minutos != null && x.minutos < 60 ? `${Math.max(1, x.minutos)} min` : `${x.horas}h`;
+// o nome abre a ficha com três respostas prontas e, de lá, o Kommo (Carlos, 11/12)
+const nomeEsp = x => `<button type="button" class="nk" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Responder ${esc(x.nome)}">${esc(x.nome)}</button>`;
 function blocoResponder(p, comDono) {
-  const it = esperandoDe(p);
+  const it = ordEsp(esperandoDe(p));
   if (!it.length) return '';
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
-  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60; return `<div class="pz"><div class="pz-r pz-s"><span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span><div><div class="pz-n"><b>${linkLead(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}</div></div></div></div>`; }).join('');
+  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60; return `<div class="pz"><div class="pz-r pz-s"><span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span><div><div class="pz-n"><b>${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}</div></div></div></div>`; }).join('');
   const em = F?.sinais?.em ? `Kommo às ${hora(F.sinais.em)}.` : '';
   return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}${it.length > 15 ? `<p class="nota-f">E mais ${it.length - 15}.</p>` : ''}</section>`;
 }
@@ -892,7 +909,7 @@ function blocoSinais(p) {
   const sr = sinaisDe(p, 'semRetorno'), sp = sinaisDe(p, 'semPasso');
   let h = '';
   if (sr.length) h += `<section class="emalerta vivo"><h2><span class="nv"><i class="pulso"></i>Esperando resposta</span><span class="cont">${sr.length}</span></h2><p class="d">Mandaram mensagem e ninguém respondeu há 2 horas ou mais.</p>${sr.slice(0, 20).map(x => `<div class="pz"><div class="pz-r pz-s"><span class="idade${x.horas >= 24 ? ' velha' : ' media'}">${x.horas}h</span><div><div class="pz-n"><b>${linkLead(x)}</b>${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}desde ${hora(x.desde)}</div></div></div></div>`).join('')}</section>`;
-  if (sp.length) h += `<details class="mais" data-det="sempasso"${abertos.has('sempasso') ? ' open' : ''}><summary><span><b>Sem próximo passo · ${sp.length}</b><small>Leads abertos no Kommo sem nenhuma tarefa marcada</small></span><span class="chev">›</span></summary><div class="mais-c">${sp.slice(0, 40).map(x => `<div class="pz"><div class="pz-r"><div><div class="pz-n"><b>${linkLead(x)}</b>${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${esc(x.etapa)}</div></div></div></div>`).join('')}${sp.length > 40 ? `<p class="nota-f">E mais ${sp.length - 40} no Kommo.</p>` : ''}</div></details>`;
+  h += blocoSemPasso(p);
   return h;
 }
 function pendDe(p) {
@@ -913,7 +930,7 @@ function avisosFaccia() {
 }
 function alertasDe(p) {
   const al = [...(p.plano?.alertas || [])];
-  if (CONFIRMA.includes(p.id)) al.push(...avisosFaccia());
+  if (CONFIRMA.includes(p.id) || p.papel === 'dono') al.push(...avisosFaccia());
   // quem espera resposta tem bloco próprio, ao vivo ("Responder agora")
   const velhas = pendDe(p).filter(t => t.atraso >= 3 && !t.antiga).sort((a, b) => b.atraso - a.atraso);
   if (velhas.length) al.push({ c: 'red', n: `${velhas.length} pendência${velhas.length > 1 ? 's' : ''} do Kommo parada${velhas.length > 1 ? 's' : ''} há 3 dias ou mais`, x: (() => { const nm = velhas.map(t => t.lead ? t.lead.nome : '').filter(n => n && !/^(auto)?lead[: #]/i.test(n)); return nm.length ? listaNomes(nm) + (nm.length > 3 ? '. Veja no Panorama.' : '.') : 'Veja quem está esperando no Panorama.'; })(), go: 'panorama' });
@@ -1006,58 +1023,189 @@ function blocoConfirmar(p) {
   return `<section class="fim vivo conf" id="g-confirmar"><div class="fim-h"><h2><span class="nv"><i class="pulso"></i>Confirmar consulta</span></h2><span class="pill">${it.length}</span></div><p>Marcadas para as próximas 24 horas e ainda sem confirmação no Faccia. Saem daqui quando forem confirmadas lá.</p>${it.map(a => `<div class="task open"><div class="row"><span class="ck vazio"></span><div><div class="nm"><span class="dot d-red"></span>${nomeK(a.p)}<span class="prazo">${esc(quandoAg(a))}</span></div><div class="ctx">${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</div></div></div><div class="body"><div class="msg" data-txt>${esc(msgConfirma(a))}</div><div class="acoes"><button class="copy" data-copia>Copiar</button>${ehPaciente(a.p) ? `<button class="link" data-kommo="${esc(a.p)}">Abrir no Kommo</button>` : ''}</div></div></div>`).join('')}</section>`;
 }
 
-// ---------- Responder agora · Antes de encerrar · Em alerta: mesmo peso, lado a lado (Carlos, 10/12) ----------
-// No celular: três quadros iguais lado a lado (contagem e primeiros nomes); tocar abre aquele logo abaixo.
-// Em tela larga (computador, iPad deitado): as três colunas inteiras ao mesmo tempo.
-const TRIO = ['confirmar', 'responder', 'encerrar', 'alerta'];
-let trioSel = null, trioToque = false;
-const CURTO = { confirmar: 'Confirmar', responder: 'Responder', encerrar: 'Encerrar', alerta: 'Alerta' };
-function blocoTrio(p, ts) {
-  const lido = kommoLido();
-  const esp = p.papel !== 'dono' ? esperandoDe(p) : [], ob = ts.filter(t => t.obrig), obAb = ob.filter(t => t.estado !== 'feita'), al = alertasDe(p);
-  const alRed = al.some(a => (a.c || 'red') === 'red');
-  const nm = a => a.slice(0, 2).join(', ') + (a.length > 2 ? '…' : '');
-  // Deise: "Confirmar consulta" (próximas 24h sem confirmação no Faccia) entra como quarto quadro, com o mesmo peso
-  const cf = CONFIRMA.includes(p.id) ? aConfirmar() : null;
-  const q = [
-    cf && { k: 'confirmar', l: 'Confirmar consulta', n: cf.length, st: cf.length ? 'red' : 'ok', x: cf.length ? nm(cf.map(a => nome1(a.p))) : 'Tudo confirmado', html: blocoConfirmar(p) || `<section class="fim ok conf" id="g-confirmar"><div class="fim-h"><h2><span class="nv">Confirmar consulta</span></h2><span class="pill">0</span></div><p>Nenhuma consulta das próximas 24 horas sem confirmação no Faccia.</p></section>` },
-    p.papel !== 'dono' && { k: 'responder', l: 'Responder agora', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? 'red' : 'ok', x: !lido ? 'Conferindo o Kommo' : esp.length ? nm(esp.map(x => nome1(x.nome))) : 'Ninguém esperando', html: blocoResponder(p, false) || `<section class="emalerta responder" id="g-responder"><h2><span class="nv">Responder agora</span><span class="cont">${lido ? 0 : '…'}</span></h2><p class="d">${lido ? 'Ninguém esperando resposta no Kommo agora.' : 'Conferindo o Kommo…'}</p></section>` },
-    { k: 'encerrar', l: 'Antes de encerrar', n: obAb.length, st: !ob.length ? 'ok' : obAb.length ? 'red' : 'ok', x: !ob.length ? 'Nada obrigatório' : obAb.length ? nm(obAb.map(t => nome1(t.n))) : 'Pronto', html: blocoEncerrar(p, ts) || `<section class="fim ok" id="g-encerrar"><div class="fim-h"><h2><span class="nv">Antes de encerrar o dia</span></h2><span class="pill">Pronto</span></div><p>Nada obrigatório hoje.</p></section>` },
-    { k: 'alerta', l: 'Em alerta', n: al.length, st: !al.length ? 'ok' : alRed ? 'red' : 'amb', x: al.length ? nm(al.map(a => a.n)) : 'Nada em alerta', html: blocoAlertas(p) || `<section id="g-alerta" class="emalerta"><h2><span class="nv">Em alerta</span><span class="cont">0</span></h2><p class="d">Nada em alerta agora.</p></section>` },
-  ].filter(Boolean);
-  // até a pessoa tocar num quadro, abre sozinho o mais urgente (muda quando o Kommo chega)
-  if (!trioToque || !q.some(x => x.k === trioSel)) trioSel = (q.find(x => x.st === 'red') || q.find(x => x.st === 'amb') || q[0]).k;
-  // radar (Carlos, 10/12): ondas saindo de "Responder agora" e "Em alerta" quando têm item
-  const onda = x => x.k !== 'encerrar' && (x.st === 'red' || x.st === 'amb') ? ` onda onda-${x.st}` : '';
-  const tiles = q.map(x => `<button type="button" class="tq tq-${x.st}${onda(x)}" data-trio="${x.k}" role="tab" aria-selected="${x.k === trioSel}" aria-controls="tp-${x.k}"><span class="tq-l">${x.st === 'red' ? '<i class="pulso"></i>' : ''}${q.length > 3 ? CURTO[x.k] : x.l}</span><b class="tq-n">${x.st === 'ok' && !x.n ? '✓' : x.n}</b><span class="tq-x">${esc(x.x)}</span></button>`).join('');
-  return `<div class="trio n${q.length}" data-sel="${trioSel}"><div class="tq-row" role="tablist">${tiles}</div><div class="tp-row">${q.map(x => `<div class="tp${onda(x)}" id="tp-${x.k}" data-k="${x.k}" role="tabpanel">${x.html}</div>`).join('')}</div></div>`;
-}
-
 function listaDoDia(p) {
   const ts = lista(p);
   let h = '';
   if (D.data > D.hoje) h += `<p class="aviso">Este é o plano de amanhã.</p>`;
-  h += blocoTrio(p, ts);  // Responder agora · Antes de encerrar · Em alerta, com o mesmo peso
-  // agenda é dinâmica: vem ao vivo do Faccia a cada abertura e a cada 5 min, nunca do plano gravado
-  if (p.id === 'deise') h += `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>`;
-  h += GRUPOS.map(g => secao(p, g, ts)).join('');
+  h += blocoEncerrar(p, ts) + GRUPOS.map(g => secao(p, g, ts)).join('');
   if (!ts.length) h += '<p class="vazio">O plano deste dia ainda não foi gravado.</p>';
-  if (p.papel !== 'dono') h += blocoMandadas(p) + blocoVoltam(voltamDe(p), false);
   return h;
+}
+
+// ---------- tela única (Carlos, 11/12: "tudo tem que ficar na vista", "um hub para as funcionárias") ----------
+// A tela Hoje junta o dia num lugar só: o pulso (feitas e a linha do dia), a próxima tarefa e seis quadros com nomes.
+// Cada quadro mostra os primeiros nomes; o toque abre uma folha com a lista inteira, montada pelas mesmas funções de antes
+// (cartões, adiar, mudar, transferir, desfazer, avaliar), então nada do modelo antigo ficou de fora.
+// Em "Esperando", tocar no nome abre a ficha com três respostas da IA e só depois o Kommo.
+let quadro = null;
+const MAXQ = 4;
+const CHEV = '<svg class="chev" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const minLocal = iso => { const [h, m] = hora(iso).split(':').map(Number); return h * 60 + m; };
+const corIdade = m => m < AVISO_MIN ? 'l' : m < 120 ? 'a' : 'r';
+const ordEsp = l => [...l].sort((a, b) => minDesde(a) - minDesde(b));
+// linha de tarefa num quadro: nome, e à direita o prazo ou há quanto tempo
+function linhaT(t, k) {
+  const feita = t.estado === 'feita', adiada = t.estado === 'adiada';
+  const h = feita ? `✓ ${hora(t.raw.marcado_em)}` : adiada ? 'adiada' : t.atraso ? quando(t.atraso) : t.obrig ? 'ao fechar' : t.h || (t.nivel === 'agora' ? 'agora' : t.nivel === 'semana' ? 'semana' : 'hoje');
+  const c = feita ? 'g' : adiada ? 'a' : t.atraso || t.obrig || t.nivel === 'agora' ? 'r' : t.nivel === 'semana' ? 'g' : 'a';
+  return { n: t.n, h, c, hc: feita ? 'g' : t.atraso ? 'r' : '', at: `data-qa="${k}" data-qid="${t.id}"`, cls: feita ? 'feito' : '' };
+}
+function linhaEsp(x, comDono) {
+  const m = minDesde(x);
+  return { n: x.nome, h: idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
+}
+const linhaPendQ = t => ({ n: t.lead?.nome || t.texto, h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
+// procura a paciente que espera, para a ficha saber desde quando e em que etapa ela está
+const acharEsp = k => (F?.sinais ? [...(F.sinais.aguardando || []), ...(F.sinais.semRetorno || [])] : []).find(x => chaveEsp(x) === k) || null;
+
+function blocoSemPasso(p) {
+  const sp = sinaisDe(p, 'semPasso'), comDono = p.papel === 'dono';
+  if (!sp.length) return '';
+  return `<details class="mais" data-det="sempasso"${abertos.has('sempasso') ? ' open' : ''}><summary><span><b>Sem próximo passo · ${sp.length}</b><small>Leads abertos no Kommo sem nenhuma tarefa marcada</small></span><span class="chev">›</span></summary><div class="mais-c">${sp.slice(0, 40).map(x => `<div class="pz"><div class="pz-r"><div><div class="pz-n"><b>${linkLead(x)}</b>${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${esc(x.etapa)}</div></div></div></div>`).join('')}${sp.length > 40 ? `<p class="nota-f">E mais ${sp.length - 40} no Kommo.</p>` : ''}</div></details>`;
+}
+function blocoKommo(itens, titulo, nota, comDono) {
+  if (!itens.length) return '';
+  return `<section><h2>${titulo}<span class="cont">${itens.length}</span></h2><p class="d">${nota}</p>${itens.map(t => linhaPend(t, comDono)).join('')}</section>`;
+}
+const vazioQ = t => `<p class="vazio-p">${t}</p>`;
+
+function quadrosEquipe(p) {
+  const ts = lista(p), lido = kommoLido(), comDono = p.papel === 'dono';
+  const gAtr = grupoId('atrasadas'), gSem = grupoId('semana');
+  const atr = doGrupo(ts, gAtr).filter(aberta);
+  const doDia = ['recebidas', 'agora', 'hoje'].flatMap(g => doGrupo(ts, grupoId(g)));
+  const ob = ts.filter(t => t.obrig), kh = kommoHoje(p);
+  const hoje = [...ob, ...doDia];
+  const hojeAb = hoje.filter(aberta);
+  const esp = ordEsp(esperandoDe(p)), velhos = esp.filter(x => minDesde(x) >= 120).length;
+  const al = alertasDe(p), sp = sinaisDe(p, 'semPasso'), alRed = al.some(a => (a.c || 'red') === 'red');
+  const ag = F?.agenda ? F.agenda.itens.filter(a => a.dia === F.agenda.hoje) : [];
+  const cf = CONFIRMA.includes(p.id) ? aConfirmar() : [];
+  const sem = doGrupo(ts, gSem).filter(aberta), vt = voltamDe(p);
+  const fut = pendDe(p).filter(t => t.atraso < 0 && t.dia && difDias(t.dia, D.data) <= 7).sort((a, b) => (a.prazo || a.dia || '9').localeCompare(b.prazo || b.dia || '9'));
+  const agFut = F?.agenda ? F.agenda.itens.filter(a => a.dia > F.agenda.hoje && a.p && a.p !== 'Reserva') : [];
+  return [
+    { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (velhos ? 'red' : 'amb') : 'ok', vivo: true,
+      rows: esp.map(x => linhaEsp(x, comDono)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando resposta',
+      html: () => blocoResponder(p, comDono) || vazioQ(lido ? 'Ninguém esperando resposta no Kommo 🌷' : 'Conferindo o Kommo…') },
+    { k: 'atr', l: 'Atrasadas', t: 'Atrasadas', n: atr.length, st: atr.length ? 'red' : 'ok',
+      rows: atr.map(t => linhaT(t, 'atr')), vazio: 'Nada ficou para trás',
+      html: () => secao(p, gAtr, ts) || vazioQ('Nada ficou para trás. Obrigado 🌷') },
+    { k: 'hoje', l: 'Para hoje', t: 'Para hoje', n: hojeAb.length + kh.length, de: hoje.length + kh.length, st: hojeAb.some(t => t.nivel === 'agora' || (t.obrig && diaEncerrado())) ? 'red' : hojeAb.length + kh.length ? 'amb' : 'ok',
+      rows: [...hojeAb.map(t => linhaT(t, 'hoje')), ...kh.map(linhaPendQ), ...hoje.filter(t => !aberta(t)).map(t => linhaT(t, 'hoje'))], vazio: ts.length ? 'Tudo feito' : 'Plano ainda não gravado',
+      html: () => (D.data > D.hoje ? '<p class="aviso">Este é o plano de amanhã.</p>' : '') + blocoEncerrar(p, ts) + ['recebidas', 'agora', 'hoje'].map(g => secao(p, grupoId(g), ts)).join('') + blocoKommo(kh, 'Do Kommo, vencem hoje', 'Tarefas abertas no Kommo com prazo para hoje. Toque no código para abrir o card.', comDono) + (comDono ? '' : blocoMandadas(p)) + (hoje.length || kh.length ? '' : vazioQ(ts.length ? 'O que era de hoje está feito 🌷' : 'O plano deste dia ainda não foi gravado.')) },
+    { k: 'radar', l: 'Radar', t: 'Radar', n: al.length + (sp.length ? 1 : 0), st: alRed ? 'red' : al.length || sp.length ? 'amb' : 'ok',
+      rows: [...al.sort((a, b) => ((a.c || 'red') === 'red' ? 0 : 1) - ((b.c || 'red') === 'red' ? 0 : 1)).map(a => ({ n: a.n, h: '', c: { red: 'r', amb: 'a', lil: 'l', grn: 'g' }[a.c || 'red'] || 'a', at: 'data-qa="radar"', cls: 'long' })), ...(sp.length ? [{ n: `${pl(sp.length, 'lead sem próximo passo', 'leads sem próximo passo')}`, h: 'Kommo', c: 'a', at: 'data-qa="radar"' }] : [])],
+      vazio: F ? 'Nada fora do lugar' : 'Lendo o Kommo e o Faccia…',
+      html: () => (blocoAlertas(p) || '') + blocoSemPasso(p) || vazioQ('Nada fora do lugar agora. Eu sigo de olho no Kommo e no Faccia.') },
+    { k: 'agenda', l: CONFIRMA.includes(p.id) && cf.length ? 'Confirmar' : 'Agenda', t: 'Agenda de hoje', n: cf.length || (F?.agenda ? ag.length : '…'), st: cf.length ? 'red' : 'neu',
+      rows: [...cf.map(a => ({ n: a.p, h: quandoAg(a).replace(' às ', ' '), c: 'r', hc: 'r', at: 'data-qa="agenda"' })), ...ag.filter(a => !cf.includes(a)).map(a => ({ n: a.p || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="agenda"', cls: a.st === 'atendida' ? 'feito' : '' }))],
+      vazio: F?.agenda ? 'Nada marcado hoje' : F?.agendaErro ? 'Faccia fora do ar' : 'Lendo o Faccia…',
+      html: () => blocoConfirmar(p) + `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>` },
+    { k: 'vem', l: 'Vem por aí', t: 'Vem por aí', n: vt.length + sem.length + fut.length, st: 'neu',
+      rows: [...vt.map(x => ({ n: x.n || '—', h: `volta ${diaSemana(x.volta)}`, c: 'l', at: 'data-qa="vem"' })), ...sem.map(t => linhaT(t, 'vem')), ...fut.map(linhaPendQ)],
+      vazio: 'Nada combinado para os próximos dias',
+      html: () => blocoVoltam(vt, comDono) + secao(p, gSem, ts) + blocoKommo(fut, 'No Kommo, próximos 7 dias', 'Tarefas com prazo marcado no Kommo.', comDono) + (agFut.length ? `<section><h2>Agenda dos próximos dias<span class="cont">Faccia</span></h2>${[...new Set(agFut.map(a => a.dia))].slice(0, 5).map(d => `<h4 class="dia">${diaSemana(d)}, ${dataCurta(d)}</h4><div class="agenda">${agFut.filter(a => a.dia === d).map(linhaAg).join('')}</div>`).join('')}</section>` : '') || vazioQ('Nada combinado para os próximos dias.') }
+  ];
+}
+
+function quadrosCarlos(p) {
+  const eq = D.pessoas.filter(x => x.papel === 'equipe'), lido = kommoLido();
+  const av = D.avaliar || [], esp = ordEsp(esperandoDe(p)), al = alertasDe(p), sp = sinaisDe(p, 'semPasso');
+  const alRed = al.some(a => (a.c || 'red') === 'red'), ts = lista(p);
+  const ag = F?.agenda ? F.agenda.itens.filter(a => a.dia === F.agenda.hoje) : [];
+  return [
+    { k: 'aval', l: 'Avaliar', t: 'Para você avaliar', n: av.length, st: av.length ? 'amb' : 'ok',
+      rows: av.map(a => ({ n: a.n || TIPO_FILA(a), h: a.quem || '', c: 'l', at: 'data-qa="aval"', cls: 'forte' })), vazio: 'Nada esperando você',
+      html: () => filaCarlos() },
+    { k: 'radar', l: 'Radar', t: 'Radar', n: al.length + (sp.length ? 1 : 0), st: alRed ? 'red' : al.length || sp.length ? 'amb' : 'ok',
+      rows: [...al.map(a => ({ n: a.n, h: '', c: { red: 'r', amb: 'a', lil: 'l', grn: 'g' }[a.c || 'red'] || 'a', at: 'data-qa="radar"', cls: 'long' })), ...(sp.length ? [{ n: pl(sp.length, 'lead sem próximo passo', 'leads sem próximo passo'), h: 'Kommo', c: 'a', at: 'data-qa="radar"' }] : [])],
+      vazio: F ? 'Nada fora do lugar' : 'Lendo o Kommo e o Faccia…',
+      html: () => (blocoAlertas(p) || '') + blocoSemPasso(p) || vazioQ('Nada fora do lugar agora.') },
+    { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (esp.some(x => minDesde(x) >= 120) ? 'red' : 'amb') : 'ok', vivo: true,
+      rows: esp.map(x => linhaEsp(x, true)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando',
+      html: () => blocoResponder(p, true) || vazioQ('Ninguém esperando resposta no Kommo 🌷') },
+    { k: 'equipe', l: 'Equipe', t: 'Equipe', n: eq.reduce((s, x) => s + lista(x).filter(t => t.estado === 'feita').length, 0), de: eq.reduce((s, x) => s + lista(x).length, 0), st: eq.some(x => atrasadas(x).length) ? 'red' : 'neu',
+      rows: eq.map(x => { const l = lista(x), a = atrasadas(x).length; return { n: x.nome, h: a ? pl(a, 'atrasada', 'atrasadas') : `${l.filter(t => t.estado === 'feita').length} de ${l.length} feitas`, c: a ? 'r' : 'g', hc: a ? 'r' : '', at: 'data-qa="equipe"' }; }),
+      vazio: 'Sem equipe no plano',
+      html: () => cartas() + blocoVoltam(D.voltam || [], true) + resumoDia() },
+    { k: 'meu', l: 'Meu dia', t: 'Meu dia', n: ts.filter(aberta).length, st: ts.some(t => aberta(t) && (t.atraso || (t.obrig && diaEncerrado()))) ? 'red' : ts.some(aberta) ? 'amb' : 'ok',
+      rows: [...ts.filter(aberta), ...ts.filter(t => !aberta(t))].map(t => linhaT(t, 'meu')), vazio: 'Nada para você hoje',
+      html: () => resumoTopo(p) + `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + listaDoDia(p) },
+    { k: 'clinica', l: 'Na clínica', t: 'Na clínica hoje', n: F?.agenda ? ag.length : '…', st: 'neu',
+      rows: ag.map(a => ({ n: a.p || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="clinica"', cls: a.st === 'atendida' ? 'feito' : '' })),
+      vazio: F?.agenda ? 'Nada marcado hoje' : 'Lendo o Faccia…',
+      html: () => `<section><h2>Agenda de hoje<span class="cont">Faccia, só leitura</span></h2>${agendaHoje()}</section><section><h2>Feito hoje pela equipe</h2>${feitoHoje()}</section>` }
+  ];
+}
+const quadrosDe = p => p.papel === 'dono' ? quadrosCarlos(p) : quadrosEquipe(p);
+
+function quadroHTML(q) {
+  const rows = q.rows.slice(0, MAXQ), resto = q.rows.length - rows.length;
+  const li = r => `<li class="${r.cls || ''}"><button type="button" ${r.at}><i class="d ${r.c || ''}"></i><span class="n">${esc(r.n)}</span>${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}</button></li>`;
+  const n = q.n === '…' ? '…' : q.st === 'ok' && !q.n ? '✓' : q.n;
+  const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
+  return `<div class="q glass q-${q.st}" data-q="${q.k}"><button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(q.vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
+}
+// pulso do dia: quantas feitas e a linha do dia (8h às 19h) com cada coisa marcada no lugar em que aconteceu
+function pulso(p, texto) {
+  const ps = p.papel === 'dono' ? D.pessoas.filter(x => x.papel === 'equipe') : [p];
+  const ts = ps.flatMap(x => lista(x));
+  const fe = ts.filter(t => t.estado === 'feita').length, tot = ts.length, fr = tot ? fe / tot : 0;
+  const ini = 8 * 60, fim = 19 * 60, pos = m => Math.min(100, Math.max(0, (m - ini) / (fim - ini) * 100));
+  const ev = ts.filter(t => t.raw.marcado_em && dia(t.raw.marcado_em) === D.hoje && t.estado !== 'aberta').map(t => `<i class="${t.estado === 'feita' ? 'g' : 'a'}" style="left:${pos(minLocal(t.raw.marcado_em)).toFixed(1)}%"></i>`).join('');
+  const agora = D.data === D.hoje ? `<b class="agora" style="left:${pos(minLocal(new Date().toISOString())).toFixed(1)}%"></b>` : '';
+  const C = 2 * Math.PI * 21;
+  return `<section class="pdia glass"><div class="pring" role="img" aria-label="${fe} de ${tot} feitas"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" class="pt"/><circle cx="25" cy="25" r="21" class="pf" stroke-dasharray="${(fr * C).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${fe}<small>/${tot}</small></b></div><div class="ptx">${texto}<div class="dline" aria-hidden="true"><span class="trilho">${ev}${agora}</span><span class="hs"><span>8h</span><span>12h</span><span>16h</span><span>19h</span></span></div></div></section>`;
+}
+const IA_MINI = `<button type="button" class="ia-mini glass" data-a="ia" aria-label="Pergunte à IA"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span>IA</span></button>`;
+function telaHoje(p, cabeca) {
+  return `${cabeca}${heroi(p)}<div class="quad">${quadrosDe(p).map(quadroHTML).join('')}</div>`;
 }
 function telaEquipe(p) {
   if (foco && foco.p === p.id) return telaFoco(p);
   const meu = p.id === D.eu.id;
-  let h = `<h1>${esc(meu ? (p.plano?.titulo || 'Bom dia, ' + p.nome) : p.nome)}</h1>${resumoTopo(p)}<p class="sub">${esc(frase(p))}</p>`;
+  if (!['fazer', 'panorama', 'mais'].includes(vista)) vista = 'fazer';
+  let h = `<div class="topo"><h1>${esc(meu ? (p.plano?.titulo || 'Bom dia, ' + p.nome) : p.nome)}</h1>${meu ? IA_MINI : ''}</div>`;
   if (!meu) h += `<p class="ver">Você está vendo a lista da ${esc(p.nome)} como ela vê. Só ela marca; você pode transferir a paciente para a outra lista.</p>`;
-  h += heroi(p) + (meu ? IA_LINHA : '');
   const np = pendDe(p).filter(t => t.atraso >= 0).length;
-  h += abasHTML(vista, [['fazer', 'Fazer'], ['panorama', `Panorama${np ? ` <span class="nb">${np}</span>` : ''}`], ['mais', 'Mais']], 'vista');
-  if (vista === 'fazer') h += listaDoDia(p);
+  h += abasHTML(vista, [['fazer', 'Hoje'], ['panorama', `Panorama${np ? ` <span class="nb">${np}</span>` : ''}`], ['mais', 'Mais']], 'vista');
+  if (vista === 'fazer') h += telaHoje(p, pulso(p, resumoTopo(p) || `<p class="rtopo">${esc(frase(p))}</p>`));
   if (vista === 'panorama') h += panorama(p);
   if (vista === 'mais') h += blocoMais(p);
   return h;
 }
+
+// folha do quadro: a lista inteira daquele quadro, por cima da tela. Fica aberta enquanto a pessoa marca, adia ou transfere;
+// a gaveta, a ficha e a IA abrem por cima dela.
+function desenharQuadro() {
+  const el = $('qd'); if (!el) return;
+  const p = D && pessoa(aba), q = quadro && p ? quadrosDe(p).find(x => x.k === quadro) : null;
+  if (!q) {
+    quadro = null;
+    if (!el.hidden) { el.classList.remove('on'); if (!algumaFolha(true)) $('veu').classList.remove('on'); setTimeout(() => { if (quadro) return; el.hidden = true; $('qdc').innerHTML = ''; if (!algumaFolha()) $('veu').hidden = true; }, 260); }
+    return;
+  }
+  const y = el.scrollTop;
+  $('qdh').innerHTML = `${esc(q.t)}${q.vivo && F?.sinais?.em ? ` <span class="qd-em">Kommo às ${hora(F.sinais.em)}</span>` : ''}`;
+  $('qdc').dataset.k = q.k;
+  $('qdc').innerHTML = q.html();
+  if (el.hidden) { el.hidden = false; $('veu').hidden = false; el.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); el.classList.add('on'); }); }
+  else { el.scrollTop = y; el.classList.add('on'); $('veu').classList.add('on'); }
+}
+function abrirQuadro(k, alvo) {
+  if (foco) foco = null;
+  if (alvo) abertos.add(alvo);
+  const novo = quadro !== k;
+  quadro = k;
+  if (novo && !$('qd').hidden) $('qd').scrollTop = 0;
+  redesenhar();
+  if (alvo) requestAnimationFrame(() => $('qd').querySelector(`.task[data-id="${alvo}"]`)?.scrollIntoView({ block: 'center' }));
+}
+function fecharQuadro() { quadro = null; desenharQuadro(); }
+// os números do topo levam ao quadro em que aquilo mora
+const QUADRO_DE = { atrasadas: 'atr', responder: 'esp', encerrar: 'hoje', recebidas: 'hoje', agora: 'hoje', hoje: 'hoje', semana: 'vem', confirmar: 'agenda', alerta: 'radar', avaliar: 'aval', equipe: 'equipe', meu: 'meu', clinica: 'clinica' };
+
 function cartas() {
   const eq = D.pessoas.filter(p => p.papel === 'equipe');
   const fim = diaEncerrado();
@@ -1104,26 +1252,19 @@ function feitoHoje() {
 }
 function telaCarlos(p) {
   if (foco && foco.p === p.id) return telaFoco(p);
+  if (!['hoje', 'panorama'].includes(vistaC)) vistaC = 'hoje';
   const eq = D.pessoas.filter(x => x.papel === 'equipe');
   const al = eq.flatMap(x => atrasadas(x).map(t => [t, x]));
   const kv = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3 && !t.antiga).length;
   const primeiro = al[0];
   const nav = (D.avaliar || []).length;
-  let h = `<h1>Ao vivo</h1><p class="sub">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="sub-l" data-vista-c="avaliar">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>` : ''}${kv ? ` ${kv} pendência${kv > 1 ? 's' : ''} do Kommo parada${kv > 1 ? 's' : ''} há 3 dias ou mais.` : ''}</p>`;
+  let h = `<div class="topo"><h1>Ao vivo</h1>${IA_MINI}</div>`;
+  h += abasHTML(vistaC, [['hoje', `Hoje${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['panorama', 'Panorama']], 'vista-c');
+  if (vistaC === 'panorama') return h + panorama(p);
+  const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
+  h += pulso(p, txt);
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no Panorama</button>` : ''}</div></article>`;
-  h += IA_LINHA;
-  h += abasHTML(vistaC, [['avaliar', `Avaliar${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['equipe', 'Equipe'], ['meu', 'Meu dia'], ['clinica', 'Clínica'], ['panorama', 'Panorama']], 'vista-c');
-  if (vistaC === 'avaliar') h += filaCarlos();
-  if (vistaC === 'equipe') h += chamadaFila() + cartas() + blocoResponder(p, true) + blocoVoltam(D.voltam || [], true) + resumoDia();
-  if (vistaC === 'meu') h += resumoTopo(p) + `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + listaDoDia(p);
-  if (vistaC === 'clinica') {
-    const av = avisosFaccia();
-    if (av.length) h += `<section class="emalerta"><h2>Faccia hoje<span class="cont">${av.length}</span></h2>${av.map(a => `<div class="al al-${a.c}"><i></i><div><b>${esc(a.n)}</b><span>${esc(a.x)}</span></div></div>`).join('')}</section>`;
-    h += `<section><h2>Na clínica hoje<span class="cont">Faccia, só leitura</span></h2>${agendaHoje()}</section>`;
-    h += `<section><h2>Feito hoje pela equipe</h2>${feitoHoje()}</section>`;
-  }
-  if (vistaC === 'panorama') h += panorama(p);
-  return h;
+  return h + `<div class="quad">${quadrosCarlos(p).map(quadroHTML).join('')}</div>`;
 }
 
 // ---------- aviso ao vivo (Carlos, 11/12: "eu gostaria que ficasse um aviso no aplicativo") ----------
@@ -1179,6 +1320,7 @@ function render() {
     }).join('');
     navLente();
   }
+  desenharQuadro();
   renderGaveta();
   desenharAviso();
   document.body.classList.toggle('focando', !!foco);
@@ -1211,7 +1353,7 @@ function renderGaveta() {
     else { g.classList.add('on'); $('veu').classList.add('on'); }
   } else if (!g.hidden) {
     g.classList.remove('on');
-    if ($('iaf').hidden && $('folha').hidden && $('hist').hidden) $('veu').classList.remove('on');
+    if ($('iaf').hidden && $('folha').hidden && $('hist').hidden) veuFora();
     setTimeout(() => { if (gavetaHTML()) return; g.hidden = true; g.innerHTML = ''; if (!algumaFolha()) $('veu').hidden = true; }, 260);
   }
 }
@@ -1250,7 +1392,7 @@ async function carregar(silencioso) {
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
     if (primeira) { render(); restaurarTela(); carregarFontes(); return; }
-    if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'equipe'; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); scrollTo(0, 0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
+    if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); scrollTo(0, 0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
     if (mudou && mudou.n) { redesenhar(); destacar(mudou.ids); if (mudou.msg) toast(mudou.msg); }
@@ -1361,7 +1503,7 @@ async function carregarFontes() {
 }
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
-addEventListener('hashchange', () => { if (!D) return; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; render(); scrollTo(0, 0); });
 // ---------- barra das abas em vidro (v36): a lente escorrega até a aba escolhida, estica no caminho e volta como gota;
 // dá para segurar e arrastar o dedo pela barra (a lente vai junto e cresce, como no iOS 26). A luz segue o dedo ou o mouse.
 const lente = document.createElement('i');
@@ -1467,13 +1609,6 @@ document.addEventListener('visibilitychange', () => {
   conferirVersao();
 });
 
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-trio]'); if (!b) return;
-  trioSel = b.dataset.trio; trioToque = true;
-  const tr = b.closest('.trio'); tr.dataset.sel = trioSel;
-  for (const x of tr.querySelectorAll('[data-trio]')) x.setAttribute('aria-selected', x === b);
-});
-
 // ---------- marcar (com desfazer) ----------
 let tt, desfazer = null;
 function toast(m, festa, undo) {
@@ -1518,10 +1653,9 @@ function copiar(btn, alvo) {
 
 // ---------- Ajustes (aparência e tamanho do texto) ----------
 function abrirFolha() { $('veu').hidden = false; $('folha').hidden = false; aplicarPrefs(); requestAnimationFrame(() => { $('veu').classList.add('on'); $('folha').classList.add('on'); }); $('folha').querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); }
-function fecharFolha() { $('veu').classList.remove('on'); $('folha').classList.remove('on'); setTimeout(() => { $('folha').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250); document.querySelector('.ajb')?.focus({ preventScroll: true }); }
+function fecharFolha() { veuFora(); $('folha').classList.remove('on'); setTimeout(() => { $('folha').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250); document.querySelector('.ajb')?.focus({ preventScroll: true }); }
 
 // ---------- Pergunte à IA ----------
-const IA_LINHA = `<button class="ia-btn solo" data-a="ia"><span class="ia-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></span><span><b>Pergunte à IA</b><small>Cole o que a paciente respondeu e veja como conduzir.</small></span><span class="chev">›</span></button>`;
 const OBJ = window.OBJECOES || [];
 const semAcento = x => String(x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 let iaCtx = null, iaCtl = null, iaR = null, iaSel = 0;
@@ -1546,7 +1680,7 @@ function abrirIA(ctx) {
 }
 function fecharIA() {
   pararVoz(); iaCtl?.abort();
-  $('veu').classList.remove('on'); $('iaf').classList.remove('on');
+  veuFora(); $('iaf').classList.remove('on');
   setTimeout(() => { $('iaf').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250);
 }
 function mostrarIA(r) {
@@ -1611,14 +1745,15 @@ function ditar(btn) {
 // ---------- cliques ----------
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
-  const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn); return; }
+  const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn, !!hb.dataset.esp, hb.dataset.esp ? acharEsp(hb.dataset.esp) : null); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
-  if (a === 'aviso-ver') { // abre "Responder agora" logo abaixo da faixa
+  if (a === 'aviso-ver') { // abre a folha "Esperando", com a ficha de cada uma a um toque
     if (!$('hist').hidden) fecharHist();
-    trioSel = 'responder'; trioToque = true; vista = 'fazer'; foco = null; redesenhar();
-    const r = $('tp-responder') || $('g-responder'); if (r) { const tr = r.closest('.trio') || r; scrollTo({ top: tr.getBoundingClientRect().top + scrollY - 84, behavior: 'smooth' }); }
+    if (!['fazer', 'hoje'].includes(souDono() && aba === D.eu.id ? vistaC : vista)) { vista = 'fazer'; vistaC = 'hoje'; }
+    abrirQuadro('esp');
     return;
   }
+  if (a === 'qd-fechar') { fecharQuadro(); return; }
   if (a === 'gch-criar') { criarGanchos(true); return; }
   if (a === 'gch-outras') { criarGanchos(true); return; }
   if (a === 'gch-copiar') { copiar(e.target.closest('button'), $('gchmsg')); return; }
@@ -1632,7 +1767,7 @@ document.addEventListener('click', e => {
   if (a === 'fechar') { fecharFolha(); return; }
   const tu = e.target.closest('[data-tema-ui]'); if (tu) { P.tema = tu.dataset.temaUi; salvarPrefs(); return; }
   const tx = e.target.closest('[data-texto]'); if (tx) { P.texto = Number(tx.dataset.texto); salvarPrefs(); return; }
-  if (e.target.id === 'veu') { if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else fecharFolha(); return; }
+  if (e.target.id === 'veu') { if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else fecharQuadro(); return; }
   if (a === 'ia') { abrirIA(null); return; }
   if (a === 'ia-fechar') { fecharIA(); return; }
   if (a === 'ia-ir') { perguntarIA(false); return; }
@@ -1644,12 +1779,15 @@ document.addEventListener('click', e => {
   const abb = e.target.closest('[data-ab]'); if (abb && iaR) { iaSel = Number(abb.dataset.ab); mostrarIA(iaR); return; }
   const pi = e.target.closest('[data-pia]');
   if (pi) { const t = (F?.pendencias?.itens || []).find(x => String(x.id) === pi.dataset.pia); if (t) abrirIA({ n: t.lead?.nome || '', x: [t.texto, t.lead?.etapa, t.atraso > 0 ? `pendente há ${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') }); return; }
-  const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; redesenhar(); if (vt.classList.contains('al')) document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); return; }
-  const vc = e.target.closest('[data-vista-c]'); if (vc) { vistaC = vc.dataset.vistaC; redesenhar(); return; }
-  const pvi = e.target.closest('[data-pv-ir]'); if (pvi) { vista = 'panorama'; pv = pvi.dataset.pvIr; redesenhar(); document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; quadro = null; redesenhar(); if (vt.classList.contains('al')) document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  const vc = e.target.closest('[data-vista-c]'); if (vc) { const v = vc.dataset.vistaC; if (QUADRO_DE[v]) { vistaC = 'hoje'; abrirQuadro(QUADRO_DE[v]); } else { vistaC = v; quadro = null; redesenhar(); } return; }
+  const qa = e.target.closest('[data-qa]') || (!e.target.closest('a,button,details') && e.target.closest('[data-q]'));
+  if (qa) { const id = Number(qa.dataset.qid) || null; abrirQuadro(qa.dataset.qa || qa.dataset.q, id); return; }
+  const hm = e.target.closest('.hero-m'); if (hm && !e.target.closest('button')) { hm.classList.toggle('toda'); return; }
+  const pvi = e.target.closest('[data-pv-ir]'); if (pvi) { quadro = null; if (souDono() && aba === D.eu.id) vistaC = 'panorama'; vista = 'panorama'; pv = pvi.dataset.pvIr; redesenhar(); document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); return; }
   const pb = e.target.closest('[data-pv]'); if (pb) { pv = pb.dataset.pv; redesenhar(); return; }
   const vai = e.target.closest('[data-vai]');
-  if (vai) { if (souDono() && aba === D.eu.id) vistaC = 'meu'; else vista = 'fazer'; const g = vai.dataset.vai; if (g === 'semana') abertos.add('semana'); if (TRIO.includes(g)) { trioSel = g; trioToque = true; } redesenhar(); document.getElementById('g-' + g)?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (vai) { const g = vai.dataset.vai; if (g === 'semana') abertos.add('semana'); const dono = souDono() && aba === D.eu.id; const k = dono ? 'meu' : QUADRO_DE[g] || 'hoje'; if (dono) vistaC = 'hoje'; else vista = 'fazer'; if (quadro === k) { document.getElementById('g-' + g)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } abrirQuadro(k); requestAnimationFrame(() => document.getElementById('g-' + g)?.scrollIntoView({ block: 'start' })); return; }
   const cp = e.target.closest('[data-copia]'); if (cp) { copiar(cp, cp.closest('.body').querySelector('.msg')); return; }
   if (a === 'foco-entrar') { const p = pessoa(aba); const h = e.target.closest('[data-hero]'); if (p) entrarFoco(p, Number(h?.dataset.hero) || 0); return; }
   if (a === 'foco-prox') { andarFoco(1); return; }
@@ -1704,7 +1842,7 @@ document.addEventListener('toggle', e => {
   if (d.open) abertos.add(d.dataset.det); else abertos.delete(d.dataset.det);
 }, true);
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); }
+  if (e.key === 'Escape') { if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else if (!$('qd').hidden) fecharQuadro(); }
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'iaq') perguntarIA(false);
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.al[data-vista]')) { e.preventDefault(); e.target.click(); }
 });
