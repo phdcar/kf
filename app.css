@@ -730,3 +730,30 @@ p.ag-dia{color:var(--soft)}
 
 /* teclado aberto no celular: a barra das abas sai da frente do campo */
 .teclado nav{opacity:0;pointer-events:none}
+/* aviso ao vivo (v40, Carlos 11/12): faixa presa no alto quando uma paciente escreve e ninguém respondeu; o anel enche até 15 min */
+.avv{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;z-index:8;width:min(588px,calc(100vw - 24px));display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;border-radius:22px;background:color-mix(in srgb,var(--elev) 92%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);box-shadow:inset 0 0 0 1px var(--line),0 12px 32px -14px rgba(0,0,0,.35);opacity:0;transform:translate(-50%,-14px);transition:opacity .3s,transform .35s cubic-bezier(.2,.9,.3,1.2)}
+.avv.on{opacity:1;transform:translate(-50%,0)}
+.avv-c{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.avv-r{position:relative;flex:none;width:42px;height:42px;display:grid;place-items:center}
+.avv-r svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.avv-r circle{fill:none;stroke-width:3.2}
+.avv-t{stroke:var(--lilbg)}
+.avv-p{stroke:var(--lil);stroke-linecap:round;transition:stroke-dasharray .6s}
+.avv-r b{display:flex;flex-direction:column;align-items:center;font:700 14px/1 Inter,sans-serif;color:var(--lil);font-variant-numeric:tabular-nums}
+.avv-r small{font:600 8.5px/1 Inter,sans-serif;margin-top:1px;letter-spacing:.02em}
+.avv-x{min-width:0;display:flex;flex-direction:column;gap:2px}
+.avv-x b{display:flex;align-items:center;gap:6px;min-width:0;font-size:15px;font-weight:600}
+.avv-nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avv-n{flex:none;font:700 11.5px/1 Inter,sans-serif;font-style:normal;padding:3px 6px;border-radius:9px;background:var(--lilbg);color:var(--lil)}
+.avv.atras .avv-n{background:var(--redbg);color:var(--red)}
+.avv-x>span{font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avv-k{flex:none;display:inline-flex;align-items:center;min-height:42px;padding:0 16px;border-radius:15px;background:var(--accent);color:#fff;font-weight:600;font-size:14.5px;text-decoration:none}
+.avv.atras .avv-t{stroke:var(--redbg)}
+.avv.atras .avv-p{stroke:var(--red)}
+.avv.atras .avv-r b,.avv.atras .avv-x>span{color:var(--red)}
+body.comaviso .wrap{padding-top:62px}
+.avv-s{display:none}
+@media (max-width:359px){.avv-l{display:none}.avv-s{display:inline}.avv-k{padding:0 13px}.avv-c{gap:10px}}
+@media (prefers-reduced-motion:reduce){.avv{transition:opacity .2s}}
+/* faixa que esconde o conteúdo que rola por cima do aviso */
+body.comaviso::before{content:'';position:fixed;inset:0 0 auto;z-index:7;height:calc(40px + env(safe-area-inset-top,0px));background:linear-gradient(var(--bg) 55%,transparent);pointer-events:none}

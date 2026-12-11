@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 39;
+const VERSAO = 40;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -369,6 +369,11 @@ function fecharHist() {
 // Como na Abertura do Dia: cada mensagem abre com um gancho tirado do que a paciente já disse ou fez. Usa a mesma IA do
 // "Pergunte à IA" (regras da KF no servidor), com o que o plano já sabe dela. Abre sozinho quando a tarefa dela está aberta
 // na lista de quem olha; nos outros casos, um toque em "Criar ganchos". Fica guardado no aparelho até o fim do dia.
+// erro da IA: sem internet (o fetch nem chega) é diferente de o servidor responder com erro (chave da IA, limite do dia...)
+const erroIA = (e, ini) => e && e.message === 'acesso negado' ? 'Este link não vale mais.'
+  : e instanceof TypeError ? `${ini} Confira a internet e tente de novo.`
+  : /limite/i.test(e?.message || '') ? e.message
+  : souDono() ? `${ini} A IA está fora do ar no servidor; confira a chave da IA no Supabase.` : `${ini} A IA está fora do ar no servidor; tente de novo mais tarde e, se continuar, avise o Carlos.`;
 const GK = 'kf-ganchos';
 let gch = null, gCtl = null, gSeq = 0;
 const chaveG = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
@@ -421,7 +426,7 @@ async function criarGanchos(forcar) {
     else g.erro = out.r?.conduta || 'A IA não trouxe ganchos para este caso. Tente de novo.';
   } catch (e) {
     if (eu !== gSeq || (e && e.name === 'AbortError')) return;
-    g.erro = e && e.message === 'acesso negado' ? 'Este link não vale mais.' : 'Não consegui criar agora. Confira a internet e tente de novo.';
+    g.erro = erroIA(e, 'Não consegui criar agora.');
   }
   g.carregando = false; desenharGanchos();
 }
@@ -1118,12 +1123,47 @@ function telaCarlos(p) {
   return h;
 }
 
+// ---------- aviso ao vivo (Carlos, 11/12: "eu gostaria que ficasse um aviso no aplicativo") ----------
+// Quando uma paciente escreve no Kommo e ninguém respondeu, uma faixa fica presa no alto da página com o tempo correndo
+// até 15 minutos (em novembro, quem teve resposta em menos de 15 min respondeu de volta muito mais: 69% contra 39%).
+// Some sozinha quando alguém responde no Kommo. Só para quem atende (Renata e Deise); o Carlos vê ao abrir a aba delas.
+// Só lê o Kommo (os mesmos dados de "Responder agora"); nada é mudado lá.
+const AVISO_MIN = 15, AVISO_JANELA = 120;
+let tituloBase = '';
+const minDesde = x => { const t = Date.parse(x.desde || ''); return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 6e4)) : (x.minutos ?? (x.horas || 0) * 60); };
+function avisoDe(p) {
+  if (!p || p.papel === 'dono' || !F?.sinais) return null;
+  const it = esperandoDe(p).map(x => ({ x, m: minDesde(x) })).filter(o => o.m < AVISO_JANELA);
+  if (!it.length) return null;
+  // primeiro quem ainda está dentro dos 15 minutos (o mais perto de estourar); se ninguém, quem espera há mais tempo
+  const dentro = it.filter(o => o.m < AVISO_MIN).sort((a, b) => b.m - a.m), fora = it.filter(o => o.m >= AVISO_MIN).sort((a, b) => b.m - a.m);
+  return { ...(dentro[0] || fora[0]), n: it.length };
+}
+function desenharAviso() {
+  const el = $('avv'); if (!el || !D) return;
+  const a = avisoDe(pessoa(aba));
+  document.body.classList.toggle('comaviso', !!a);
+  if (tituloBase) document.title = a ? `(${a.n}) ${tituloBase}` : tituloBase;
+  if (!a) { el.classList.remove('on'); el.hidden = true; el.innerHTML = ''; return; }
+  const atras = a.m >= AVISO_MIN, C = 2 * Math.PI * 15, fr = Math.min(1, Math.max(a.m, 0.4) / AVISO_MIN);
+  const limite = Date.parse(a.x.desde || '') + AVISO_MIN * 6e4;
+  const ate = Number.isFinite(limite) ? hora(new Date(limite).toISOString()) : '';
+  const dois = (l, c) => `<span class="avv-l">${l}</span><span class="avv-s">${c}</span>`; // frase inteira e a curta, para telas estreitas
+  const sub = atras ? dois(`Sem resposta há ${a.m} min`, 'Sem resposta') : ate ? dois(`Responda até as ${ate}`, `Até as ${ate}`) : dois(`Responda em até ${AVISO_MIN} min`, `Em até ${AVISO_MIN} min`);
+  const mais = a.n > 1 ? ` <i class="avv-n" aria-label="e mais ${a.n - 1} esperando">+${a.n - 1}</i>` : '';
+  const kommo = a.x.id ? `<a class="avv-k" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(a.x.id)}" target="_blank" rel="noopener">Responder</a>` : '';
+  el.className = `avv${atras ? ' atras' : ''}`;
+  el.innerHTML = `<button type="button" class="avv-c" data-a="aviso-ver" aria-label="${esc(a.x.nome)} escreveu ${a.m < 1 ? 'agora' : `há ${a.m} min`}. Ver quem espera resposta"><span class="avv-r" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="avv-t"/><circle cx="18" cy="18" r="15" class="avv-p" stroke-dasharray="${(fr * C).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${a.m}<small>min</small></b></span><span class="avv-x"><b><span class="avv-nm">${esc(a.x.nome)}</span>${mais}</b><span>${sub}</span></span></button>${kommo}`;
+  if (el.hidden) { el.hidden = false; requestAnimationFrame(() => el.classList.add('on')); } else el.classList.add('on');
+}
+setInterval(() => { if (document.visibilityState === 'visible') desenharAviso(); }, 20 * 1000);
+
 function render() {
   const p = pessoa(aba);
   if (!p) return;
   $('app').innerHTML = p.papel === 'dono' ? telaCarlos(p) : telaEquipe(p);
   $('dia').innerHTML = `${esc(dataLonga(D.data))} <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>`;
-  document.title = `Plano do dia · ${p.nome}`;
+  tituloBase = document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {
     $('nav').hidden = false;
     document.body.classList.add('comnav');
@@ -1137,6 +1177,7 @@ function render() {
     navLente();
   }
   renderGaveta();
+  desenharAviso();
   document.body.classList.toggle('focando', !!foco);
   if (mudando && !adiando) { const i = $(mudCampo === 'm' && !mudValor ? 'mudm' : 'mudp'); if (i && document.activeElement !== i && !document.activeElement?.closest?.('.mudarf')) i.focus({ preventScroll: true }); }
   if (mandando) { const i = $('mandp'); if (i && document.activeElement !== i && !mandPorque) i.focus({ preventScroll: true }); }
@@ -1309,7 +1350,7 @@ async function carregarFontes() {
   catch (e) { if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
   if (!formAberto()) redesenhar();
   // mensagem nova no Kommo para quem está com a página aberta: aviso curto com o nome
-  if (antes && F?.sinais) { const p = pessoa(aba), novos = p ? esperandoDe(p).filter(x => !antes.has(chaveEsp(x))) : []; if (novos.length && !formAberto()) toast(novos.length === 1 ? `Mensagem nova: ${novos[0].nome}. Veja em Responder agora.` : `${novos.length} mensagens novas no Kommo. Veja em Responder agora.`); }
+  if (antes && F?.sinais) { const p = pessoa(aba), novos = p ? esperandoDe(p).filter(x => !antes.has(chaveEsp(x))) : []; if (novos.length && !formAberto() && !avisoDe(p)) toast(novos.length === 1 ? `Mensagem nova: ${novos[0].nome}. Veja em Responder agora.` : `${novos.length} mensagens novas no Kommo. Veja em Responder agora.`); }
 }
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
@@ -1538,7 +1579,7 @@ async function perguntarIA(forcar) {
     else $('iares').innerHTML = `<div class="ia-r"><p>${esc(out.texto || 'Sem resposta.')}</p></div>`;
   } catch (e) {
     if (e && e.name === 'AbortError') return;
-    $('iares').innerHTML = `<p class="ia-av">${e && e.message === 'acesso negado' ? 'Este link não vale mais.' : 'Não consegui responder agora. Confira a internet e tente de novo.'}</p>`;
+    $('iares').innerHTML = `<p class="ia-av">${esc(erroIA(e, 'Não consegui responder agora.'))}</p>`;
   } finally { $('iago').disabled = false; $('iago').textContent = 'Ver conduta'; }
 }
 
@@ -1565,6 +1606,12 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
+  if (a === 'aviso-ver') { // abre "Responder agora" logo abaixo da faixa
+    if (!$('hist').hidden) fecharHist();
+    trioSel = 'responder'; trioToque = true; vista = 'fazer'; foco = null; redesenhar();
+    const r = $('tp-responder') || $('g-responder'); if (r) { const tr = r.closest('.trio') || r; scrollTo({ top: tr.getBoundingClientRect().top + scrollY - 84, behavior: 'smooth' }); }
+    return;
+  }
   if (a === 'gch-criar') { criarGanchos(true); return; }
   if (a === 'gch-outras') { criarGanchos(true); return; }
   if (a === 'gch-copiar') { copiar(e.target.closest('button'), $('gchmsg')); return; }

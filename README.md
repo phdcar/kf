@@ -35,6 +35,14 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   na função `kf-tarefas` (conta no limite diário de cada pessoa) e guarda as ideias no aparelho até o fim do dia. Abre sozinho
   quando a paciente está aberta na lista de quem toca; nos outros casos, um botão "Criar ganchos".
 
+- **Aviso ao vivo** (v40, Carlos, 11/12): quando uma paciente da pessoa escreve e ainda não teve resposta, aparece um aviso
+  fixo no topo do aplicativo, com um contador dos 15 minutos, o nome, "Responda até as HH:MM" e o botão "Responder" (abre no
+  Kommo). Passados os 15 minutos, fica vermelho ("Sem resposta há X min"); some depois de 2 h, quando a pendência já está nas
+  listas. Tocar no aviso abre "Responder agora". O título da aba mostra quantas esperam. Só lê os sinais do Kommo que a função
+  já traz (atraso de até uns 4 min: cache de 2 min + leitura a cada 2 min); nada muda no Kommo nem no servidor.
+- **Mensagem de erro da IA** (v40): quando a falha é no servidor (por exemplo, chave da IA recusada), o app não manda mais
+  "conferir a internet"; diz que a IA está fora do ar e, para o Carlos, que a chave no Supabase precisa ser conferida.
+
 - **Deise: pacientes da casa** (Carlos, 10/12: "Renata lida com leads, Deise com pacientes da casa, recorrência, rechamada").
   Tudo o que a Renata tem (marcar e desfazer, adiar/reagendar com calendário e nota, histórico, lista ao vivo, fila do Carlos,
   aviso das 9h e volta sozinha) vale igual para a Deise. A diferença está na ordem e no cartão: confirmações > Comece por aqui >
