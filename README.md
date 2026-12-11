@@ -49,6 +49,7 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   "o Kommo marcou N como feitas". Do Kommo, só leitura (eventos, leads, contatos); nada muda lá. SQL:
   `supabase/migracao-feito-sozinho.sql` (duas funções, só para a função do servidor).
 - **Tela única** (v42, Carlos, 11/12): a aba Hoje vira um painel único. No alto, o cartão do dia (anel de feitas, a frase do
+- **Barra parada, radar e ordem dos quadros** (v43, Carlos, 11/12): a página rola dentro do body e não na janela, então o Safari do iOS 26 não encolhe a barra de endereço e a barra das abas fica parada no pé da tela. O quadro Esperando ganha as duas ondas de radar enquanto alguém espera resposta (vermelhas com espera de 2h ou mais, amarelas antes disso). Os quadros se ordenam por urgência: primeiro os vermelhos, depois os amarelos, depois o resto; no empate, Esperando, Radar, Atrasadas, Para hoje, Meu dia, Avaliar, Agenda, Equipe, Na clínica e Vem por aí.
   dia e uma linha das 8h às 19h com a hora de cada marcação), depois a próxima tarefa e seis quadros de vidro. Equipe:
   Esperando, Atrasadas, Para hoje, Radar, Agenda (vira "Confirmar" quando a Deise tem horários a confirmar) e Vem por aí.
   Carlos: Avaliar, Radar, Esperando, Equipe, Meu dia e Na clínica. Cada quadro mostra até 4 nomes; tocar abre a lista inteira
