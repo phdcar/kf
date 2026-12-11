@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 38;
+const VERSAO = 39;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -347,22 +347,99 @@ function abrirKommo(nome) {
 // ---------- histórico por paciente (item 4): o que foi feito, adiado, desfeito e mudado, por quem e por quê ----------
 let histCtl = 0, histAtual = null;
 const algumaFolha = () => !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden || !$('gav').hidden;
-function abrirHist(lead, n) {
+function abrirHist(lead, n, auto) {
   histAtual = { lead, n };
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
   $('hh').textContent = n || 'Histórico';
-  $('histc').innerHTML = `<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div>`;
+  $('histc').innerHTML = `<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div>`;
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
+  abrirGanchos(n, auto);
   const eu = ++histCtl;
   rpc('tarefas_historico', { p_chave: chave, p_lead: lead || null, p_nome: n || null })
     .then(l => { if (eu === histCtl) $('histl').innerHTML = linhaTempo(l || []); })
     .catch(e => { if (eu === histCtl) $('histl').innerHTML = `<p class="ia-av">${e.code === 'PGRST202' ? 'O histórico aparece quando o banco for atualizado.' : e.negado ? 'Este link não vale mais.' : 'Não consegui ler o histórico agora. Confira a internet e tente de novo.'}</p>`; });
 }
 function fecharHist() {
-  histCtl++; histAtual = null;
+  histCtl++; histAtual = null; fecharGanchos();
   $('veu').classList.remove('on'); $('hist').classList.remove('on');
   setTimeout(() => { $('hist').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250);
+}
+// ---------- ideias de gancho (Carlos, 11/12): tocar no nome traz 3 mensagens para puxar a conversa, sem digitar nada ----------
+// Como na Abertura do Dia: cada mensagem abre com um gancho tirado do que a paciente já disse ou fez. Usa a mesma IA do
+// "Pergunte à IA" (regras da KF no servidor), com o que o plano já sabe dela. Abre sozinho quando a tarefa dela está aberta
+// na lista de quem olha; nos outros casos, um toque em "Criar ganchos". Fica guardado no aparelho até o fim do dia.
+const GK = 'kf-ganchos';
+let gch = null, gCtl = null, gSeq = 0;
+const chaveG = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+function ganchosGuardados() { try { const g = JSON.parse(localStorage.getItem(GK)) || {}; return g.data === D?.data ? g.itens || {} : {}; } catch (e) { return {}; } }
+function guardarGanchos(k, r) { try { const it = ganchosGuardados(); it[k] = r; localStorage.setItem(GK, JSON.stringify({ data: D.data, itens: it })); } catch (e) {} }
+// a tarefa dela que dá o contexto: a aberta primeiro, e a da lista de quem olha antes das outras
+function tarefaDe(n) {
+  let melhor = null, nota = -1;
+  for (const p of D?.pessoas || []) for (const t of p.tarefas) {
+    if (!t.dados?.n || !mesmoNome(t.dados.n, n)) continue;
+    const v = (t.estado === 'aberta' ? 2 : 0) + (p.id === D.eu.id ? 1 : 0);
+    if (v > nota) { nota = v; melhor = { t: vis(t, p), p }; }
+  }
+  return melhor;
+}
+function pedidoGanchos(t, n) {
+  const l = ['Ela não mandou nada novo para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que ela já disse ou fez, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
+  if (t?.m) l.push(`Mensagem que o plano sugeriu (pode melhorar): "${t.m}"`);
+  if (t?.nt) l.push(`Nota do plano: ${t.nt}`);
+  if (t?.w) l.push(`Cuidado: ${t.w}`);
+  const c = t?.casa;
+  if (c) l.push(`Paciente da casa: ${[c.tipo, c.procedimento, c.ultima ? 'última visita em ' + c.ultima : '', c.visitas ? c.visitas + ' visitas' : ''].filter(Boolean).join(', ')}.`);
+  const ag = F?.agenda ? F.agenda.itens.filter(a => a.p && mesmoNome(a.p, n)) : [];
+  if (ag.length) l.push(`No Faccia: ${ag.slice(0, 2).map(a => `${a.dia} às ${a.h}, ${a.tipo}`).join('; ')}.`);
+  return l.join('\n');
+}
+function abrirGanchos(n, auto) {
+  gCtl?.abort(); gSeq++;
+  if (!n || !ehPaciente(n)) { gch = null; desenharGanchos(); return; }
+  const ach = tarefaDe(n);
+  gch = { k: chaveG(n), n, t: ach?.t || null, r: ganchosGuardados()[chaveG(n)] || null, sel: 0, carregando: false, erro: null };
+  if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
+  const minha = ach && ach.p.id === D.eu.id && ach.t.estado === 'aberta' && podeMarcar(ach.p);
+  if (!gch.r && (auto || minha)) criarGanchos(true); else desenharGanchos();
+}
+function fecharGanchos() { gCtl?.abort(); gSeq++; gch = null; }
+async function criarGanchos(forcar) {
+  if (!gch) return;
+  const g = gch, eu = ++gSeq;
+  if (!forcar && g.r) { desenharGanchos(); return; }
+  gCtl?.abort(); gCtl = new AbortController();
+  g.carregando = true; g.erro = null; desenharGanchos();
+  const t = g.t, ctx = { n: g.n, x: t?.x || '', s: t?.s || '', i: t?.i || '' };
+  try {
+    const out = await funcao({ acao: 'ia', pergunta: pedidoGanchos(t, g.n), contexto: ctx }, gCtl.signal);
+    if (eu !== gSeq) return;
+    const ab = (out.r?.abordagens || []).filter(a => a && a.mensagem);
+    if (out.erro) g.erro = out.erro;
+    else if (ab.length) { g.r = { ...out.r, abordagens: ab }; g.sel = Math.min(Math.max(Number(out.r.recomendada) || 0, 0), ab.length - 1); guardarGanchos(g.k, g.r); }
+    else g.erro = out.r?.conduta || 'A IA não trouxe ganchos para este caso. Tente de novo.';
+  } catch (e) {
+    if (eu !== gSeq || (e && e.name === 'AbortError')) return;
+    g.erro = e && e.message === 'acesso negado' ? 'Este link não vale mais.' : 'Não consegui criar agora. Confira a internet e tente de novo.';
+  }
+  g.carregando = false; desenharGanchos();
+}
+function desenharGanchos() {
+  const el = $('gch'); if (!el) return;
+  if (!gch) { el.hidden = true; return; }
+  el.hidden = false;
+  const nome = esc(String(gch.n).trim().split(/\s+/)[0]), ab = gch.r?.abordagens || [];
+  let h = '<h3>Ideias de gancho</h3>';
+  if (gch.carregando) h += `<p class="gch-s">Pensando em três jeitos de puxar a conversa com ${nome}…</p><div class="ia-load"><i></i><i></i><i></i></div>`;
+  else if (ab.length) {
+    const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
+    h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? ' ★' : ''}</button>`).join('')}</div>
+      <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
+      <div class="acoes"><button class="copy" data-a="gch-copiar">Copiar mensagem</button><button class="link lil" data-a="gch-outras">Outras ideias</button></div>
+      <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`;
+  } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `Três mensagens para puxar a conversa com ${nome}, a partir do que ela já disse.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
+  el.innerHTML = h;
 }
 function linhaTempo(l) {
   if (!l.length) return '<p class="vazio-p">Nada registrado no plano do dia para ela nos últimos 90 dias.</p>';
@@ -1488,6 +1565,10 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
+  if (a === 'gch-criar') { criarGanchos(true); return; }
+  if (a === 'gch-outras') { criarGanchos(true); return; }
+  if (a === 'gch-copiar') { copiar(e.target.closest('button'), $('gchmsg')); return; }
+  const gb = e.target.closest('[data-gab]'); if (gb && gch) { gch.sel = Number(gb.dataset.gab); desenharGanchos(); return; }
   if (a === 'hist-ia') { const h = histAtual; fecharHist(); if (h) setTimeout(() => abrirIA({ n: h.n, x: '' }), 260); return; }
   const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); abrirKommo(kk.dataset.kommo); return; }
   if (e.target.closest('a.nk')) return;

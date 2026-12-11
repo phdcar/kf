@@ -557,6 +557,17 @@ ul.avd li span.mot{color:var(--amb)}
 button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:inherit;text-decoration:underline;text-decoration-color:var(--lil);text-decoration-thickness:1.5px;text-underline-offset:3px;cursor:pointer}
 .hist-sub{margin:0 0 10px;font-size:14px;color:var(--soft)}
 .hist-a{margin:0 0 12px}
+.gch{margin:2px 0 14px;padding:14px 16px 12px;border-radius:18px;background:var(--lilbg)}
+.gch h3{margin:0 0 8px;font:600 12.5px Inter,sans-serif;color:var(--lil);letter-spacing:.01em}
+.gch-s{margin:0 0 4px;font-size:14.5px;line-height:1.45;color:var(--soft)}
+.gch .msg{background:var(--elev)}
+.gch .acoes{gap:8px 12px}
+.gch .copy{padding:0 16px;white-space:nowrap}
+.gch .acoes .link{white-space:nowrap}
+.gch .ganchos{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-bottom:10px}
+.gch .ganchos button{min-height:38px;padding:4px 6px;font-size:12.5px;line-height:1.2;text-align:center}
+.gch .ia-load{padding:16px 0 8px}
+.gch .ia-av{margin-top:8px}
 .hist-cn{display:flex;gap:18px;margin:6px 0 14px}.hist-cn i{font:700 22px/1 Inter,sans-serif;font-style:normal;display:flex;flex-direction:column;gap:4px}.hist-cn small{font:500 12.5px Inter,sans-serif;color:var(--soft)}
 .hist-cn .g{color:var(--grn)}.hist-cn .a{color:var(--amb)}.hist-cn .r{color:var(--red)}
 .hist-dia{margin:0 0 14px;padding:12px 14px;border-radius:16px;background:var(--card)}

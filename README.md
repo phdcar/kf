@@ -30,6 +30,11 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   90 dias, em todas as listas, com quem, a hora e o porquê (e a avaliação do Carlos). De lá, "Abrir no Kommo".
   SQL: `supabase/migracao-historico.sql`.
 
+- **Ideias de gancho** (v39, Carlos, 11/12): tocar no nome de uma paciente traz, no topo do histórico, três jeitos de puxar a
+  conversa, como na Abertura do Dia, cada um com a mensagem pronta para copiar e "Outras ideias". Usa a ação `ia` que já existe
+  na função `kf-tarefas` (conta no limite diário de cada pessoa) e guarda as ideias no aparelho até o fim do dia. Abre sozinho
+  quando a paciente está aberta na lista de quem toca; nos outros casos, um botão "Criar ganchos".
+
 - **Deise: pacientes da casa** (Carlos, 10/12: "Renata lida com leads, Deise com pacientes da casa, recorrência, rechamada").
   Tudo o que a Renata tem (marcar e desfazer, adiar/reagendar com calendário e nota, histórico, lista ao vivo, fila do Carlos,
   aviso das 9h e volta sozinha) vale igual para a Deise. A diferença está na ordem e no cartão: confirmações > Comece por aqui >
