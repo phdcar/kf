@@ -40,6 +40,14 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   Kommo). Passados os 15 minutos, fica vermelho ("Sem resposta há X min"); some depois de 2 h, quando a pendência já está nas
   listas. Tocar no aviso abre "Responder agora". O título da aba mostra quantas esperam. Só lê os sinais do Kommo que a função
   já traz (atraso de até uns 4 min: cache de 2 min + leitura a cada 2 min); nada muda no Kommo nem no servidor.
+- **Feito sozinho** (v41, Carlos, 11/12): o cartão fica verde quando o Kommo mostra que a mensagem saiu, sem ninguém marcar.
+  A cada leitura dos sinais (uns 2 min), a função `kf-tarefas` olha as mensagens que saíram hoje e marca como feita a tarefa
+  aberta da paciente, com a hora da primeira mensagem e `marcado_por = 'Kommo'`. Casa pelo lead quando o cartão tem lead e,
+  sem lead, pelo nome (iguais, sem acento; "Nome S." aceita o sobrenome com S), só quando há uma única conversa que bate.
+  Conta só mensagem escrita dentro do Kommo: na API do Kommo, robô e mensagem mandada pelo celular aparecem iguais (sem autor),
+  então esses não marcam. Cartão desfeito à mão nunca volta a ser marcado sozinho. No cartão: "✓ HH:MM · pelo Kommo"; aviso
+  "o Kommo marcou N como feitas". Do Kommo, só leitura (eventos, leads, contatos); nada muda lá. SQL:
+  `supabase/migracao-feito-sozinho.sql` (duas funções, só para a função do servidor).
 - **Mensagem de erro da IA** (v40): quando a falha é no servidor (por exemplo, chave da IA recusada), o app não manda mais
   "conferir a internet"; diz que a IA está fora do ar e, para o Carlos, que a chave no Supabase precisa ser conferida.
 
