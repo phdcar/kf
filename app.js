@@ -5,9 +5,13 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 42;
+const VERSAO = 43;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
+// a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
+// com a rolagem e a barra das abas fica parada no pé da tela
+const rolY = () => document.body.scrollTop;
+const rolar = y => { document.body.scrollTop = y; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MIC = id => `<button type="button" class="mic" data-mic="${id}" aria-label="Falar em vez de digitar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>`;
 const MOTIVOS = ['Pediu um tempo', 'Aguarda a paciente', 'Sem resposta', 'Sem horário livre'];
@@ -798,19 +802,19 @@ function entrarFoco(p, id) {
   const ids = filaFoco(p);
   if (!ids.length) return;
   foco = { p: p.id, ids, i: Math.max(0, ids.indexOf(id)) };
-  abertos.add(ids[foco.i]); render(); scrollTo(0, 0);
+  abertos.add(ids[foco.i]); render(); rolar(0);
 }
 function andarFoco(d) {
   if (!foco) return;
   foco.i = Math.max(0, Math.min(foco.ids.length, foco.i + d));
   if (foco.ids[foco.i]) abertos.add(foco.ids[foco.i]);
-  render(); scrollTo(0, 0);
+  render(); rolar(0);
 }
 function sairFoco() {
   const id = foco?.ids[Math.min(foco.i, foco.ids.length - 1)];
   foco = null; render();
   const el = id && document.querySelector(`.task[data-id="${id}"]`);
-  if (el) el.scrollIntoView({ block: 'center' }); else scrollTo(0, 0);
+  if (el) el.scrollIntoView({ block: 'center' }); else rolar(0);
 }
 // depois de Feito ou Adiar no modo foco, a próxima aparece sozinha (dá tempo de ver o verde)
 function seguirFoco(id) {
@@ -1139,13 +1143,19 @@ function quadrosCarlos(p) {
   ];
 }
 const quadrosDe = p => p.papel === 'dono' ? quadrosCarlos(p) : quadrosEquipe(p);
+// ordem dos quadros (Carlos, 11/12: "coloque em cima as prioridades, que nem esperando e radar"):
+// primeiro o que pede ação agora (vermelho), depois o de hoje (amarelo), depois o resto; no empate vale a ordem fixa abaixo
+const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe', 'clinica', 'vem'];
+const PESO_Q = { red: 0, amb: 1, esp: 1, neu: 2, ok: 3 };
+const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (PESO_Q[a.q.st] ?? 2) - (PESO_Q[b.q.st] ?? 2) || ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
 
 function quadroHTML(q) {
   const rows = q.rows.slice(0, MAXQ), resto = q.rows.length - rows.length;
   const li = r => `<li class="${r.cls || ''}"><button type="button" ${r.at}><i class="d ${r.c || ''}"></i><span class="n">${esc(r.n)}</span>${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}</button></li>`;
   const n = q.n === '…' ? '…' : q.st === 'ok' && !q.n ? '✓' : q.n;
   const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
-  return `<div class="q glass q-${q.st}" data-q="${q.k}"><button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(q.vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
+  const onda = q.k === 'esp' && (q.st === 'red' || q.st === 'amb') ? `<i class="qonda${q.st === 'amb' ? ' onda-amb' : ''}" aria-hidden="true"></i>` : '';
+  return `<div class="q glass q-${q.st}" data-q="${q.k}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(q.vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
 }
 // pulso do dia: quantas feitas e a linha do dia (8h às 19h) com cada coisa marcada no lugar em que aconteceu
 function pulso(p, texto) {
@@ -1160,7 +1170,7 @@ function pulso(p, texto) {
 }
 const IA_MINI = `<button type="button" class="ia-mini glass" data-a="ia" aria-label="Pergunte à IA"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span>IA</span></button>`;
 function telaHoje(p, cabeca) {
-  return `${cabeca}${heroi(p)}<div class="quad">${quadrosDe(p).map(quadroHTML).join('')}</div>`;
+  return `${cabeca}${heroi(p)}<div class="quad">${ordQ(quadrosDe(p)).map(quadroHTML).join('')}</div>`;
 }
 function telaEquipe(p) {
   if (foco && foco.p === p.id) return telaFoco(p);
@@ -1264,7 +1274,7 @@ function telaCarlos(p) {
   const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
   h += pulso(p, txt);
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no Panorama</button>` : ''}</div></article>`;
-  return h + `<div class="quad">${quadrosCarlos(p).map(quadroHTML).join('')}</div>`;
+  return h + `<div class="quad">${ordQ(quadrosCarlos(p)).map(quadroHTML).join('')}</div>`;
 }
 
 // ---------- aviso ao vivo (Carlos, 11/12: "eu gostaria que ficasse um aviso no aplicativo") ----------
@@ -1328,7 +1338,7 @@ function render() {
   if (mandando) { const i = $('mandp'); if (i && document.activeElement !== i && !mandPorque) i.focus({ preventScroll: true }); }
   if (adiando) { const i = $('mot'); if (i && document.activeElement !== i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
 }
-const redesenhar = () => { const y = scrollY; render(); scrollTo(0, y); };
+const redesenhar = () => { const y = rolY(); render(); rolar(y); };
 
 // ---------- gaveta lateral (item 5, 10/12): adiar, mudar, desfazer e "por que mudou" abrem por cima da lista ----------
 // O formulário é o mesmo de antes (mesmas regras e campos); só deixa de empurrar a lista. A lista fica atrás, no lugar.
@@ -1392,7 +1402,7 @@ async function carregar(silencioso) {
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
     if (primeira) { render(); restaurarTela(); carregarFontes(); return; }
-    if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); scrollTo(0, 0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
+    if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); rolar(0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
     if (mudou && mudou.n) { redesenhar(); destacar(mudou.ids); if (mudou.msg) toast(mudou.msg); }
@@ -1454,7 +1464,7 @@ function destacar(ids) {
 // um formulário, guarda a tela (aba, seção, rolagem, cartões abertos) e abre a versão nova no mesmo lugar.
 const TELA = 'kf-plano-tela';
 function guardarTela() {
-  try { sessionStorage.setItem(TELA, JSON.stringify({ aba, vista, vistaC, pv, y: scrollY, abertos: [...abertos], em: Date.now() })); } catch (e) {}
+  try { sessionStorage.setItem(TELA, JSON.stringify({ aba, vista, vistaC, pv, y: rolY(), abertos: [...abertos], em: Date.now() })); } catch (e) {}
 }
 function restaurarTela() {
   let s = null;
@@ -1462,7 +1472,7 @@ function restaurarTela() {
   if (!s || Date.now() - s.em > 60000) return;
   vista = s.vista || vista; vistaC = s.vistaC || vistaC; pv = s.pv || pv;
   for (const a of s.abertos || []) abertos.add(a);
-  render(); scrollTo(0, s.y || 0);
+  render(); rolar(s.y || 0);
 }
 let versaoNova = false;
 async function conferirVersao() {
@@ -1503,7 +1513,7 @@ async function carregarFontes() {
 }
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
-addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; render(); rolar(0); });
 // ---------- barra das abas em vidro (v36): a lente escorrega até a aba escolhida, estica no caminho e volta como gota;
 // dá para segurar e arrastar o dedo pela barra (a lente vai junto e cresce, como no iOS 26). A luz segue o dedo ou o mouse.
 const lente = document.createElement('i');
