@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 37;
+const VERSAO = 38;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -468,6 +468,8 @@ async function ajustar(id) {
 // nem na agenda do Faccia.
 const EQUIPE = ['renata', 'deise'];
 const destinos = p => EQUIPE.filter(x => x !== p.id);
+// ícone de troca entre listas, no traço dos outros ícones da página (1,8)
+const TROCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>';
 // o Carlos também transfere, olhando a aba da Renata ou da Deise (antes só a dona via o botão)
 const podeMandar = (t, p) => (podeMarcar(p) || souDono()) && p.papel === 'equipe' && t.estado === 'aberta';
 function formMandar(t, p) {
@@ -595,7 +597,12 @@ function tarefa(t, c, p) {
     else if (ehPaciente(t.n)) qa.push(`<button data-kommo="${esc(t.n)}">Abrir no Kommo</button>`);
     if (marca) qa.push('<button class="q-feito" data-a="marcar">Feito</button>');
     // transferir paciente fica à vista no cartão, junto de Feito (Carlos, 10/12: "não vejo esse botão")
-    if (podeMandar(t, p) && mandando !== t.id) qa.push(`<button class="q-transf" data-a="mandar">Transferir para ${destinos(p).length === 1 ? 'a ' + esc(QUEM[destinos(p)[0]]) : '…'}</button>`);
+    // 11/12 (Carlos: "estão gigantes"): discreto, no canto direito da linha; ícone de troca e só o nome de quem recebe.
+    // O texto completo fica no aria-label e no title; o formulário que abre continua dizendo "Transferir para a …".
+    if (podeMandar(t, p) && mandando !== t.id) {
+      const ds = destinos(p), rot = ds.length === 1 ? `Transferir para a ${QUEM[ds[0]]}` : 'Transferir';
+      qa.push(`<button class="q-transf" data-a="mandar" aria-label="${esc(rot)}" title="${esc(rot)}">${TROCA}<span>${ds.length === 1 ? esc(QUEM[ds[0]]) : 'Transferir'}</span></button>`);
+    }
   }
   const bts = [];
   if (marca && !feita) bts.push('<button class="link lil" data-a="ia-t">Perguntar à IA</button>');
