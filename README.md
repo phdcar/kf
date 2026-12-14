@@ -15,6 +15,7 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   do Faccia de hoje e dos próximos 7 dias. Só leitura: ninguém mexe na agenda pela página. Atualiza a cada 5 min.
 - "Em alerta" junta os alertas do plano com as pendências do Kommo paradas há 3 dias ou mais.
 - "Pergunte à IA": respostas prontas para objeções (`objecoes.js`) abrem na hora; o resto vai para a IA pelo servidor.
+- Objeções (v45, Carlos, 14/12: "Corrija as objeções"): desconto a equipe passa sozinha, 8% à vista ou até 12x no cartão, nunca "vou ver com a doutora" (regra de 01/12). A consulta de R$ 300 entra no tratamento completo e não abate de procedimento avulso (regra de 04/12). As mesmas regras foram para o `REGRAS` da Edge Function, que só valem depois de publicar a função.
   Todo campo de texto tem microfone.
 
 - **Fila do Carlos** (aba Avaliar): tudo o que a equipe deixou para ele avaliar (prioridade que baixou, mensagem com valor
