@@ -83,6 +83,10 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   pacientes da casa. No cartão, o botão é discreto, no canto direito da linha: ícone de troca e o nome de quem recebe ("⇄ Deise"), 11/12. Só troca de lista: nada no Kommo nem na agenda do Faccia. Registro em `tarefas.ajustes` (campo `pessoa`).
   SQL: `supabase/migracao-mandar.sql`.
 
+- **Aviso quando a combinada volta** (v24, Carlos, 10/12; devolvido na v46 depois de se perder no merge do PR 45): no lembrete das 9h,
+  quem tem tarefa adiada ou reagendada voltando hoje recebe um aviso à parte ("Voltam hoje · 2", com o nome abreviado e o porquê).
+  SQL: `supabase/migracao-aviso.sql`.
+
 ## Privacidade
 Este repositório é público e **não contém dado de paciente**. As tarefas ficam no Supabase, num schema
 separado (`tarefas`) que a API não expõe. A página só chama `tarefas_abrir` e `tarefas_marcar`, e as duas
