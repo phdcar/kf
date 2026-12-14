@@ -198,6 +198,9 @@ async function pendencias() {
 
 // ---------- sinais do Kommo: respondeu e ninguém retornou em 2h; lead sem próximo passo ----------
 // Só metadados (hora das mensagens), nunca o texto da conversa.
+// Quem já tem a primeira consulta agendada (etapa "1ra consulta agendada", funil Atendimento) não fica na fila de espera:
+// a mensagem dela é de confirmação, não pendência da equipe (Carlos, 14/12).
+const PRIMEIRA_AGENDADA = /^1ra consulta agendada$/i;
 async function sinais() {
   const agora = Date.now(), seg = Math.floor(agora / 1000);
   const ev: any[] = [];
@@ -265,7 +268,7 @@ async function sinais() {
     const base = l ? info(l) : { id: null, nome: nomeBonito(nomeContato.get(o.id) || '') || 'Contato sem nome', etapa: '', dono: 'carlos', fechado: false };
     return { ...base, desde: new Date(o.dentro * 1000).toISOString(), horas: Math.floor((seg - o.dentro) / 3600), minutos: Math.floor((seg - o.dentro) / 60),
       novo: !!l && seg - (l.created_at || 0) < 24 * 3600 };
-  }).filter(x => !x.fechado).map(({ fechado, ...x }) => x);
+  }).filter(x => !x.fechado && !PRIMEIRA_AGENDADA.test(String(x.etapa || '').trim())).map(({ fechado, ...x }) => x);
   const semRetorno = todosEsperando.filter(x => x.minutos >= 120).sort((a, b) => b.minutos - a.minutos);
   const aguardando = todosEsperando.filter(x => x.minutos < 120).sort((a, b) => a.minutos - b.minutos);
   const sp = semPasso.map(info).map(({ fechado, ...x }) => x);
