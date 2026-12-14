@@ -857,3 +857,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .qonda{position:absolute;inset:0;border-radius:inherit;pointer-events:none;--rc:var(--red);animation:onda 2.6s ease-out infinite}
 .qonda.onda-amb{--rc:var(--amb)}
 @media(prefers-reduced-motion:reduce){.qonda{animation:none!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--rc) 30%,transparent)}}
+/* Como conduzir o lead (v44): quadro fixo da Renata */
+.cad-r{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:1.4}
+.cad-r li{padding:6px 0;border-top:1px dotted var(--line)}
+.cad-r li:first-child{border-top:0}
+.cad-r b{color:var(--lil)}
+.cad-l{margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.4}
+.cad-l li{padding:4px 0}
+.cad{margin-top:16px}
+.cad h2{font-size:16px;margin:0 0 4px}
+.cad .d{margin:0 0 6px;color:var(--soft);font-size:13px}

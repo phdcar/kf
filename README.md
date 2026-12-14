@@ -57,6 +57,11 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
   ficha com "Respostas para mandar agora": 3 sugestões da IA feitas com a hora e a etapa do Kommo (a IA não lê a mensagem
   dela; para isso, colar em Perguntar à IA). "Esperando" fica na ordem de quem escreveu por último. Só muda o app; nada no
   Kommo nem no servidor.
+- **Como conduzir o lead** (v44, Carlos, 14/12: "Pode fazer"): quadro fixo na aba da Renata com as cinco regras da skill
+  cadencias-kf (responder em minutos, dois horários, vaga reservada com o Pix, valor da consulta cedo, terminar sempre com
+  pergunta), as perguntas que mais fecham (com Copiar), onde o lead esfria e o que ajuda no ticket alto. O texto fica em
+  `cadencia.js`, sem dado de paciente. As sugestões da IA para leads ("Respostas para mandar agora" e "Ideias de gancho")
+  recebem as mesmas regras. Só muda o app; nada no Kommo nem no servidor.
 - **Mensagem de erro da IA** (v40): quando a falha é no servidor (por exemplo, chave da IA recusada), o app não manda mais
   "conferir a internet"; diz que a IA está fora do ar e, para o Carlos, que a chave no Supabase precisa ser conferida.
 
@@ -94,6 +99,8 @@ exigem a chave pessoal; o banco guarda apenas o hash da chave. Link vazado: troc
   "bairro","casa":bool,"fora":bool,"adiou":bool,"freio":"Perfil errado"}`. A página soma a chance de agendar
   (origem até 20, interesse até 40, resposta até 25 contada ao vivo, bairro 🏠 15, adiou −15, mora fora −10, freio = 0),
   ordena por ela dentro de cada faixa e mostra a nota, o motivo e a quebra da objeção nos três tons da base.
+  As mensagens `m` dos leads da Renata seguem a skill cadencias-kf: responder ao que ela disse, uma pergunta aberta,
+  dois horários concretos quando ela já mostrou interesse, vaga reservada com o Pix e sempre terminar em pergunta.
 - `tarefas.levar_pendentes(de, para)`: o que ficou aberto ou adiado vira "Atrasadas de ontem" (só equipe).
 - `tarefas.nova_chave('renata'|'deise'|'carlos')`: gera chave nova e invalida o link antigo.
 

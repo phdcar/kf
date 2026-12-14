@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 43;
+const VERSAO = 44;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -399,6 +399,7 @@ function tarefaDe(n) {
 }
 function pedidoGanchos(t, n, esp) {
   const l = esp ? [pedidoEsp(esp, n)] : ['Ela não mandou nada novo para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que ela já disse ou fez, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
+  if (!t?.casa) l.push(REGRAS_CAD);
   if (t?.m) l.push(`Mensagem que o plano sugeriu (pode melhorar): "${t.m}"`);
   if (t?.nt) l.push(`Nota do plano: ${t.nt}`);
   if (t?.w) l.push(`Cuidado: ${t.w}`);
@@ -416,7 +417,8 @@ function pedidoEsp(x, n) {
     'Não tenho o texto da mensagem dela; não invente o que ela disse. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:',
     '1) acolher, agradecer o contato e perguntar, com uma pergunta aberta, o que ela procura;',
     '2) explicar em poucas palavras como é a consulta com a Dra. Kamila e o que ela leva da consulta;',
-    '3) convidar para a consulta, oferecendo uma data próxima.',
+    '3) convidar para a consulta, oferecendo dois horários concretos ([dia A] ou [dia B]) e a reserva da vaga.',
+    REGRAS_CAD,
     m >= 120 ? 'Ela espera há mais de 2 horas: peça desculpas pela demora em uma frase curta, sem exagero.' : ''].filter(Boolean).join('\n');
 }
 function abrirGanchos(n, auto, esp) {
@@ -1109,9 +1111,26 @@ function quadrosEquipe(p) {
     { k: 'vem', l: 'Vem por aí', t: 'Vem por aí', n: vt.length + sem.length + fut.length, st: 'neu',
       rows: [...vt.map(x => ({ n: x.n || '—', h: `volta ${diaSemana(x.volta)}`, c: 'l', at: 'data-qa="vem"' })), ...sem.map(t => linhaT(t, 'vem')), ...fut.map(linhaPendQ)],
       vazio: 'Nada combinado para os próximos dias',
-      html: () => blocoVoltam(vt, comDono) + secao(p, gSem, ts) + blocoKommo(fut, 'No Kommo, próximos 7 dias', 'Tarefas com prazo marcado no Kommo.', comDono) + (agFut.length ? `<section><h2>Agenda dos próximos dias<span class="cont">Faccia</span></h2>${[...new Set(agFut.map(a => a.dia))].slice(0, 5).map(d => `<h4 class="dia">${diaSemana(d)}, ${dataCurta(d)}</h4><div class="agenda">${agFut.filter(a => a.dia === d).map(linhaAg).join('')}</div>`).join('')}</section>` : '') || vazioQ('Nada combinado para os próximos dias.') }
+      html: () => blocoVoltam(vt, comDono) + secao(p, gSem, ts) + blocoKommo(fut, 'No Kommo, próximos 7 dias', 'Tarefas com prazo marcado no Kommo.', comDono) + (agFut.length ? `<section><h2>Agenda dos próximos dias<span class="cont">Faccia</span></h2>${[...new Set(agFut.map(a => a.dia))].slice(0, 5).map(d => `<h4 class="dia">${diaSemana(d)}, ${dataCurta(d)}</h4><div class="agenda">${agFut.filter(a => a.dia === d).map(linhaAg).join('')}</div>`).join('')}</section>` : '') || vazioQ('Nada combinado para os próximos dias.') },
+    ...(p.id === 'renata' && CAD ? [quadroCad()] : [])
   ];
 }
+// Como conduzir o lead (Carlos, 14/12): quadro fixo da Renata com as regras da skill cadencias-kf (cadencia.js).
+const CAD = window.CADENCIA || null;
+function quadroCad() {
+  return { k: 'cad', l: 'Como conduzir', t: 'Como conduzir o lead', n: CAD.regras.length, st: 'neu',
+    rows: CAD.regras.map(r => ({ n: r.curta, h: '', c: 'l', at: 'data-qa="cad"' })), vazio: '',
+    html: blocoCad };
+}
+function blocoCad() {
+  const it = l => l.map(x => `<li>${esc(x)}</li>`).join('');
+  return `<section class="cad"><h2>Cinco regras</h2><p class="d">O que mais aparece nas conversas que viraram consulta.</p><ol class="cad-r">${CAD.regras.map(r => `<li><b>${esc(r.curta)}</b><br>${esc(r.x)}</li>`).join('')}</ol></section>
+<section class="cad"><h2>Perguntas que mais fecham</h2><p class="d">Troque o que estiver entre colchetes por horários livres do Faccia.</p><ul class="if">${CAD.perguntas.map(q => `<li><span data-txt>${esc(q)}</span> <button class="mini" data-a="cad-copiar">Copiar</button></li>`).join('')}</ul></section>
+<section class="cad"><h2>Onde o lead esfria</h2><ul class="cad-l">${it(CAD.esfria)}</ul></section>
+<section class="cad"><h2>Ticket alto</h2><p class="d">${esc(CAD.ticket)}</p></section>`;
+}
+// linhas que a IA recebe junto do pedido, para as sugestões seguirem a mesma cadência
+const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que ela disse, valor da consulta cedo junto com o que a consulta entrega, convite com dois horários concretos ([dia A] ou [dia B]), reservar a vaga com o Pix, e toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
 
 function quadrosCarlos(p) {
   const eq = D.pessoas.filter(x => x.papel === 'equipe'), lido = kommoLido();
@@ -1145,7 +1164,7 @@ function quadrosCarlos(p) {
 const quadrosDe = p => p.papel === 'dono' ? quadrosCarlos(p) : quadrosEquipe(p);
 // ordem dos quadros (Carlos, 11/12: "coloque em cima as prioridades, que nem esperando e radar"):
 // primeiro o que pede ação agora (vermelho), depois o de hoje (amarelo), depois o resto; no empate vale a ordem fixa abaixo
-const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe', 'clinica', 'vem'];
+const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe', 'clinica', 'cad', 'vem'];
 const PESO_Q = { red: 0, amb: 1, esp: 1, neu: 2, ok: 3 };
 const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (PESO_Q[a.q.st] ?? 2) - (PESO_Q[b.q.st] ?? 2) || ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
 
@@ -1767,6 +1786,7 @@ document.addEventListener('click', e => {
   if (a === 'gch-criar') { criarGanchos(true); return; }
   if (a === 'gch-outras') { criarGanchos(true); return; }
   if (a === 'gch-copiar') { copiar(e.target.closest('button'), $('gchmsg')); return; }
+  if (a === 'cad-copiar') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   const gb = e.target.closest('[data-gab]'); if (gb && gch) { gch.sel = Number(gb.dataset.gab); desenharGanchos(); return; }
   if (a === 'hist-ia') { const h = histAtual; fecharHist(); if (h) setTimeout(() => abrirIA({ n: h.n, x: '' }), 260); return; }
   const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); abrirKommo(kk.dataset.kommo); return; }
