@@ -1,7 +1,7 @@
 // Saídas prontas para as objeções das pacientes (Clínica KF).
 // Mesmo formato da resposta do "Pergunte à IA": conduta, abordagens (nome, base, mensagem), recomendada, porque, nao_diga, proximo_passo.
 // [Nome] vira o primeiro nome da paciente quando há uma paciente no contexto. [dia A], [dia B] e [hora] são horários livres reais do Faccia.
-// Base: regras do manual (valor por mensagem só depois de explicar a consulta, em faixa variável, palavra final da Dra. Kamila; consulta de R$ 300 paga antes e sem abatimento, sem "taxa"),
+// Base: regras do manual (valor por mensagem só depois de explicar a consulta, em faixa variável, palavra final da Dra. Kamila; consulta de R$ 300 paga antes, que entra no tratamento completo e não abate de procedimento avulso (Carlos, 04/12), sem "taxa"; desconto a equipe passa sozinha: 8% à vista ou até 12x no cartão, nunca "vou ver com a doutora" (Carlos, 01/12)),
 // arquivo 03-objecoes-respostas-kf (29/11) e as referências do Pergunte à IA. Textos revisados com a Humanizer.
 window.OBJECOES = [
   // ---------- Valor ----------
@@ -22,16 +22,17 @@ window.OBJECOES = [
   {
     id: 'caro', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Achei caro',
     falas: ['caro', 'orcamento', 'orçamento', 'sem dinheiro', 'nao tenho condic', 'não tenho condic', 'apertad', 'puxado'],
-    conduta: 'Não ofereça desconto. Descubra se o que pesa é o momento ou o valor. Se for o momento, combine uma data.',
+    conduta: 'Descubra se o que pesa é o momento ou o valor. Se for o valor, passe você mesma as condições: 8% à vista ou até 12x no cartão. Se for o momento, combine uma data.',
     abordagens: [
       { nome: 'Acolher', base: 'Entrevista motivacional: pergunta aberta', mensagem: '[Nome], obrigada por me falar com sinceridade. O que pesa mais para você agora, o momento ou o valor?' },
       { nome: 'Valor', base: 'SPIN: implicação', mensagem: '[Nome], você me contou que [a queixa dela] te incomoda há um tempo. Quero entender o que é prioridade para você agora: como isso pesa no seu dia a dia?' },
+      { nome: 'Condições', base: 'Regra do Carlos (01/12): a equipe passa as condições', mensagem: '[Nome], para facilitar, à vista você tem 8% de desconto, ou pode dividir em até 12x no cartão. Qual das duas formas fica melhor para você?' },
       { nome: 'Firme', base: 'Plano se-então (Gollwitzer)', mensagem: '[Nome], tudo bem, cada uma tem o seu momento. Qual dia fica bom para eu te chamar de novo e a gente ver isso com calma?' },
     ],
     recomendada: 0,
     porque: '"Achei caro" muitas vezes esconde uma dúvida sobre o resultado. A pergunta com duas opções mostra o que pesa, sem pressionar.',
-    nao_diga: ['"Consigo um desconto para você"', '"Está barato perto do resultado"', 'Comparar com o preço de outra clínica'],
-    proximo_passo: 'Se for o momento, crie a tarefa no Kommo com a data combinada. Desconto ou exceção só com a Dra. Kamila ou a Deise.',
+    nao_diga: ['"Vou ver com a doutora"', '"12x sem juros"', '"Está barato perto do resultado"', 'Comparar com o preço de outra clínica'],
+    proximo_passo: 'Se for o momento, crie a tarefa no Kommo com a data combinada. Se for o valor, as condições (8% à vista, até 12x no cartão) você mesma passa, sem levar para a Dra.',
   },
   {
     id: 'consulta-paga', tema: 'Valor', quem: 'Renata', titulo: 'Pensei que a avaliação fosse grátis',
@@ -40,38 +41,38 @@ window.OBJECOES = [
     abordagens: [
       { nome: 'Valor', base: 'Dixon e Toman: mostrar o que ela recebe', mensagem: '[Nome], aqui a Dra. reserva 1h30 só para você, com análise completa do rosto, fotos e um plano feito para o que você quer mudar. O que te fez procurar a Dra. agora?' },
       { nome: 'Acolher', base: 'Voss: antecipar o que ela pensa', mensagem: '[Nome], talvez pareça estranho pagar antes de conhecer a Dra. O horário fica exclusivo seu, por isso a reserva é antecipada. O que você gostaria de saber sobre a consulta para se sentir segura?' },
-      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], o valor da consulta é R$ 300, e ela é um atendimento completo, à parte do tratamento. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
+      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], o valor da consulta é R$ 300. Se você fizer o tratamento completo que a Dra. montar, esse valor entra nele. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
     ],
     recomendada: 0,
-    porque: 'Quem esperava avaliação grátis ainda não sabe o que a consulta entrega. Falar das 1h30, das fotos e do plano antes do valor muda a comparação.',
-    nao_diga: ['"Taxa de avaliação"', '"É política da clínica"', '"O valor é abatido depois"'],
+    porque: 'Quem esperava avaliação grátis ainda não sabe o que a consulta entrega. Falar das 1h30, das fotos e do plano antes do valor muda a comparação. Se ela ainda hesitar, diga que os R$ 300 entram no tratamento completo.',
+    nao_diga: ['"Taxa de avaliação"', '"É política da clínica"', '"Abate de qualquer procedimento"', 'Mandar o Pix e aceitar o não sem dizer que o valor entra no tratamento completo'],
     proximo_passo: 'Se ela recusar o valor, registre o motivo "Não quis pagar a consulta" e deixe a porta aberta.',
   },
   {
     id: 'abate', tema: 'Valor', quem: 'Renata e Deise', titulo: 'A consulta abate do procedimento?',
     falas: ['abate', 'desconta', 'credito', 'crédito', 'abatid'],
-    conduta: 'Resposta curta: não abate. Em seguida, ofereça dois horários.',
+    conduta: 'Resposta curta: os R$ 300 entram se ela fizer o tratamento completo que a Dra. montar; em procedimento avulso, não. Em seguida, ofereça dois horários.',
     abordagens: [
-      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], não abate: é um atendimento completo à parte. Você sai com o seu plano em mãos e, se quiser, já pode sair tratada no mesmo dia. Qual horário fica melhor, [dia A] ou [dia B]?' },
-      { nome: 'Valor', base: 'Dixon e Toman: mostrar o que ela recebe', mensagem: '[Nome], a consulta é o momento em que a Dra. estuda o seu rosto com calma e monta o plano com você. Ela é um atendimento à parte do tratamento. O que você mais quer entender nesse dia?' },
+      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], se você fizer o tratamento completo que a Dra. montar, o valor da consulta entra nele. Em procedimento avulso, ela é um atendimento à parte. Qual horário fica melhor, [dia A] ou [dia B]?' },
+      { nome: 'Valor', base: 'Dixon e Toman: mostrar o que ela recebe', mensagem: '[Nome], a consulta é o momento em que a Dra. estuda o seu rosto com calma e monta o plano com você. Se você seguir o plano completo, o valor dela entra no tratamento. O que você mais quer entender nesse dia?' },
     ],
     recomendada: 0,
     porque: 'Uma resposta curta e sem rodeio passa segurança. Emendar com dois horários leva a conversa para a decisão.',
-    nao_diga: ['"Vira crédito"', '"Depois a gente desconta"', '"É só uma taxa"'],
+    nao_diga: ['"Abate de qualquer procedimento"', '"Vira crédito para o que você quiser"', '"É só uma taxa"'],
     proximo_passo: 'Promessa antiga de abatimento, feita antes de 19/11, é honrada. Nesse caso avise a Dra. Kamila.',
   },
   {
     id: 'promocao', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Tem desconto ou promoção?',
     falas: ['desconto', 'promocao', 'promoção', 'black friday', 'condicao especial', 'condição especial'],
-    conduta: 'Explique com delicadeza que o plano é individual e volte para o que ela quer cuidar.',
+    conduta: 'O plano não entra em campanha, mas existem condições, e você mesma passa: 8% à vista ou até 12x no cartão. Depois volte para o que ela quer cuidar.',
     abordagens: [
-      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], aqui cada plano é pensado só para você, a partir do que a Dra. vê no seu rosto, por isso ele não entra em campanhas. O que você gostaria de ver de diferente no espelho?' },
+      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], aqui cada plano é pensado só para você, por isso ele não entra em campanhas. À vista você tem 8% de desconto, ou pode dividir em até 12x no cartão. O que você gostaria de ver de diferente no espelho?' },
       { nome: 'Valor', base: 'SPIN: benefício dito por ela', mensagem: '[Nome], o plano da Dra. pode ser feito por etapas, no ritmo que você escolher. Me conta: o que você gostaria de cuidar primeiro?' },
     ],
     recomendada: 0,
-    porque: 'Falar do cuidado individual responde sem soar como um não. A pergunta logo depois devolve a conversa para o que ela quer.',
-    nao_diga: ['"A KF não trabalha com promoção" (seco demais)', '"Vou ver se consigo um desconto"', '"Essa semana tem uma condição especial" (se não for real)', 'Qualquer porcentagem de desconto'],
-    proximo_passo: 'Desconto ou exceção só com a Dra. Kamila ou a Deise. Não prometa nada antes de elas autorizarem.',
+    porque: 'Falar do cuidado individual e já passar as condições responde sem soar como um não. A pergunta logo depois devolve a conversa para o que ela quer.',
+    nao_diga: ['"A KF não trabalha com promoção" (seco demais)', '"Vou ver com a doutora"', '"12x sem juros"', '"Essa semana tem uma condição especial" (se não for real)', 'Desconto acima de 8% ou mais de 12 parcelas'],
+    proximo_passo: 'As condições (8% à vista, até 12x no cartão) você mesma passa, sem levar para a Dra.',
   },
 
   // ---------- Decisão ----------
@@ -282,7 +283,7 @@ window.OBJECOES = [
     recomendada: 1,
     porque: 'Ela já gostou do plano. Começar pela prioridade dela torna a decisão menor e mais fácil.',
     nao_diga: ['Um valor diferente do plano que a Dra. montou', '"Faço um desconto se fechar hoje"', '"12x sem juros"'],
-    proximo_passo: 'Desconto ou exceção só com a Dra. Kamila ou a Deise. Registre a prioridade dela no Kommo.',
+    proximo_passo: 'As condições (8% à vista, até 12x no cartão) você mesma passa, sem levar para a Dra. Registre a prioridade dela no Kommo.',
   },
   {
     id: 'pos', tema: 'Pacientes da casa', quem: 'Deise', titulo: 'Queixa no pós (inchaço, dor)',
