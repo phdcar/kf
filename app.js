@@ -20,8 +20,11 @@ const MOTIVOS = ['Pediu um tempo', 'Aguarda a paciente', 'Sem resposta', 'Sem ho
 const MOTIVOS_MANDAR = {
   deise: ['Já é paciente da casa', 'É retorno ou recorrência', 'Quer remarcar no Faccia', 'Assunto de saldo ou pagamento'],
   renata: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta'],
+  isis: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta'],
 };
-const PAPEL_EQUIPE = { renata: 'A Renata cuida dos leads (quem ainda não veio à clínica).', deise: 'A Deise cuida dos pacientes da casa: retorno, recorrência, rechamada e resgate.' };
+// Leads (Carlos, 15/12): a Isis tem a mesma posição da Renata no atendimento, então recebe as mesmas listas e quadros.
+const LEADS = ['renata', 'isis'];
+const PAPEL_EQUIPE = { renata: 'A Renata cuida dos leads (quem ainda não veio à clínica).', isis: 'A Isis cuida dos leads (quem ainda não veio à clínica), como a Renata.', deise: 'A Deise cuida dos pacientes da casa: retorno, recorrência, rechamada e resgate.' };
 const MOTIVOS_CASA = ['Pediu um tempo', 'Sem resposta', 'Sem horário na agenda', 'Ainda não é a hora', 'Aguarda a Dra. Kamila'];
 const PEDIU_TEMPO = /(pediu|preciso|precisa|quer) (de )?(um )?tempo|vou pensar|vai pensar|entr[ao] em contato|te (aviso|chamo|retorno)|mais (pra|para) frente|o mais breve/i;
 const VOLTAS = [[1, 'Amanhã'], [2, 'Em 2 dias'], [7, 'Em 1 semana']];
@@ -570,7 +573,7 @@ async function ajustar(id) {
 // A Renata manda para a Deise e a Deise para a Renata. Só tarefa aberta; o porquê é obrigatório. O cartão sai daqui e
 // entra na lista de quem recebe, com quem mandou, a hora e o porquê; fica no histórico da paciente. Nada muda no Kommo
 // nem na agenda do Faccia.
-const EQUIPE = ['renata', 'deise'];
+const EQUIPE = ['renata', 'deise', 'isis'];
 const destinos = p => EQUIPE.filter(x => x !== p.id);
 // ícone de troca entre listas, no traço dos outros ícones da página (1,8)
 const TROCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>';
@@ -952,7 +955,7 @@ function blocoAlertas(p) {
 }
 
 // ---------- panorama: pendências do Kommo (há quanto tempo) e agenda dos próximos dias ----------
-const QUEM = { renata: 'Renata', deise: 'Deise', carlos: 'Carlos' };
+const QUEM = { renata: 'Renata', deise: 'Deise', isis: 'Isis', carlos: 'Carlos' };
 function linhaPend(t, comDono) {
   const esq = t.atraso > 0 ? `<span class="idade${t.atraso >= 7 ? ' velha' : t.atraso >= 2 ? ' media' : ''}">${t.atraso} dia${t.atraso > 1 ? 's' : ''}</span>` : t.atraso === 0 ? `<time>${t.prazo ? hora(t.prazo) : 'hoje'}</time>` : `<time>${t.dia ? diaSemana(t.dia) + ' ' + dataCurta(t.dia) : '—'}</time>`;
   const nome = t.lead ? `<a class="nk" href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.lead.nome)}</a>` : esc(t.texto);
@@ -1112,10 +1115,10 @@ function quadrosEquipe(p) {
       rows: [...vt.map(x => ({ n: x.n || '—', h: `volta ${diaSemana(x.volta)}`, c: 'l', at: 'data-qa="vem"' })), ...sem.map(t => linhaT(t, 'vem')), ...fut.map(linhaPendQ)],
       vazio: 'Nada combinado para os próximos dias',
       html: () => blocoVoltam(vt, comDono) + secao(p, gSem, ts) + blocoKommo(fut, 'No Kommo, próximos 7 dias', 'Tarefas com prazo marcado no Kommo.', comDono) + (agFut.length ? `<section><h2>Agenda dos próximos dias<span class="cont">Faccia</span></h2>${[...new Set(agFut.map(a => a.dia))].slice(0, 5).map(d => `<h4 class="dia">${diaSemana(d)}, ${dataCurta(d)}</h4><div class="agenda">${agFut.filter(a => a.dia === d).map(linhaAg).join('')}</div>`).join('')}</section>` : '') || vazioQ('Nada combinado para os próximos dias.') },
-    ...(p.id === 'renata' && CAD ? [quadroCad()] : [])
+    ...(LEADS.includes(p.id) && CAD ? [quadroCad()] : [])
   ];
 }
-// Como conduzir o lead (Carlos, 14/12): quadro fixo da Renata com as regras da skill cadencias-kf (cadencia.js).
+// Como conduzir o lead (Carlos, 14/12): quadro fixo da Renata e da Isis com as regras da skill cadencias-kf (cadencia.js).
 const CAD = window.CADENCIA || null;
 function quadroCad() {
   return { k: 'cad', l: 'Como conduzir', t: 'Como conduzir o lead', n: CAD.regras.length, st: 'neu',
