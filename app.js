@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 49;
+const VERSAO = 50;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1074,7 +1074,7 @@ const acharEsp = k => (F?.sinais ? [...(F.sinais.aguardando || []), ...(F.sinais
 function blocoSemPasso(p) {
   const sp = sinaisDe(p, 'semPasso'), comDono = p.papel === 'dono';
   if (!sp.length) return '';
-  return `<details class="mais" data-det="sempasso"${abertos.has('sempasso') ? ' open' : ''}><summary><span><b>Sem próximo passo · ${sp.length}</b><small>Leads abertos no Kommo sem nenhuma tarefa marcada</small></span><span class="chev">›</span></summary><div class="mais-c">${sp.slice(0, 40).map(x => `<div class="pz"><div class="pz-r"><div><div class="pz-n"><b>${linkLead(x)}</b>${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${esc(x.etapa)}</div></div></div></div>`).join('')}${sp.length > 40 ? `<p class="nota-f">E mais ${sp.length - 40} no Kommo.</p>` : ''}</div></details>`;
+  return `<details class="mais" data-det="sempasso"${abertos.has('sempasso') ? ' open' : ''}><summary><span><b>Sem próximo passo · ${sp.length}</b><small>Leads abertos no Kommo sem nenhuma tarefa marcada</small></span><span class="chev">›</span></summary><div class="mais-c">${sp.slice(0, 40).map(x => `<div class="sp-row"><b class="sp-n">${linkLead(x)}</b><span class="sp-e">${esc(x.etapa)}${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</span></div>`).join('')}${sp.length > 40 ? `<p class="nota-f">E mais ${sp.length - 40} no Kommo.</p>` : ''}</div></details>`;
 }
 function blocoKommo(itens, titulo, nota, comDono) {
   if (!itens.length) return '';
@@ -1524,7 +1524,9 @@ function arrumarNomes(f) {
   if (!f) return f;
   for (const a of f.agenda?.itens || f.agenda?.consultas || []) if (a && a.p && a.p !== 'Reserva') a.p = nomeBonito(a.p);
   for (const t of f.pendencias?.itens || []) if (t.lead?.nome) t.lead.nome = nomeBonito(t.lead.nome);
-  for (const k of ['semRetorno', 'aguardando', 'semPasso']) for (const x of f.sinais?.[k] || []) if (x.nome && x.nome !== 'Contato sem nome') x.nome = nomeBonito(x.nome);
+  for (const k of ['semRetorno', 'aguardando', 'semPasso']) for (const x of f.sinais?.[k] || []) if (x.nome && x.nome !== 'Contato sem nome') x.nome = nomeBonito(x.nome.replace(/^autolead:\s*/i, ''));
+  // v50 (Carlos 15/12): o mesmo lead aparecia duas vezes na lista "Sem próximo passo"; some a repetição
+  if (f.sinais?.semPasso) { const vistos = new Set(); f.sinais.semPasso = f.sinais.semPasso.filter(x => { const c = x.id ?? `${x.nome}|${x.etapa}`; if (vistos.has(c)) return false; vistos.add(c); return true; }); }
   return f;
 }
 async function carregarFontes() {
