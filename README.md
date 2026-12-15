@@ -107,7 +107,7 @@ exigem a chave pessoal; o banco guarda apenas o hash da chave. Link vazado: troc
   As mensagens `m` dos leads da Renata seguem a skill cadencias-kf: responder ao que ela disse, uma pergunta aberta,
   dois horários concretos quando ela já mostrou interesse, vaga reservada com o Pix e sempre terminar em pergunta.
 - `tarefas.levar_pendentes(de, para)`: o que ficou aberto ou adiado vira "Atrasadas de ontem" (só equipe).
-- `tarefas.nova_chave('renata'|'deise'|'carlos')`: gera chave nova e invalida o link antigo.
+- `tarefas.nova_chave('isis'|'renata'|'deise'|'carlos')`: gera chave nova e invalida o link antigo.
 
 ## Função no servidor (`supabase/functions/kf-tarefas`)
 Edge Function com "Verify JWT" desligado; confere a chave pessoal no banco (`tarefas_srv_quem`). Lê Faccia
@@ -124,3 +124,5 @@ Edge Function com "Verify JWT" desligado; confere a chave pessoal no banco (`tar
   - **Uma por vez** (no cartão Próxima): mostra uma tarefa por vez, na ordem da lista, com Anterior e Próxima e
     "‹ Lista" para voltar. Feito ou Adiar passa para a próxima sozinho.
   - Adiar, Mudar, Desfazer, "por que mudou" e o histórico da paciente abrem numa **gaveta lateral** por cima da lista.
+
+- **Aba da Isis** (Carlos, 15/12): mesmas funções da Renata (leads, respostas, como conduzir o lead, mandar e receber pacientes). Ela tem a mesma posição no atendimento de leads. Para ativar: aplicar `supabase/migracao-isis.sql` e gerar o link com `tarefas.nova_chave('isis')`, enviado só ao Carlos. A Daisy (responsável pelo atendimento no Kommo) não é a Deise.

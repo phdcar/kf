@@ -170,7 +170,7 @@ async function pendencias() {
     const l = t.entity_type === 'leads' ? leads.get(t.entity_id) : null;
     const f = l ? funis.get(l.pipeline_id) : null;
     const resp = (l?.custom_fields_values || []).find((c: any) => /respons[áa]vel atendimento/i.test(c.field_name || ''))?.values?.[0]?.value || '';
-    const dono = /deise/i.test(resp) ? 'deise' : /renata/i.test(resp) ? 'renata' : f ? DONO_FUNIL(f.nome) : 'carlos';
+    const dono = /deise/i.test(resp) ? 'deise' : /renata/i.test(resp) ? 'renata' : /isis/i.test(resp) ? 'isis' : f ? DONO_FUNIL(f.nome) : 'carlos';
     const prazo = (t.complete_till || 0) * 1000;
     const atraso = prazo && prazo < agora ? Math.floor((Date.parse(ymd(agora)) - Date.parse(ymd(prazo))) / 864e5) : -1;
     return {
@@ -254,7 +254,7 @@ async function sinais() {
   const info = (l: any) => {
     const f = funis.get(l.pipeline_id);
     const resp = (l.custom_fields_values || []).find((c: any) => /respons[áa]vel atendimento/i.test(c.field_name || ''))?.values?.[0]?.value || '';
-    const dono = /deise/i.test(resp) ? 'deise' : /renata/i.test(resp) ? 'renata' : f ? DONO_FUNIL(f.nome) : 'carlos';
+    const dono = /deise/i.test(resp) ? 'deise' : /renata/i.test(resp) ? 'renata' : /isis/i.test(resp) ? 'isis' : f ? DONO_FUNIL(f.nome) : 'carlos';
     const n = String(l.name || '').trim(), cn = nomeContato.get(contatoDe(l));
     const nome = nomeBonito((!n || /^(autolead: )?lead #/i.test(n) || /^#\d+$/.test(n)) && cn ? cn : n) || `Lead ${l.id}`;
     return { id: l.id, nome, etapa: f?.etapas.get(l.status_id) || '', dono, fechado: l.status_id === 142 || l.status_id === 143 };
@@ -356,15 +356,15 @@ async function feitoSozinho(ev: any[]) {
 }
 
 // ---------- Pergunte à IA ----------
-const REGRAS = `Você é o assistente de conduta da Clínica KF (harmonização facial, Dra. Kamila Figueiredo, Horto Florestal, Salvador; clínica premium). Quem pergunta é da equipe: Renata (comercial: leads que nunca fecharam nada) ou Deise (recepção e gerente: quem já fez qualquer procedimento, orçamentos, pós e financeiro), ou o Carlos (dono).
+const REGRAS = `Você é o assistente de conduta da Clínica KF (harmonização facial, Dra. Kamila Figueiredo, Horto Florestal, Salvador; clínica premium). Quem pergunta é da equipe: Renata ou Isis (comercial: leads que nunca fecharam nada) ou Deise (recepção e gerente: quem já fez qualquer procedimento, orçamentos, pós e financeiro), ou o Carlos (dono).
 REGRAS QUE NUNCA SE QUEBRAM:
 - Valor de tratamento pode ir por mensagem, nesta ordem: (1) explicar com clareza tudo o que a consulta com a Dra. Kamila entrega (1h30, análise completa do rosto, fotos, plano feito para ela); (2) passar uma faixa de investimento para ela ter noção, dizendo que varia muito de um rosto para outro (quem imagina pouco pode precisar de mais, e o contrário); (3) deixar claro, com elegância, que só a Dra. Kamila dá a palavra final. O objetivo é a própria paciente concluir que sem a consulta não adianta. Nunca valor fechado nem valor antes de explicar a consulta. Não invente valores: use [valor menor] e [valor maior]. A consulta é R$ 300, paga antes de agendar.
 - A consulta (R$ 300) entra no tratamento completo que a Dra. montar; em procedimento avulso ela não abate, é um atendimento à parte. Nunca usar a palavra "taxa". Desconto a equipe passa sozinha, sem levar para a Dra.: 8% à vista ou até 12x no cartão. Nunca dizer "vou ver com a doutora". Não prometer "12x sem juros".
 - Nunca falar mal de outra clínica ou profissional.
 - Sintoma, dor, inchaço, roxo ou qualquer queixa no pós: não orientar clinicamente; acolher, avisar a Dra. Angélica ou a Dra. Kamila e dar prazo de retorno no mesmo dia. Quem recebeu a queixa é dona dela até resolver.
 - Reclamação: ouvir, mostrar empatia, pedir desculpas, dizer o que vai ser feito e até quando.
-- Paciente da casa (já fez algum procedimento) que aparece para a Renata: agradecer e passar para a Deise.
-- A agenda do Faccia só é mexida pela Dra. Kamila, pela Renata ou pela Deise. Sugira, não mova.
+- Paciente da casa (já fez algum procedimento) que aparece para a Renata ou a Isis: agradecer e passar para a Deise.
+- A agenda do Faccia só é mexida pela Dra. Kamila, pela Renata, pela Isis ou pela Deise. Sugira, não mova.
 - Nunca fale de remuneração, bônus ou metas da equipe.
 JEITO DE ESCREVER A MENSAGEM:
 - Começa com o primeiro nome da paciente e um gancho pessoal (a pré-visualização do WhatsApp mostra uns 70 caracteres). Nunca começar com "Bom dia, aqui é a Renata".
