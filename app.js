@@ -891,7 +891,11 @@ function blocoEncerrar(p, ts) {
 // sinais do Kommo (só metadados): respondeu e ninguém retornou em 2h; lead sem próximo passo
 // Etapas de estoque/cadência (resgate, CTT, base, inativo...) não contam como "sem próximo passo": só as de negociação ativa.
 const ETAPA_POOL = /^(resgate.*|ctt\s*\d*|inativo|ativo|base|alunos|empresas|contatos internos|ultima chance|última chance|negocia[cç][aã]o futura|paciente modelo)$/i;
-const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); return p.papel === 'dono' ? it : it.filter(t => t.dono === p.id); };
+// Quem já tem consulta marcada não espera resposta (Carlos, 14/12): sai da fila com consulta futura no Faccia (marcada ou confirmada) ou etapa "agendada" no Kommo. Venda ganha, sozinha, não tira.
+const consultaFutura = x => { const agora = Date.now(); return (F?.agenda?.itens || []).some(a => a.p && a.p !== 'Reserva' && ['marcada', 'confirmada'].includes(a.st) && a.t > agora && mesmoNome(a.p, x.nome)); };
+const agendadaNoKommo = x => { const e = String(x.etapa || ''); return /agendad/i.test(e) && !/n[aã]o\s+agendad/i.test(e); };
+const esperaDeVerdade = x => !agendadaNoKommo(x) && !consultaFutura(x);
+const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); if (k === 'aguardando' || k === 'semRetorno') it = it.filter(esperaDeVerdade); return p.papel === 'dono' ? it : it.filter(t => t.dono === p.id); };
 const linkLead = x => x.id ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome);
 // ---------- responder agora (Carlos, 10/12: "entrou lead, tem que estar vivo") ----------
 // Quem mandou mensagem no Kommo e ainda não teve resposta, do mais recente ao mais antigo. Atualiza a cada 2 minutos.
