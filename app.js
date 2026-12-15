@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 48;
+const VERSAO = 49;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1181,7 +1181,7 @@ function quadroHTML(q) {
   const n = q.n === '…' ? '…' : q.st === 'ok' && !q.n ? '✓' : q.n;
   const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
   const onda = q.k === 'esp' && (q.st === 'red' || q.st === 'amb') ? `<i class="qonda${q.st === 'amb' ? ' onda-amb' : ''}" aria-hidden="true"></i>` : '';
-  return `<div class="q glass q-${q.st}" data-q="${q.k}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(q.vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
+  return `<div class="q glass q-${q.st}${q.k === 'radar' ? ' q-radar' : ''}${q.k === 'hoje' ? ' q-hoje' : ''}" data-q="${q.k}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(q.vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
 }
 // pulso do dia: quantas feitas e a linha do dia (8h às 19h) com cada coisa marcada no lugar em que aconteceu
 function pulso(p, texto) {
