@@ -658,6 +658,9 @@ p.ag-dia{color:var(--soft)}
 /* gaveta lateral (item 5): por cima da lista, sem trocar de tela */
 .gaveta{position:fixed;top:0;right:0;bottom:0;z-index:21;width:min(460px,calc(100vw - 28px));background:var(--elev);border-radius:22px 0 0 22px;padding:calc(14px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:-12px 0 40px rgb(0 0 0/.18);transform:translateX(104%);transition:transform .3s cubic-bezier(.2,.8,.2,1);overflow-y:auto;overscroll-behavior:contain}
 .gaveta.on{transform:none}
+/* painel "Por que mudou" (v51, Carlos 15/12): a rolagem é do conteúdo, dentro da caixa arredondada; a barra não sai da curva de baixo */
+#gav{overflow:hidden;padding:0}
+#gav>.gv{box-sizing:border-box;height:100%;overflow-y:auto;overscroll-behavior:contain;padding:calc(14px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px))}
 .gaveta>.fh,.gv>.fh{position:sticky;top:calc(-14px - env(safe-area-inset-top,0px));z-index:1;margin:calc(-14px - env(safe-area-inset-top,0px)) -20px 0;padding:calc(14px + env(safe-area-inset-top,0px)) 20px 10px;background:var(--elev)}
 #hist{z-index:22}
 .gv{border-top:0}
