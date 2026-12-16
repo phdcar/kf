@@ -96,8 +96,9 @@ exigem a chave pessoal; o banco guarda apenas o hash da chave. Link vazado: troc
 `supabase/schema.sql` (pode rodar de novo sem erro). Funções para o Claude, fora da página:
 
 - `tarefas.gravar_plano(jsonb)`: grava o plano do dia; rodar de novo atualiza sem apagar o que já foi marcado.
-  Formato: `{"data":"AAAA-MM-DD","pessoas":{"renata":{"titulo","sub","dica":{t,no,yes},"alertas":[{n,x,c}],
+  Formato: `{"data":"AAAA-MM-DD","pessoas":{"renata":{"titulo","sub","dica":{t,no,yes},"alertas":[{n,x,c,k?}],
   "grupos":[{"id","l","c","d","obrigatoria":bool,"it":[{"k","n","x","s","m","se","w","h","tags","i","nt"}]}]}}}`.
+  Um alerta com `"k"` (chave de uma tarefa do plano) sai de "Em alerta" sozinho quando essa tarefa é feita.
   O grupo com `"obrigatoria": true` vai para a faixa "Antes de encerrar o dia". Cores: red, lil, amb, grn, brn.
   Leads da Renata podem levar `"lead"` (#id do Kommo), `"obj"` (id de uma objeção de `objecoes.js`) e `"nota"`:
   `{"origem":"bio"|"patrocinado"|"indicacao"|"","interesse":0-40,"interesse_porque","ultima":"ISO da última mensagem dela",

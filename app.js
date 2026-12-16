@@ -941,8 +941,11 @@ function avisosFaccia() {
   }
   return out;
 }
+// alerta do plano com "k" (chave de uma tarefa do plano): sai sozinho quando essa tarefa é feita (16/12).
+// Assim a pendência resolvida some da lista sem regravar o plano do dia.
+const alertaResolvido = (p, a) => !!a.k && (p.tarefas || []).some(x => x.k === a.k && x.estado === 'feita');
 function alertasDe(p) {
-  const al = [...(p.plano?.alertas || [])];
+  const al = (p.plano?.alertas || []).filter(a => !alertaResolvido(p, a));
   if (CONFIRMA.includes(p.id) || p.papel === 'dono') al.push(...avisosFaccia());
   // quem espera resposta tem bloco próprio, ao vivo ("Responder agora")
   const velhas = pendDe(p).filter(t => t.atraso >= 3 && !t.antiga).sort((a, b) => b.atraso - a.atraso);
