@@ -298,6 +298,8 @@ function agendaDia(dia) {
 // no histórico: o que o Faccia mostra dela (próximos 7 dias) e os dados da casa vindos do plano
 const tokens = n => normTxt(String(n || '').replace(/\s*\(.*?\)\s*/g, ' ')).split(/\s+/).filter(x => x.length > 1 && !['da', 'de', 'do', 'das', 'dos'].includes(x));
 const mesmoNome = (a, b) => { const x = tokens(a), y = tokens(b); if (!x.length || !y.length) return false; const [m, M] = x.length <= y.length ? [x, y] : [y, x]; return m.every(w => M.includes(w)); };
+// mesma pessoa (Carlos, 16/12): nome completo igual, depois de normalizar; "Maria" não é "Maria Souza"
+const mesmaPessoa = (a, b) => { const x = tokens(a).join(' '), y = tokens(b).join(' '); return !!x && x === y; };
 function facciaDe(n) {
   if (!ehPaciente(n)) return '';
   let h = '';
@@ -892,7 +894,7 @@ function blocoEncerrar(p, ts) {
 // Etapas de estoque/cadência (resgate, CTT, base, inativo...) não contam como "sem próximo passo": só as de negociação ativa.
 const ETAPA_POOL = /^(resgate.*|ctt\s*\d*|inativo|ativo|base|alunos|empresas|contatos internos|ultima chance|última chance|negocia[cç][aã]o futura|paciente modelo)$/i;
 // Quem já tem consulta marcada não espera resposta (Carlos, 14/12): sai da fila com consulta futura no Faccia (marcada ou confirmada) ou etapa "agendada" no Kommo. Venda ganha, sozinha, não tira.
-const consultaFutura = x => { const agora = Date.now(); return (F?.agenda?.itens || []).some(a => a.p && a.p !== 'Reserva' && ['marcada', 'confirmada'].includes(a.st) && a.t > agora && mesmoNome(a.p, x.nome)); };
+const consultaFutura = x => { const agora = Date.now(); return (F?.agenda?.itens || []).some(a => a.p && a.p !== 'Reserva' && ['marcada', 'confirmada'].includes(a.st) && a.ini > agora && mesmaPessoa(a.p, x.nome)); };
 const agendadaNoKommo = x => { const e = String(x.etapa || ''); return /agendad/i.test(e) && !/n[aã]o\s+agendad/i.test(e); };
 const esperaDeVerdade = x => !agendadaNoKommo(x) && !consultaFutura(x);
 const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); if (k === 'aguardando' || k === 'semRetorno') it = it.filter(esperaDeVerdade); return p.papel === 'dono' ? it : it.filter(t => t.dono === p.id); };
