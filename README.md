@@ -108,7 +108,7 @@ exigem a chave pessoal; o banco guarda apenas o hash da chave. Link vazado: troc
   As mensagens `m` dos leads da Renata seguem a skill cadencias-kf: responder ao que ela disse, uma pergunta aberta,
   dois horários concretos quando ela já mostrou interesse, vaga reservada com o Pix e sempre terminar em pergunta.
 - `tarefas.levar_pendentes(de, para)`: o que ficou aberto ou adiado vira "Atrasadas de ontem" (só equipe).
-- `tarefas.nova_chave('isis'|'daisy'|'renata'|'deise'|'carlos')`: gera chave nova e invalida o link antigo.
+- `tarefas.nova_chave('isis'|'renata'|'deise'|'carlos')`: gera chave nova e invalida o link antigo.
 
 ## Função no servidor (`supabase/functions/kf-tarefas`)
 Edge Function com "Verify JWT" desligado; confere a chave pessoal no banco (`tarefas_srv_quem`). Lê Faccia
@@ -127,4 +127,3 @@ Edge Function com "Verify JWT" desligado; confere a chave pessoal no banco (`tar
   - Adiar, Mudar, Desfazer, "por que mudou" e o histórico da paciente abrem numa **gaveta lateral** por cima da lista.
 
 - **Aba da Isis** (Carlos, 15/12): mesmas funções da Renata (leads, respostas, como conduzir o lead, mandar e receber pacientes). Ela tem a mesma posição no atendimento de leads. Para ativar: aplicar `supabase/migracao-isis.sql` e gerar o link com `tarefas.nova_chave('isis')`, enviado só ao Carlos. A Daisy (responsável pelo atendimento no Kommo) não é a Deise.
-- **Aba da Daisy** (Carlos, 17/12): mesma configuração da Isis (leads, respostas, como conduzir o lead, mandar e receber pacientes). Para ativar: aplicar `supabase/migracao-daisy.sql`; a chave `tarefas.nova_chave('daisy')` só vai ao Carlos. Quem decide o dono no Kommo é o campo "Responsável pelo atendimento" (Daisy, Renata ou Isis); a regra do funil não mudou.
