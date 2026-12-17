@@ -133,6 +133,9 @@ async function kommo(path: string) {
 }
 // Leads (nunca fecharam nada) = Renata; pacientes da casa = Deise.
 const DONO_FUNIL = (nome: string) => /qualifica|resgate/i.test(nome) ? 'renata' : /atendimento|p[óo]s/i.test(nome) ? 'deise' : 'carlos';
+// Fila de leads (Renata e Isis): todo lead que entra aparece para as duas, além do responsável do Kommo (Carlos, 17/12).
+const FILA_LEADS = ['renata', 'isis'];
+const e_meu = (t: any, eu: any) => eu.papel === 'dono' || t.dono === eu.id || (FILA_LEADS.includes(t.dono) && FILA_LEADS.includes(eu.id));
 
 async function pendencias() {
   const agora = Date.now();
@@ -489,10 +492,10 @@ Deno.serve(async (req: Request) => {
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
       if (pe.status === 'fulfilled') {
         const v = pe.value as any;
-        out.pendencias = { ...v, itens: eu.papel === 'dono' ? v.itens : v.itens.filter((t: any) => t.dono === eu.id) };
+        out.pendencias = { ...v, itens: v.itens.filter((t: any) => e_meu(t, eu)) };
       } else out.pendenciasErro = 'Não consegui ler as pendências do Kommo agora.';
       if (si.status === 'fulfilled') {
-        const v = si.value as any, meu = (t: any) => eu.papel === 'dono' || t.dono === eu.id;
+        const v = si.value as any, meu = (t: any) => e_meu(t, eu);
         out.sinais = { semRetorno: (v.semRetorno || []).filter(meu), aguardando: (v.aguardando || []).filter(meu), semPasso: (v.semPasso || []).filter(meu), feitos: v.idade ? 0 : Number(v.feitos) || 0, em: v.em };
       } else console.error('kf-tarefas sinais', String((si.reason as Error)?.message || si.reason));
       return json(out);

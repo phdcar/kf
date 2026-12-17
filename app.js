@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 53;
+const VERSAO = 54;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -899,7 +899,9 @@ const ETAPA_POOL = /^(resgate.*|ctt\s*\d*|inativo|ativo|base|alunos|empresas|con
 const consultaFutura = x => { const agora = Date.now(); return (F?.agenda?.itens || []).some(a => a.p && a.p !== 'Reserva' && ['marcada', 'confirmada'].includes(a.st) && a.t > agora && mesmoNome(a.p, x.nome)); };
 const agendadaNoKommo = x => { const e = String(x.etapa || ''); return /agendad/i.test(e) && !/n[aã]o\s+agendad/i.test(e); };
 const esperaDeVerdade = x => !agendadaNoKommo(x) && !consultaFutura(x);
-const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); if (k === 'aguardando' || k === 'semRetorno') it = it.filter(esperaDeVerdade); return p.papel === 'dono' ? it : it.filter(t => t.dono === p.id); };
+// Fila de leads: Renata e Isis veem os leads que entram nas duas listas (regra do Carlos, 17/12).
+const minhaFila = (t, p) => p.papel === 'dono' || t.dono === p.id || (LEADS.includes(t.dono) && LEADS.includes(p.id));
+const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); if (k === 'aguardando' || k === 'semRetorno') it = it.filter(esperaDeVerdade); return p.papel === 'dono' ? it : it.filter(t => minhaFila(t, p)); };
 const linkLead = x => x.id ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome);
 // ---------- responder agora (Carlos, 10/12: "entrou lead, tem que estar vivo") ----------
 // Quem mandou mensagem no Kommo e ainda não teve resposta, do mais recente ao mais antigo. Atualiza a cada 2 minutos.
@@ -931,7 +933,7 @@ function blocoSinais(p) {
 }
 function pendDe(p) {
   const it = F?.pendencias?.itens || [];
-  return p.papel === 'dono' ? it : it.filter(t => t.dono === p.id);
+  return p.papel === 'dono' ? it : it.filter(t => minhaFila(t, p));
 }
 // ---------- avisos do Faccia de hoje (só leitura): sem pagamento e tipo que mudou ----------
 const hAg = a => a.h.replace(':00', 'h').replace(':', 'h');
