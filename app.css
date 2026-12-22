@@ -901,3 +901,4 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .modelo-k{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
 .modelo-n{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;font-size:14px}
 .pz-sep{margin:14px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
+.selo{display:inline-flex;align-items:center;min-height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft);font-size:12px;font-weight:600;white-space:nowrap}
