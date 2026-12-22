@@ -1473,9 +1473,10 @@ setInterval(() => { if (document.visibilityState === 'visible') desenharAviso();
 const PACB_MOSTRA = 9e3, PACB_CICLO = 10 * 6e4, PACB_TROCA = 4.5e3, PACB_PAUSA = 6e4 * 60;
 const PACB_FRASES = [
   n => `${n} está por aqui há {t}. Que tal um oi?`,
-  n => `${n} aguarda há {t}. Uma palavrinha e a conversa anda.`,
-  n => `${n} espera há {t}. Já tem alguém de olho nela?`,
-  n => `Por aqui, ${n} espera há {t}. Um oi cai bem agora.`,
+  n => `${n} aguarda há {t}. Um oi leve?`,
+  n => `${n} espera há {t}. Um oizinho?`,
+  n => `${n} está na sala há {t}. Que tal chamar?`,
+  n => `Boa chance: ${n} espera há {t}.`,
 ];
 let pacbUltimo = 0, pacbLista = [], pacbI = 0, pacbTimer = null, pacbTroca = null, pacbAnunciado = '', pacbFrase = 0;
 const pacbPausado = () => Number(localStorage.getItem('pacb-pausa') || 0) > Date.now();
@@ -1500,8 +1501,8 @@ function pacbMostrar(i) {
   const nome = nomeBonito(it.x.nome), frase = PACB_FRASES[pacbFrase % PACB_FRASES.length](esc(nome)).replace('{t}', esc(pacbTempo(it.m)));
   const chave = pacbLista.map(o => `${o.x.nome}|${pacbTempo(o.m)}`).join(';');
   el.setAttribute('aria-live', chave !== pacbAnunciado ? 'polite' : 'off'); pacbAnunciado = chave;
-  const pontos = pacbLista.length > 1 ? `<span class="pacb-p" aria-hidden="true">${pacbLista.map((_, k) => `<i class="${k === i % pacbLista.length ? 'on' : ''}"></i>`).join('')}</span>` : '';
-  el.innerHTML = `<div class="pacb-in"><button type="button" class="pacb-c" data-a="pacb-ver" aria-label="Ver ${esc(nome)} em Esperando"><span class="pacb-f" aria-hidden="true">🌷</span><span class="pacb-t">${frase}</span></button>${pontos}<button type="button" class="pacb-x" data-a="pacb-agora">Agora não</button></div>`;
+  const ficha = it.x.id ? ` data-hist="${esc(it.x.id)}" data-hn="${esc(nome)}" data-esp="${esc(chaveEsp(it.x))}"` : '';
+  el.innerHTML = `<div class="pacb-in"><button type="button" class="pacb-c" data-a="pacb-ver"${ficha} aria-label="Abrir a ficha de ${esc(nome)}"><span class="pacb-f" aria-hidden="true">🌷</span><span class="pacb-t">${frase}</span></button><button type="button" class="pacb-x" data-a="pacb-agora">Agora não</button></div>`;
   if (el.hidden) { el.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); } else el.classList.add('on');
 }
 function pacbVerificar() {
@@ -1514,6 +1515,7 @@ function pacbVerificar() {
   pacbTimer = setTimeout(pacbFechar, PACB_MOSTRA * (lista.length > 1 ? 1.5 : 1));
 }
 setInterval(pacbVerificar, 15 * 1000);
+document.addEventListener('click', e => { if (e.target.closest?.('.pacb-c')) pacbFechar(); }, true);
 
 function render() {
   const p = pessoa(aba);
@@ -1964,7 +1966,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn, !!hb.dataset.esp, hb.dataset.esp ? acharEsp(hb.dataset.esp) : null); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
-  if (a === 'pacb-ver') { // banner: abre a lista de Esperando, como o aviso de cima
+  if (a === 'pacb-ver') { // banner sem paciente com id: abre a lista de Esperando
     pacbFechar(); if (!$('hist').hidden) fecharHist();
     if (!['fazer', 'hoje'].includes(souDono() && aba === D.eu.id ? vistaC : vista)) { vista = 'fazer'; vistaC = 'hoje'; }
     abrirQuadro('esp');
