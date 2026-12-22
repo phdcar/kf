@@ -933,3 +933,12 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 @keyframes pacb-tulipa{0%{transform:rotate(0)}25%{transform:rotate(-14deg)}50%{transform:rotate(10deg)}72%{transform:rotate(-5deg)}100%{transform:rotate(0)}}
 @keyframes pacb-fala{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.pacb{transition:opacity .2s;transform:translate(-50%,0)}.pacb-f,.pacb-t{animation:none}}
+
+/* segurar para confirmar (v70): o preenchimento sobe da esquerda; o tempo está só no app.js (SEGURAR_MS) */
+.copy.segurar{position:relative;overflow:hidden;isolation:isolate;transition:transform .15s;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.copy.segurar .seg-f,.pacb-c .seg-f{position:absolute;inset:0;z-index:-1;background:rgba(255,255,255,.24);transform:scaleX(0);transform-origin:left center;pointer-events:none}
+.pacb-c{position:relative;isolation:isolate;overflow:hidden;border-radius:14px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:transform .15s}
+.pacb-c .seg-f{background:var(--lilbg)}
+.copy.segurar.segurando,.pacb-c.segurando{transform:scale(.98)}
+.copy.segurar:focus-visible,.pacb-c:focus-visible{outline:2px solid var(--lil);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.copy.segurar,.pacb-c{transition:none}}

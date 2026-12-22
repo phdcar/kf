@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 69;
+const VERSAO = 70;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -489,18 +489,20 @@ function desenharGanchos() {
   } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que ela já disse.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
   if (gch.esp && gch.esp.id) h += `<div class="acoes"><button type="button" class="segurar" id="gchja" aria-label="Falado: já conversamos com ela"><span class="seg-f" aria-hidden="true"></span><span class="seg-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span class="seg-n">Falado</span></span></button></div>`;
   el.innerHTML = h;
-  ligarSegurar($('gchja'));
+  ligarSegurar($('gchja'), marcarJaConversamos);
 }
-// "Falado" (Carlos, 22/12): a marcação só vale se a pessoa segurar até o fim (1 s). Soltar antes cancela;
-// no toque rápido o botão mostra "Segure". Mexer o dedo (rolagem) cancela. Teclado: Espaço ou Enter, segurado.
-function ligarSegurar(b) {
-  if (!b) return;
-  const DUR = 1000, MOVE = 10;
+// Segurar para confirmar (Carlos, 22/12): o que não tem volta (Falado, transferir, não concordar, abrir a ficha pelo banner)
+// só vale se a pessoa segurar até o fim. Soltar antes cancela; no toque rápido o botão mostra "Segure" (ou avisa, se houver
+// aoTocar). Mexer o dedo (rolagem) cancela. Teclado: Espaço ou Enter, segurados. O tempo fica só aqui.
+const SEGURAR_MS = 1600;
+function ligarSegurar(b, fazer, aoTocar) {
+  if (!b || b._lig) return; b._lig = true;
+  const DUR = SEGURAR_MS, MOVE = 10;
   const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n');
+  const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n'), rot = n ? n.textContent : '';
   let t = null, feito = false, x0 = 0, y0 = 0;
   const pronto = () => { clearTimeout(t); t = null; b.classList.remove('segurando'); f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; };
-  const dica = () => { n.textContent = 'Segure'; clearTimeout(b._dica); b._dica = setTimeout(() => { n.textContent = 'Falado'; }, 1300); };
+  const dica = () => { if (aoTocar) return aoTocar(); n.textContent = 'Segure'; clearTimeout(b._dica); b._dica = setTimeout(() => { n.textContent = rot; }, 1300); };
   const comeca = (x, y) => {
     if (feito || t) return;
     x0 = x; y0 = y;
@@ -508,7 +510,7 @@ function ligarSegurar(b) {
     f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; void f.offsetWidth;
     f.style.transition = pausa ? 'none' : `transform ${DUR}ms linear`;
     f.style.transform = 'scaleX(1)';
-    t = setTimeout(() => { t = null; feito = true; b.classList.remove('segurando'); b.disabled = true; marcarJaConversamos(); }, DUR);
+    t = setTimeout(() => { t = null; feito = true; b.classList.remove('segurando'); b.disabled = true; fazer(); }, DUR);
   };
   const solta = () => { if (feito || !t) return; pronto(); dica(); };
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
@@ -520,6 +522,10 @@ function ligarSegurar(b) {
   b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); comeca(0, 0); } });
   b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); solta(); } });
   b.addEventListener('blur', () => { if (!feito) pronto(); });
+}
+// botões de envio que pedem segurar (data-seg="sub"): o segurar envia o formulário
+function ligarSegurarTodos() {
+  document.querySelectorAll('button.segurar[data-seg="sub"]').forEach(b => ligarSegurar(b, () => b.form?.requestSubmit(b)));
 }
 function linhaTempo(l) {
   if (!l.length) return '<p class="vazio-p">Nada registrado no plano do dia para ela nos últimos 90 dias.</p>';
@@ -638,7 +644,7 @@ function formMandar(t, p) {
   h += `<label for="mandp">Por quê? (obrigatório)</label><div class="campo"><input id="mandp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="${para === 'deise' ? 'Ex.: já é paciente, quer marcar o retorno' : 'Ex.: é lead novo, nunca veio à clínica'}" value="${esc(mandPorque)}">${MIC('mandp')}</div>`;
   h += `<div class="rapidos">${(MOTIVOS_MANDAR[para] || []).map(m => `<button type="button" class="mq${mandPorque === m ? ' on' : ''}" data-mandmot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
   h += `<p class="nota-f">Sai da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(QUEM[p.id] || p.nome)} e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o porquê. Fica no histórico da paciente. A agenda do Faccia e o Kommo não mudam.</p>`;
-  return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Transferir para a ${esc(QUEM[para])}</button><button class="link" type="button" data-a="mandar-cancelar">Cancelar</button></div></form>`;
+  return h + `<div class="acoes"><button class="copy segurar" data-seg="sub" type="submit"${ok ? '' : ' disabled'}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Transferir para a ${esc(QUEM[para])}</span></button><button class="link" type="button" data-a="mandar-cancelar">Cancelar</button></div></form>`;
 }
 async function mandarItem(id) {
   const [t, p] = acharV(id); const raw = p?.tarefas.find(x => x.id === id);
@@ -688,7 +694,7 @@ function itemFila(a) {
   const nao = reprovando === a.id;
   const ok = reprPorque.trim().length >= 5;
   return `<div class="av" data-aj="${a.id}"><div><span class="tp">${TIPO_FILA(a)}${a.regra && !REGRA_MODO.includes(a.regra) ? ` · ${esc(a.regra)}` : ''}</span><b>${a.lead ? nomeK(a.n || '', a.lead) : esc(a.n || '')}</b><span>${esc(a.quem)}, ${quando}${a.x ? ` · ${esc(a.x)}` : ''}</span>${corpoFila(a)}<span class="mot">Por quê: ${esc(a.porque)}</span></div>${nao
-    ? `<form class="mudarf naof"><label for="naop">Por que não? (ela vai ver no cartão)</label><div class="campo"><input id="naop" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: não mande valor por mensagem, chame para avaliação" value="${esc(reprPorque)}">${MIC('naop')}</div><div class="rapidos">${MOTIVOS_NAO.map(m => `<button type="button" class="mq${reprPorque === m ? ' on' : ''}" data-nmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Não concordo</button><button class="link" type="button" data-a="nao-cancelar">Cancelar</button></div></form>`
+    ? `<form class="mudarf naof"><label for="naop">Por que não? (ela vai ver no cartão)</label><div class="campo"><input id="naop" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: não mande valor por mensagem, chame para avaliação" value="${esc(reprPorque)}">${MIC('naop')}</div><div class="rapidos">${MOTIVOS_NAO.map(m => `<button type="button" class="mq${reprPorque === m ? ' on' : ''}" data-nmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy segurar" data-seg="sub" type="submit"${ok ? '' : ' disabled'}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Não concordo</span></button><button class="link" type="button" data-a="nao-cancelar">Cancelar</button></div></form>`
     : `<div class="acoes"><button class="link grn" data-aval="ok">Concordo</button><button class="link" data-aval="nao">Não concordo</button></div>`}</div>`;
 }
 function filaCarlos() {
@@ -1478,6 +1484,7 @@ const PACB_FRASES = [
   n => `Tem recado de ${n} há {t}. Vamos lá?`,
 ];
 let pacbUltimo = 0, pacbLista = [], pacbI = 0, pacbTimer = null, pacbTroca = null, pacbAnunciado = '', pacbFrase = 0;
+function pacbAbrirFicha(it) { pacbFechar(); if (!$('hist').hidden) fecharHist(); if (it.x.id) abrirHist(it.x.id, nomeBonito(it.x.nome), true, it.x); else { if (!['fazer', 'hoje'].includes(souDono() && aba === D.eu.id ? vistaC : vista)) { vista = 'fazer'; vistaC = 'hoje'; } abrirQuadro('esp'); } }
 const pacbPausado = () => Number(localStorage.getItem('pacb-pausa') || 0) > Date.now();
 const pacbTempo = m => m < 60 ? `${Math.max(1, m)} min` : `${Math.floor(m / 60)} ${Math.floor(m / 60) === 1 ? 'hora' : 'horas'}`;
 function pacbItens() {
@@ -1491,6 +1498,7 @@ function pacbOcupado() {
     (ativo && (/^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName) || ativo.isContentEditable)) || document.visibilityState !== 'visible';
 }
 function pacbFechar() {
+  if (document.querySelector('.pacb-c.segurando')) { clearTimeout(pacbTimer); pacbTimer = setTimeout(pacbFechar, 700); return; } // quem segura não perde o aviso
   clearInterval(pacbTroca); clearTimeout(pacbTimer); pacbTroca = pacbTimer = null;
   const el = $('pacb'); if (!el || el.hidden) return;
   el.classList.remove('on'); setTimeout(() => { if (!el.classList.contains('on')) el.hidden = true; }, 380);
@@ -1500,8 +1508,8 @@ function pacbMostrar(i) {
   const nome = nomeBonito(it.x.nome), frase = PACB_FRASES[pacbFrase % PACB_FRASES.length](esc(nome)).replace('{t}', esc(pacbTempo(it.m)));
   const chave = pacbLista.map(o => `${o.x.nome}|${pacbTempo(o.m)}`).join(';');
   el.setAttribute('aria-live', chave !== pacbAnunciado ? 'polite' : 'off'); pacbAnunciado = chave;
-  const ficha = it.x.id ? ` data-hist="${esc(it.x.id)}" data-hn="${esc(nome)}" data-esp="${esc(chaveEsp(it.x))}"` : '';
-  el.innerHTML = `<div class="pacb-in"><button type="button" class="pacb-c" data-a="pacb-ver"${ficha} aria-label="Abrir a ficha de ${esc(nome)}"><span class="pacb-f" aria-hidden="true">🌷</span><span class="pacb-t">${frase}</span></button><button type="button" class="pacb-x" data-a="pacb-agora">Agora não</button></div>`;
+  el.innerHTML = `<div class="pacb-in"><button type="button" class="pacb-c" aria-label="Segure para abrir a ficha de ${esc(nome)}"><span class="seg-f" aria-hidden="true"></span><span class="pacb-f" aria-hidden="true">🌷</span><span class="pacb-t">${frase}</span></button><button type="button" class="pacb-x" data-a="pacb-agora">Agora não</button></div>`;
+  ligarSegurar(el.querySelector('.pacb-c'), () => pacbAbrirFicha(it), () => toast('Segure um pouco para abrir a ficha.'));
   if (el.hidden) { el.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); } else el.classList.add('on');
 }
 function pacbVerificar() {
@@ -1514,7 +1522,6 @@ function pacbVerificar() {
   pacbTimer = setTimeout(pacbFechar, PACB_MOSTRA * (lista.length > 1 ? 1.5 : 1));
 }
 setInterval(pacbVerificar, 15 * 1000);
-document.addEventListener('click', e => { if (e.target.closest?.('.pacb-c')) pacbFechar(); }, true);
 
 function render() {
   const p = pessoa(aba);
@@ -1538,6 +1545,7 @@ function render() {
   desenharQuadro();
   renderGaveta();
   desenharAviso();
+  ligarSegurarTodos();
   document.body.classList.toggle('focando', !!foco);
   if (mudando && !adiando) { const i = $(mudCampo === 'm' && !mudValor ? 'mudm' : 'mudp'); if (i && document.activeElement !== i && !document.activeElement?.closest?.('.mudarf')) i.focus({ preventScroll: true }); }
   if (mandando) { const i = $('mandp'); if (i && document.activeElement !== i && !mandPorque) i.focus({ preventScroll: true }); }
