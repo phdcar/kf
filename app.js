@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 54;
+const VERSAO = 55;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -429,8 +429,11 @@ function pedidoEsp(x, n) {
 function abrirGanchos(n, auto, esp) {
   gCtl?.abort(); gSeq++;
   if (!n || !ehPaciente(n)) { gch = null; desenharGanchos(); return; }
+  // quem já recebeu resposta da equipe sai de "Esperando": a ficha não mostra mais as respostas de espera (nem o pedido de desculpas)
+  if (esp && !esperandoIds().includes(chaveEsp(esp))) esp = null;
   const ach = tarefaDe(n);
-  const k = (esp ? 'esp:' : '') + chaveG(n);
+  // a resposta de espera vale só para aquela mensagem (hora em que ela escreveu): uma nova mensagem gera outra
+  const k = esp ? 'esp:' + (esp.desde || '') + ':' + chaveG(n) : chaveG(n);
   gch = { k, n, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null };
   if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
   const minha = ach && ach.p.id === D.eu.id && ach.t.estado === 'aberta' && podeMarcar(ach.p);
