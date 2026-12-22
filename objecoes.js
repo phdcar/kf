@@ -177,16 +177,16 @@ window.OBJECOES = [
   {
     id: 'artificial', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Medo de ficar artificial',
     falas: ['artificial', 'exagerad', 'de feita', 'natural', 'deformad', 'outra pessoa', 'outra coisa', 'virar'],
-    conduta: 'Dê nome ao medo, pergunte o que ela quer preservar e mande casos reais da mesma queixa.',
+    conduta: 'Dê nome ao medo e pergunte o que ela quer preservar. Leve para a consulta, onde a Dra. avalia o rosto dela.',
     abordagens: [
       { nome: 'Acolher', base: 'Voss: rotular o medo', mensagem: '[Nome], parece que o seu medo é deixar de se reconhecer no espelho. A Dra. trabalha com esse cuidado o tempo todo. O que você mais quer preservar no seu rosto?' },
-      { nome: 'Valor', base: 'Cialdini: prova social com casos reais', mensagem: '[Nome], vou te mandar dois casos de pacientes com a mesma queixa que a sua, que autorizaram a imagem. Depois me conta: qual deles mais se parece com o que você imagina para você?' },
+      { nome: 'Valor', base: 'Escolha informada', mensagem: '[Nome], na consulta a Dra. olha o seu rosto com calma e explica o que faria e o que não faria. Qual parte do rosto mais te preocupa?' },
       { nome: 'Firme', base: 'Entrevista motivacional: autonomia', mensagem: '[Nome], na consulta a Dra. te mostra o que ela vê e o que propõe, e nada é feito sem você concordar. O que você gostaria de perguntar a ela primeiro?' },
     ],
     recomendada: 0,
     porque: 'É o maior medo de quem nunca fez. Dar nome a ele diminui a força do medo, e a pergunta mostra o que ela quer proteger.',
     nao_diga: ['"Ninguém vai perceber"', '"Fica perfeito"', 'Qualquer promessa de resultado'],
-    proximo_passo: 'Mande só casos de pacientes que autorizaram a imagem (CFO 196/2019 e LGPD).',
+    proximo_passo: 'Depois da resposta, leve o que ela quer preservar para a consulta presencial.',
   },
   {
     id: 'dor', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Dói? Tenho medo de agulha',
@@ -232,16 +232,16 @@ window.OBJECOES = [
   {
     id: 'outra-clinica', tema: 'Comparação e confiança', quem: 'Renata e Deise', titulo: 'Outra clínica cobra menos',
     falas: ['outra clinica', 'outra clínica', 'pesquisando', 'mais barato', 'outra profissional', 'outro profissional', 'me indicou', 'cobra menos', 'comparando'],
-    conduta: 'Não fale do outro lugar. Pergunte o que é mais importante para ela na escolha e mande relatos ligados a isso.',
+    conduta: 'Não fale do outro lugar. Pergunte o que é mais importante para ela na escolha e leve a conversa para a consulta.',
     abordagens: [
       { nome: 'Acolher', base: 'Entrevista motivacional: afirmação', mensagem: '[Nome], que bom que você pesquisa antes, é o seu rosto. O que é mais importante para você na hora de escolher quem vai cuidar dele?' },
-      { nome: 'Valor', base: 'Cialdini: prova social', mensagem: '[Nome], pesquisar ajuda a decidir com segurança. Vou te mandar o relato de pacientes com a mesma queixa que a sua. O que mais pesa na sua escolha?' },
+      { nome: 'Valor', base: 'Escolha informada', mensagem: '[Nome], pesquisar ajuda a decidir com segurança. O que mais pesa na sua escolha?' },
       { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], cada profissional tem o seu jeito de trabalhar, e o plano da Dra. só fica claro depois que ela te avalia. O que você gostaria de saber sobre a forma como ela cuida das pacientes?' },
     ],
     recomendada: 0,
     porque: 'Sem o plano, ela compara preços de coisas diferentes. Perguntar o critério dela leva a conversa para o que ela valoriza.',
     nao_diga: ['"Lá é mais barato porque é pior"', '"A Dra. é a melhor"', '"A gente cobre o preço deles"'],
-    proximo_passo: 'Depois da resposta, mande um depoimento ou caso ligado ao critério que ela disse.',
+    proximo_passo: 'Depois da resposta, leve o critério que ela disse para a consulta presencial.',
   },
   {
     id: 'credencial', tema: 'Comparação e confiança', quem: 'Renata', titulo: 'Ela é médica ou dentista?',
@@ -249,7 +249,7 @@ window.OBJECOES = [
     conduta: 'Responda com a credencial real e apresente a Dra. por ela. Quem fala bem da Dra. é a equipe, nunca ela mesma.',
     abordagens: [
       { nome: 'Valor', base: 'Cialdini: autoridade dita por outra pessoa', mensagem: '[Nome], a Dra. Kamila é cirurgiã-dentista, com título de especialista em harmonização facial, e se dedica ao rejuvenescimento facial. O que você gostaria de saber sobre ela?' },
-      { nome: 'Acolher', base: 'Cialdini: prova social', mensagem: '[Nome], é importante saber quem vai cuidar de você. Vou te mandar o que algumas pacientes contaram da experiência com ela. O que mais te importa saber antes de vir?' },
+      { nome: 'Acolher', base: 'Escolha informada', mensagem: '[Nome], é importante saber quem vai cuidar de você. O que mais te importa saber antes de vir?' },
     ],
     recomendada: 0,
     porque: 'Credencial dita pela equipe convence mais do que a própria Dra. falando de si.',

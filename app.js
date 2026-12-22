@@ -331,9 +331,9 @@ const OBJK = 'kf-objecoes';
 const chaveObj = (n, id) => chaveG(n) + '|' + id;
 function objecaoGuardada(k) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; return g.data === D?.data ? (g.itens || {})[k] || null : null; } catch (e) { return null; } }
 function guardarObjecao(k, r) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; const it = g.data === D?.data ? (g.itens || {}) : {}; it[k] = r; localStorage.setItem(OBJK, JSON.stringify({ data: D.data, itens: it })); } catch (e) {} }
-// o que vai para a IA sobre a objeção: a conduta e a base aprovadas (nunca o texto de outra paciente)
+// o que vai para a IA sobre a objeção: conduta e fatos aprovados, sem as frases prontas da base (23/12)
 // (proxima_duvida e convite entram quando a base tiver: a IA os usa como gancho, sem mudar a conduta)
-const resumoObj = o => ({ titulo: o.titulo, conduta: o.conduta, abordagens: o.abordagens.map(a => ({ nome: a.nome, base: a.base, mensagem: a.mensagem })), nao_diga: o.nao_diga, proxima_duvida: o.proxima_duvida, convite: o.convite });
+const resumoObj = o => ({ id: o.id, titulo: o.titulo, conduta: o.conduta, abordagens: o.abordagens.map(a => ({ nome: a.nome, base: a.base })), nao_diga: o.nao_diga, proxima_duvida: o.proxima_duvida, convite: o.convite });
 let objCarr = null, objErro = null;
 function blocoObjecao(t) {
   const o = objecaoDe(t);

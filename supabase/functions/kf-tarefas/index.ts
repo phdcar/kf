@@ -730,6 +730,9 @@ A conduta e os limites da base aprovada são fixos: muda a redação, o momento 
 Não copie a base. Use o que ela disse e o que a equipe registrou para escrever algo que só faria sentido para esta paciente.
 RESPONDA PRIMEIRO, depois pergunte: se ela fez uma pergunta, a primeira frase responde a pergunta, e só então vem a pergunta aberta.
 SINCERIDADE: em dor, roxo, efeito ou tempo de recuperação, não prometa que não há nada. Diga a verdade: há incômodo, a Dra. aplica anestesia e a sensação é só a da aplicação; pode ficar roxo por alguns dias.
+NUNCA PEÇA DESCULPAS PELA DEMORA (nem "desculpe", "perdão", "demorei"): a equipe pode já ter conversado com ela.
+EXPRESSÃO "A DECISÃO É SUA": use só quando ela hesita ("vou pensar", "preciso falar com alguém", "agora não"), e então com outras palavras. Fora disso, nunca.
+A BASE É UM CONJUNTO DE FATOS E CONDUTA, não um texto para imitar: escreva cada mensagem com suas palavras, a partir do ângulo de partida que o pedido indicar.
 NUNCA INVENTE: não prometa nada que a base não traga. Proibido: relato, depoimento ou história de paciente; oferecer material ou envio que a base não cite; afirmar o que está ou não incluído no valor ou no atendimento; qualquer fato que não esteja na base ou no que ela disse.
 ORIGEM: nunca mencione anúncio, bio, Instagram, tráfego ou de onde ela veio. Isso é contexto interno.
 O NOME: cada mensagem deve trazer o primeiro nome cedo, nos primeiros 70 caracteres (a prévia do WhatsApp conta), mas nem sempre começando pelo nome. Varie a abertura entre as três e entre pacientes.
@@ -742,8 +745,15 @@ async function personalizarObjecao(eu: any, ob: any, ctx: any, evitar: any[]): P
   if (usados >= IA_POR_DIA) return { erro: 'Limite de perguntas de hoje atingido. Amanhã libera de novo.' };
   const s = (v: unknown, n = 600) => String(v ?? '').slice(0, n);
   const primeiro = s(ctx?.n, 200).trim().split(/\s+/)[0] || 'Ela';
+  // a base entra como fatos e conduta, nunca como mensagem pronta (23/12): a IA não tem o texto aprovado para copiar
   const abs = (Array.isArray(ob?.abordagens) ? ob.abordagens : []).slice(0, 4)
-    .map((a: any) => `- ${s(a?.nome, 40)} (${s(a?.base, 200)}): ${s(a?.mensagem, 400)}`).join('\n');
+    .map((a: any) => `- ${s(a?.nome, 40)}: ${s(a?.base, 200)}`).join('\n');
+  // ângulo de partida que muda por paciente e por objeção (cada chamada não enxerga as outras)
+  const ANG = ['começar pelo que ela disse, com uma frase curta', 'começar pela consulta como próximo passo concreto',
+    'começar pelo sentimento que a dúvida traz', 'começar por um fato da análise presencial da Dra. Kamila',
+    'começar perguntando o que ela quer ver diferente', 'começar pelo prazo ou ocasião que ela citou'];
+  const hash = [...`${s(ctx?.n, 200)}|${s(ob?.id, 40)}`].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const angulo = ANG[hash % ANG.length];
   const nd = Array.isArray(ob?.nao_diga) ? ob.nao_diga.map((x: any) => s(x, 200)).join(' · ') : s(ob?.nao_diga, 400);
   // tipo (contexto interno), com a mesma regra do Pergunte à IA: nome completo único no histórico
   const b: any = await baseAtual().catch(() => null);
@@ -761,7 +771,8 @@ async function personalizarObjecao(eu: any, ob: any, ctx: any, evitar: any[]): P
   const pedido = [
     `Objeção: ${s(ob?.titulo, 200)}.`,
     `Conduta aprovada (fixa): ${s(ob?.conduta, 1200)}`,
-    `Base aprovada (referência de tom e limites; não copie):\n${abs}`,
+    `Fatos e tons aprovados (não copie frases; escreva com suas palavras):\n${abs}`,
+    `Ângulo de partida para esta paciente: ${angulo}. Use como ponto de partida; pode adaptar se a situação pedir.`,
     `Não diga: ${nd}`,
     ob?.proxima_duvida ? `Próxima dúvida provável (gancho, se couber): ${s(ob.proxima_duvida, 300)}` : '',
     ob?.convite ? `Convite aprovado (use só como referência do passo de agendar): ${s(ob.convite, 300)}` : '',
@@ -784,7 +795,11 @@ async function personalizarObjecao(eu: any, ob: any, ctx: any, evitar: any[]): P
   const a = txt.indexOf('{'), z = txt.lastIndexOf('}');
   let r: any;
   try { r = JSON.parse(txt.slice(a, z + 1)); } catch { return { erro: 'A IA não trouxe saídas para este caso. Use o texto padrão.' }; }
-  r.abordagens = (Array.isArray(r?.abordagens) ? r.abordagens : []).filter((x: any) => x && typeof x.mensagem === 'string' && (x.mensagem.match(/\?/g) || []).length <= 1);
+  const hesita = ['pensar', 'alguem', 'depois'].includes(String(ob?.id || ''));
+  r.abordagens = (Array.isArray(r?.abordagens) ? r.abordagens : []).filter((x: any) => x && typeof x.mensagem === 'string'
+    && (x.mensagem.match(/\?/g) || []).length <= 1
+    && !/desculp|perdão|perdao|demorei|demora/i.test(x.mensagem)
+    && (hesita || !/decis[ãa]o [ée] sua/i.test(x.mensagem)));
   if (!r.abordagens.length) return { erro: 'A IA não trouxe saídas para este caso. Use o texto padrão.' };
   r.recomendada = Math.min(Math.max(Number(r.recomendada) || 0, 0), r.abordagens.length - 1);
   return { r: { ...r, conduta: r.conduta || ob?.conduta || '' } };
