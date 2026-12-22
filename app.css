@@ -681,6 +681,7 @@ p.ag-dia{color:var(--soft)}
 .comnav.focando .toast{bottom:calc(192px + env(safe-area-inset-bottom,0px))}
 .gv-o .msg{background:var(--card)}
 .hd .vapp{font-size:11px;opacity:.7;font-variant-numeric:tabular-nums}
+.vapp-r{margin:14px 0 0;text-align:center;font-size:11px;opacity:.7;color:var(--soft);font-variant-numeric:tabular-nums}
 
 /* ---------- Responder agora · Antes de encerrar · Em alerta: mesmo peso, lado a lado ---------- */
 .trio{margin-top:22px}
