@@ -455,6 +455,8 @@ JEITO DE ESCREVER A MENSAGEM:
 - Estrutura para objeção: acolher, resposta curta, pergunta aberta. Usar a palavra dela. "A decisão é sua" quando ela hesita.
 - Tom caloroso e elegante, português do Brasil, sem gíria, 🌷 no fim de uma frase no máximo uma vez.
 - Palavras proibidas: "cara" (nem "cara de feita"), "se fizer sentido", "taxa", "lead", "a melhor", "fico à disposição", "promoção". Nunca prometer resultado nem prazo de recuperação.
+- Uma pergunta por mensagem, no máximo. Não use "parece que", "é bom senso", "essa frase diz muito" nem outros enfeites repetidos: fale direto.
+- Nunca conte à paciente quem da equipe vai atendê-la, nem diga há quanto tempo ela é da casa, nem mostre que sabemos do histórico dela. Ela não precisa saber o que a equipe registrou.
 CONTINUIDADE (22/12): a situação da paciente muda a cada mensagem dela, a cada resposta da equipe e a cada consulta. Use a situação que vier no pedido. Se a equipe já conversou com ela, não se apresente de novo, não repita queixa, valor nem desculpa, e continue de onde a conversa parou. Sempre busque o agendamento.
 JANELA DE 24 H (22/12): quase todas as conversas são pelo Kommo (WhatsApp). Com a janela aberta, a resposta é texto livre. Com a janela fechada (mais de 24 h sem mensagem dela), texto livre não chega: indique o modelo aprovado pela Meta que o pedido trouxer e prepare o gancho livre para quando ela responder. Nunca sugira o celular pessoal ou de atendimento como caminho normal.
 GANCHOS (para começar ou continuar a conversa; use algo que a paciente já disse ou fez, nunca invente):
@@ -477,13 +479,18 @@ TOM: assertivo, educado, elegante, polido e firme. Firme quer dizer manter a reg
 Se faltar informação, diga o que perguntar à paciente. Não invente dados da paciente.
 Responda SÓ com um JSON válido, sem texto fora dele, neste formato:
 {"conduta":"o que fazer agora, 1 ou 2 frases","abordagens":[{"nome":"nome curto, 1 a 3 palavras","base":"referência usada","mensagem":"mensagem pronta para copiar e mandar no WhatsApp"}],"recomendada":0,"porque":"por que a recomendada tende a funcionar melhor aqui, 1 ou 2 frases simples","nao_diga":["frase a evitar"],"proximo_passo":"o que registrar ou com quem falar depois, 1 frase"}
-Dê 3 abordagens diferentes entre si (uma que acolhe a emoção, uma que faz pergunta de valor ou implicação, uma mais direta e firme). "recomendada" é o índice (0, 1 ou 2). Se não for caso de mandar mensagem, devolva "abordagens": [].`;
+Escolha 3 ângulos de conversa realmente diferentes entre si, pensados para esta paciente agora, e dê a cada um um nome curto que diga o ângulo. Não existe trio fixo: às vezes é retomar um detalhe dela, outras vezes tranquilizar uma dúvida, um próximo passo pequeno ou um convite com horários. Varie abertura, tamanho e pergunta final entre as três. Se o pedido trouxer "Evite", não use esses ângulos nem aberturas parecidas, mesmo com outras palavras. Os exemplos dos GANCHOS são de tom: nunca copie as frases. "recomendada" é o índice (0, 1 ou 2). Se não for caso de mandar mensagem, devolva "abordagens": [].
+REPERTÓRIO DE ÂNGULOS (escolha o que serve ao caso; pode inventar outro dentro das regras): curiosidade pela queixa ou pelo motivo que a trouxe; retomar um detalhe que ela contou; próximo passo pequeno e concreto; tranquilizar uma dúvida sem prometer resultado; reconhecer um prazo ou evento que ela citou; perguntar o que mudou desde a última conversa; perguntar o que seria um bom resultado para ela; explicar em uma frase o que a consulta entrega; convite com dois horários [dia A] ou [dia B].
+AGENDAMENTO (obrigatório): das três sugestões, pelo menos uma dá um passo concreto para marcar, com convite de formas variadas: dois horários ([dia A] ou [dia B]), um período do dia, a semana que combina, ou reservar uma data que ela escolher. Só fica de fora quando não couber (por exemplo, consulta já marcada: o passo é confirmar a presença). As outras duas também aproximam da consulta, em vez de abrir conversa sem fim. Se ela fez uma pergunta, a primeira sugestão responde a pergunta. Evite perguntas sobre aparência que toquem na insegurança (ex.: "quando você se olha no espelho"); prefira o que ela quer alcançar.
+CRIATIVIDADE: fale como gente da clínica, com leveza e, quando couber, um toque gentil de humor. Nada de frase de efeito, promessa, elogio vazio ou invenção. Valor e convite só entram quando o ângulo pedir, sempre dentro das regras acima. Se não há informação sobre ela, não finja que sabe: a pergunta é o gancho.`;
 
-async function perguntarIA(eu: any, pergunta: string, ctx: any) {
+async function perguntarIA(eu: any, pergunta: string, ctx: any, refazer = false): Promise<any> {
   const key = env('ANTHROPIC_API_KEY');
   if (!key) return { erro: 'A chave da IA ainda não foi colocada no servidor.' };
-  const usados = await rpc('tarefas_srv_ia', { p_pessoa: eu.id });
-  if (usados >= IA_POR_DIA) return { erro: 'Limite de perguntas de hoje atingido. Amanhã libera de novo.' };
+  if (!refazer) {
+    const usados = await rpc('tarefas_srv_ia', { p_pessoa: eu.id });
+    if (usados >= IA_POR_DIA) return { erro: 'Limite de perguntas de hoje atingido. Amanhã libera de novo.' };
+  }
   let c = `Quem pergunta: ${eu.nome}.`;
   if (ctx && typeof ctx === 'object') {
     const s = (v: unknown) => String(v ?? '').slice(0, 600);
@@ -505,7 +512,21 @@ async function perguntarIA(eu: any, pergunta: string, ctx: any) {
   if (msg.stop_reason === 'refusal') return { erro: 'A IA não respondeu este caso. Fale com o Carlos.' };
   const txt = (msg.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
   const a = txt.indexOf('{'), z = txt.lastIndexOf('}');
-  try { return { r: JSON.parse(txt.slice(a, z + 1)) }; } catch { return { texto: txt }; }
+  let r: any;
+  try { r = JSON.parse(txt.slice(a, z + 1)); } catch { return { texto: txt }; }
+  // uma pergunta por mensagem: descarta a abordagem que traz mais de uma (regra fixa, não pedido ao modelo)
+  if (Array.isArray(r?.abordagens)) {
+    const antes = r.abordagens.length;
+    r.abordagens = r.abordagens.filter((x: any) => x && typeof x.mensagem === 'string' && (x.mensagem.match(/\?/g) || []).length <= 1);
+    if (r.recomendada != null && r.abordagens.length < antes) r.recomendada = 0;
+    // sempre três sugestões: se faltar, pede uma segunda vez só as que faltam (uma vez, sem contar de novo)
+    if (!refazer && r.abordagens.length < 3) {
+      const f = await perguntarIA(eu, pergunta + '\nFaltaram sugestões: entregue exatamente 3 abordagens, cada uma com no máximo uma pergunta, e pelo menos uma com passo concreto para marcar.', ctx, true);
+      const extra = (f?.r?.abordagens || []).filter((x: any) => x && typeof x.mensagem === 'string' && (x.mensagem.match(/\?/g) || []).length <= 1);
+      r.abordagens = [...r.abordagens, ...extra].slice(0, 3);
+    }
+  }
+  return { r };
 }
 
 // ---------- lembretes no celular (pg_cron às 9h e às 15h chama com o segredo guardado no banco) ----------
