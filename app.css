@@ -920,3 +920,19 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 /* texto sempre limpo por cima do líquido: o aviso de leitura vai numa plaquinha, e o resto ganha um contorno suave do fundo da caixa */
 .liqd li.vazio{width:fit-content;max-width:100%;margin:2px 0 0 -6px;padding:3px 6px;border-radius:8px;background:color-mix(in srgb,var(--card) 86%,transparent);color:var(--ink)}
 .liqd .qh,.liqd li:not(.vazio){text-shadow:0 0 3px var(--card),0 0 6px var(--card)}
+
+/* banner das pacientes esperando (22/12): lilás, leve, some sozinho; sem vermelho nem contagem que pressione */
+.pacb{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:7;width:min(560px,calc(100vw - 24px));opacity:0;transform:translate(-50%,16px) scale(.97);transition:opacity .4s ease,transform .5s cubic-bezier(.2,.9,.3,1.1);pointer-events:none}
+.pacb.on{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+.pacb[hidden]{display:none}
+.pacb-in{position:relative;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 8px;border-radius:20px;background:color-mix(in srgb,var(--elev) 90%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:inset 0 0 0 1px var(--lilbg),0 10px 28px -16px rgba(60,30,80,.45)}
+.pacb-c{flex:1;min-width:0;display:flex;align-items:center;gap:9px;border:0;background:none;padding:4px 2px;color:inherit;font:inherit;font-size:14px;line-height:1.25;text-align:left;cursor:pointer}
+.pacb-f{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--lilbg);font-size:16px;animation:pacb-bala 3.6s ease-in-out infinite}
+.pacb-t{min-width:0;animation:pacb-fala .45s ease both}
+.pacb-p{flex:none;display:flex;gap:4px;padding:0 2px}
+.pacb-p i{width:5px;height:5px;border-radius:50%;background:var(--lilbg);transition:background .3s}
+.pacb-p i.on{background:var(--lil)}
+.pacb-x{flex:none;min-height:36px;padding:0 10px;border:0;border-radius:13px;background:var(--lilbg);color:var(--lil);font:600 12.5px/1 Inter,sans-serif;white-space:nowrap;cursor:pointer}
+@keyframes pacb-bala{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes pacb-fala{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pacb{transition:opacity .2s;transform:translate(-50%,0)}.pacb-f,.pacb-t{animation:none}}
