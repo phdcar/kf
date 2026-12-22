@@ -1165,11 +1165,11 @@ function quadrosEquipe(p) {
       rows: [...al.sort((a, b) => ((a.c || 'red') === 'red' ? 0 : 1) - ((b.c || 'red') === 'red' ? 0 : 1)).map(a => ({ n: a.n, h: '', c: { red: 'r', amb: 'a', lil: 'l', grn: 'g' }[a.c || 'red'] || 'a', at: 'data-qa="radar"', cls: 'long' })), ...(sp.length ? [{ n: `${pl(sp.length, 'lead sem próximo passo', 'leads sem próximo passo')}`, h: 'Kommo', c: 'a', at: 'data-qa="radar"' }] : [])],
       vazio: F ? 'Nada fora do lugar' : 'Lendo o Kommo e o Faccia…',
       html: () => (blocoAlertas(p) || '') + blocoSemPasso(p) || vazioQ('Nada fora do lugar agora. Eu sigo de olho no Kommo e no Faccia.') },
-    { k: 'agenda', l: CONFIRMA.includes(p.id) && cf.length ? 'Confirmar' : 'Agenda', t: 'Agenda de hoje', n: cf.length || (F?.agenda ? ag.length : '…'), st: cf.length ? 'red' : 'neu',
+    { k: 'agenda', l: CONFIRMA.includes(p.id) && cf.length ? 'Confirmar' : 'Agenda', t: 'Agenda de hoje', n: cf.length || (F?.agenda ? ag.length : '…'), st: cf.length ? 'red' : 'azul',
       rows: [...cf.map(a => ({ n: a.p, h: quandoAg(a).replace(' às ', ' '), c: 'r', hc: 'r', at: 'data-qa="agenda"' })), ...ag.filter(a => !cf.includes(a)).map(a => ({ n: a.p || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="agenda"', cls: a.st === 'atendida' ? 'feito' : '' }))],
       vazio: F?.agenda ? 'Nada marcado hoje' : F?.agendaErro ? 'Faccia fora do ar' : 'Lendo o Faccia…',
       html: () => blocoConfirmar(p) + `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>` },
-    { k: 'vem', l: 'Vem por aí', t: 'Vem por aí', n: vt.length + sem.length + fut.length, st: 'neu',
+    { k: 'vem', l: 'Vem por aí', t: 'Vem por aí', n: vt.length + sem.length + fut.length, st: 'azul',
       rows: [...vt.map(x => ({ n: x.n || '—', h: `volta ${diaSemana(x.volta)}`, c: 'l', at: 'data-qa="vem"' })), ...sem.map(t => linhaT(t, 'vem')), ...fut.map(linhaPendQ)],
       vazio: 'Nada combinado para os próximos dias',
       html: () => blocoVoltam(vt, comDono) + secao(p, gSem, ts) + blocoKommo(fut, 'No Kommo, próximos 7 dias', 'Tarefas com prazo marcado no Kommo.', comDono) + (agFut.length ? `<section><h2>Agenda dos próximos dias<span class="cont">Faccia</span></h2>${[...new Set(agFut.map(a => a.dia))].slice(0, 5).map(d => `<h4 class="dia">${diaSemana(d)}, ${dataCurta(d)}</h4><div class="agenda">${agFut.filter(a => a.dia === d).map(linhaAg).join('')}</div>`).join('')}</section>` : '') || vazioQ('Nada combinado para os próximos dias.') },
@@ -1179,7 +1179,7 @@ function quadrosEquipe(p) {
 // Como conduzir o lead (Carlos, 14/12): quadro fixo da Renata e da Isis com as regras da skill cadencias-kf (cadencia.js).
 const CAD = window.CADENCIA || null;
 function quadroCad() {
-  return { k: 'cad', l: 'Como conduzir', t: 'Como conduzir o lead', n: CAD.regras.length, st: 'neu',
+  return { k: 'cad', l: 'Como conduzir', t: 'Como conduzir o lead', n: CAD.regras.length, st: 'azul',
     rows: CAD.regras.map(r => ({ n: r.curta, h: '', c: 'l', at: 'data-qa="cad"' })), vazio: '',
     html: blocoCad };
 }
@@ -1209,14 +1209,14 @@ function quadrosCarlos(p) {
     { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (esp.some(x => minDesde(x) >= 120) ? 'red' : 'amb') : 'ok', vivo: true,
       rows: esp.map(x => linhaEsp(x, true)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando',
       html: () => blocoResponder(p, true) || vazioQ('Ninguém esperando resposta no Kommo 🌷') },
-    { k: 'equipe', l: 'Equipe', t: 'Equipe', n: eq.reduce((s, x) => s + lista(x).filter(t => t.estado === 'feita').length, 0), de: eq.reduce((s, x) => s + lista(x).length, 0), st: eq.some(x => atrasadas(x).length) ? 'red' : 'neu',
+    { k: 'equipe', l: 'Equipe', t: 'Equipe', n: eq.reduce((s, x) => s + lista(x).filter(t => t.estado === 'feita').length, 0), de: eq.reduce((s, x) => s + lista(x).length, 0), st: eq.some(x => atrasadas(x).length) ? 'red' : 'azul',
       rows: eq.map(x => { const l = lista(x), a = atrasadas(x).length; return { n: x.nome, h: a ? pl(a, 'atrasada', 'atrasadas') : `${l.filter(t => t.estado === 'feita').length} de ${l.length} feitas`, c: a ? 'r' : 'g', hc: a ? 'r' : '', at: 'data-qa="equipe"' }; }),
       vazio: 'Sem equipe no plano',
       html: () => cartas() + blocoVoltam(D.voltam || [], true) + resumoDia() },
     { k: 'meu', l: 'Meu dia', t: 'Meu dia', n: ts.filter(aberta).length, st: ts.some(t => aberta(t) && (t.atraso || (t.obrig && diaEncerrado()))) ? 'red' : ts.some(aberta) ? 'amb' : 'ok',
       rows: [...ts.filter(aberta), ...ts.filter(t => !aberta(t))].map(t => linhaT(t, 'meu')), vazio: 'Nada para você hoje',
       html: () => resumoTopo(p) + `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + listaDoDia(p) },
-    { k: 'clinica', l: 'Na clínica', t: 'Na clínica hoje', n: F?.agenda ? ag.length : '…', st: 'neu',
+    { k: 'clinica', l: 'Na clínica', t: 'Na clínica hoje', n: F?.agenda ? ag.length : '…', st: 'azul',
       rows: ag.map(a => ({ n: a.p || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="clinica"', cls: a.st === 'atendida' ? 'feito' : '' })),
       vazio: F?.agenda ? 'Nada marcado hoje' : 'Lendo o Faccia…',
       html: () => `<section><h2>Agenda de hoje<span class="cont">Faccia, só leitura</span></h2>${agendaHoje()}</section><section><h2>Feito hoje pela equipe</h2>${feitoHoje()}</section>` }
@@ -1239,24 +1239,8 @@ const LIQ = { lida: { D: false, F: false }, est: new Map(), raf: 0, t: 0 };
 const LIQ_PARADO = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 const FONTE_Q = { atr: 'D', meu: 'D', aval: 'D', equipe: 'D', cad: 'D' };  // as outras caixas dependem do Faccia ou do Kommo
 const COR_Q = { red: 'red', amb: 'amb', ok: 'grn' };  // sem cor de alerta: azul-claro
-// Enquanto carrega, a caixa ainda não sabe a cor de hoje: usa a última cor que ela teve neste aparelho (azul-claro na primeira vez).
-// c: cor por caixa; o: cores na ordem da tela, para as caixas vazias de antes de as tarefas chegarem.
-let liqCores = { c: {}, o: [] };
-try { const j = JSON.parse(localStorage.getItem('kf-plano-liq') || 'null'); if (j && j.c && Array.isArray(j.o)) liqCores = j; } catch (e) {}
-const LIQ_COR = /^(red|amb|grn|azul)$/;
-function liqGuardarCores() {
-  if (!D || !LIQ.lida.F || !(F?.agenda || F?.sinais)) return;  // só guarda cor confirmada pelas fontes
-  const qs = [...document.querySelectorAll('#app .q[data-q][data-lq]')];
-  if (!qs.length) return;
-  for (const el of qs) liqCores.c[el.dataset.lq] = el.dataset.cor;
-  if (pessoa(aba)?.id === D.eu?.id) liqCores.o = qs.map(el => el.dataset.cor);
-  try { localStorage.setItem('kf-plano-liq', JSON.stringify(liqCores)); } catch (e) {}
-}
-function liqCor(el, e) {
-  if (e.fase !== 'carga') return el.dataset.cor || 'azul';
-  const sk = /^sk-(\d+)$/.exec(el.dataset.lq), c = sk ? liqCores.o[sk[1] - 1] : liqCores.c[el.dataset.lq];
-  return LIQ_COR.test(c) ? c : 'azul';
-}
+// Enquanto carrega, a caixa ainda não sabe a cor de hoje: enche em azul-claro e só ganha a cor dela no fim (Carlos, 22/12).
+const liqCor = (el, e) => e.fase === 'carga' ? 'azul' : el.dataset.cor || 'azul';
 function liqFim(fonte, falhou) {
   LIQ.lida[fonte] = true;
   for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e, falhou);
@@ -1282,7 +1266,6 @@ function liqSync() {
     l.dataset.lk = k; l.dataset.cor = liqCor(el, e);
     liqPintar(l, e, performance.now());
   });
-  liqGuardarCores();
   liqLigar();
 }
 function liqPintar(l, e, t) {
