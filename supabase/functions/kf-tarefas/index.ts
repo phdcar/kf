@@ -199,6 +199,25 @@ async function pendencias() {
   return { itens: unicos, tarefas: itens.length, em: agora };
 }
 
+// ---------- situação da paciente (22/12): só metadados (quem escreveu, quando, quantas vezes, se a equipe já respondeu ou
+// marcou "Já conversamos"). Nunca o texto. A fase diz à IA o que já aconteceu, para ela continuar de onde a conversa
+// parou em vez de recomeçar; o passo fixo é sempre levar para a consulta com data e horário.
+function situacaoDe(s: { conversou: boolean; jaFalou: boolean; novo: boolean; horas: number; nIn: number; saidas: number; etapa: string }) {
+  const fase = s.novo && !s.saidas && s.nIn <= 1 ? 'primeiro_contato'
+    : s.jaFalou ? 'voltou_depois_de_falar'
+    : s.conversou ? 'retomada'
+    : s.horas >= 24 ? 'silencio_longo' : 'sem_resposta';
+  const frase = ({
+    primeiro_contato: 'Primeiro contato: a equipe ainda não respondeu a ela.',
+    voltou_depois_de_falar: 'A equipe já conversou com ela antes (marcado "Já conversamos") e ela voltou a escrever. Não se apresente de novo.',
+    retomada: 'A equipe já tinha respondido antes desta mensagem e ela voltou a escrever. Continue de onde a conversa parou.',
+    silencio_longo: `Ela escreveu há ${s.horas} h e ninguém respondeu. Retome com um assunto concreto que ela já trouxe, sem "tudo bem por aí?".`,
+    sem_resposta: 'Ela escreveu há pouco e ninguém respondeu ainda. Responda de forma direta.',
+  } as Record<string, string>)[fase];
+  const passo = 'Não repita o que a equipe já disse (queixa, valor, desculpa). Sempre busque a consulta: data e horário concretos, ou a consulta marcada.';
+  return { fase, frase, passo, horas: s.horas, nIn: s.nIn, etapa: s.etapa };
+}
+
 // ---------- sinais do Kommo: respondeu e ninguém retornou em 2h; lead sem próximo passo ----------
 // Só metadados (hora das mensagens), nunca o texto da conversa.
 async function sinais() {
@@ -211,11 +230,11 @@ async function sinais() {
     if (a.length < 100) break;
   }
   // última entrada e última saída por contato ou lead
-  const ult = new Map<string, { tipo: string; id: number; ent: number; dentro: number; fora: number; saidas: number[] }>();
+  const ult = new Map<string, { tipo: string; id: number; ent: number; dentro: number; fora: number; saidas: number[]; nIn: number }>();
   for (const e of ev) {
     const k = `${e.entity_type}:${e.entity_id}`;
-    const o = ult.get(k) || { tipo: e.entity_type, id: e.entity_id, ent: e.entity_id, dentro: 0, fora: 0, saidas: [] };
-    if (e.type === 'incoming_chat_message') o.dentro = Math.max(o.dentro, e.created_at); else { o.fora = Math.max(o.fora, e.created_at); o.saidas.push(e.created_at); }
+    const o = ult.get(k) || { tipo: e.entity_type, id: e.entity_id, ent: e.entity_id, dentro: 0, fora: 0, saidas: [], nIn: 0 };
+    if (e.type === 'incoming_chat_message') { o.dentro = Math.max(o.dentro, e.created_at); o.nIn++; } else { o.fora = Math.max(o.fora, e.created_at); o.saidas.push(e.created_at); }
     ult.set(k, o);
   }
   // quem escreveu por último e ainda não teve resposta: há 2h ou mais (alerta) e há menos de 2h ("chegou agora")
@@ -271,8 +290,10 @@ async function sinais() {
     const l = lid ? leads.get(lid) : null;
     const base = l ? info(l) : { id: null, nome: nomeBonito(nomeContato.get(o.id) || '') || 'Contato sem nome', etapa: '', dono: 'carlos', fechado: false };
     const conversou = o.saidas.some((t: number) => t < o.dentro);
+    const jaFalou = !!(base.id && jaMarcadas.get(base.id));
     return { ...base, desde: new Date(o.dentro * 1000).toISOString(), horas: Math.floor((seg - o.dentro) / 3600), minutos: Math.floor((seg - o.dentro) / 60),
-      novo: !!l && seg - (l.created_at || 0) < 24 * 3600, conversou };
+      novo: !!l && seg - (l.created_at || 0) < 24 * 3600, conversou,
+      situacao: situacaoDe({ conversou, jaFalou, novo: !!l && seg - (l.created_at || 0) < 24 * 3600, horas: Math.floor((seg - o.dentro) / 3600), nIn: o.nIn, saidas: o.saidas.length, etapa: base.etapa }) };
   }).filter(x => !x.fechado).map(({ fechado, ...x }) => x)
     .filter(x => { const m = x.id ? jaMarcadas.get(x.id) : undefined; return !(m && m >= segundosDe(x.desde)); });
   const semRetorno = todosEsperando.filter(x => x.minutos >= 120).sort((a, b) => b.minutos - a.minutos);
@@ -381,6 +402,7 @@ JEITO DE ESCREVER A MENSAGEM:
 - Estrutura para objeção: acolher, resposta curta, pergunta aberta. Usar a palavra dela. "A decisão é sua" quando ela hesita.
 - Tom caloroso e elegante, português do Brasil, sem gíria, 🌷 no fim de uma frase no máximo uma vez.
 - Palavras proibidas: "cara" (nem "cara de feita"), "se fizer sentido", "taxa", "lead", "a melhor", "fico à disposição", "promoção". Nunca prometer resultado nem prazo de recuperação.
+CONTINUIDADE (22/12): a situação da paciente muda a cada mensagem dela, a cada resposta da equipe e a cada consulta. Use a situação que vier no pedido. Se a equipe já conversou com ela, não se apresente de novo, não repita queixa, valor nem desculpa, e continue de onde a conversa parou. Sempre busque o agendamento.
 GANCHOS (para começar ou continuar a conversa; use algo que a paciente já disse ou fez, nunca invente):
 - Retomar um assunto que ela contou: "Lembrei do que você me contou sobre [assunto]. Como ficou?"
 - Depois da consulta: "Como foi ver o planejamento? Que dúvida ficou depois da consulta?"
