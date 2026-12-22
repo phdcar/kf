@@ -892,3 +892,16 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .cad{margin-top:16px}
 .cad h2{font-size:16px;margin:0 0 4px}
 .cad .d{margin:0 0 6px;color:var(--soft);font-size:13px}
+/* líquido no carregamento (22/12): enche a caixa na cor dela até a fonte responder; o nível (--nv) vem do app.js */
+.liq{position:absolute;inset:0;z-index:0;border-radius:inherit;overflow:hidden;pointer-events:none;--cor:light-dark(#4aa3e6,#7cc4ff);contain:strict}
+.liq[data-cor=red]{--cor:var(--red)}.liq[data-cor=amb]{--cor:var(--amb)}.liq[data-cor=grn]{--cor:var(--grn)}
+.liqd>:not(.liq):not(.qonda){position:relative;z-index:1}
+.liq-c{position:absolute;inset:0;transform:translate3d(0,calc((1 - var(--nv,0))*100%),0);will-change:transform;background:linear-gradient(color-mix(in srgb,var(--cor) 26%,transparent),color-mix(in srgb,var(--cor) 13%,transparent))}
+.liq-s{position:absolute;left:0;right:0;top:-9px;height:10px;animation:liq-sobe 3.6s ease-in-out infinite}
+.liq-s i{position:absolute;left:0;top:0;width:calc(100% + 120px);height:100%;background:color-mix(in srgb,var(--cor) 26%,transparent);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q15 0 30 6T60 6V12H0Z'/%3E%3C/svg%3E") 0 0/60px 100% repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q15 0 30 6T60 6V12H0Z'/%3E%3C/svg%3E") 0 0/60px 100% repeat-x;animation:liq-ola 3.4s linear infinite;will-change:transform}
+.liq-s i+i{top:3px;height:7px;background:color-mix(in srgb,var(--cor) 32%,transparent);-webkit-mask-size:40px 100%;mask-size:40px 100%;animation:liq-ola2 2.3s linear infinite}
+@keyframes liq-ola{to{transform:translate3d(-60px,0,0)}}
+@keyframes liq-ola2{to{transform:translate3d(-40px,0,0)}}
+@keyframes liq-sobe{50%{transform:translate3d(0,1.5px,0)}}
+.quad.sk .q{cursor:default}.sk-t{margin-bottom:0}
+@media(prefers-reduced-motion:reduce){.liq-s{display:none}}

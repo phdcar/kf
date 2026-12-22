@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 61;
+const VERSAO = 65;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1229,13 +1229,71 @@ const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe
 const PESO_Q = { red: 0, amb: 1, esp: 1, neu: 2, ok: 3 };
 const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (PESO_Q[a.q.st] ?? 2) - (PESO_Q[b.q.st] ?? 2) || ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
 
+// ---------- líquido no carregamento (Carlos, 22/12) ----------
+// Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa se enche devagar com um líquido na própria cor.
+// Não existe porcentagem real: o nível sobe desacelerando até 90% e só completa quando a fonte daquela caixa responde.
+// O líquido é só pintura por cima do vidro da caixa: nada espera por ele, e os dados aparecem assim que chegam.
+// Vale só para a primeira leitura; nas atualizações em segundo plano o conteúdo fica como está.
+// Se a fonte falha ou passa de 30 segundos, o líquido escoa e a caixa mostra o aviso dela ("Faccia fora do ar" etc.).
+const LIQ = { lida: { D: false, F: false }, est: new Map(), raf: 0, t: 0 };
+const LIQ_PARADO = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+const FONTE_Q = { atr: 'D', meu: 'D', aval: 'D', equipe: 'D', cad: 'D' };  // as outras caixas dependem do Faccia ou do Kommo
+const COR_Q = { red: 'red', amb: 'amb', ok: 'grn' };  // sem cor de alerta: azul-claro
+function liqFim(fonte, falhou) {
+  LIQ.lida[fonte] = true;
+  for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e, falhou);
+  liqLigar();
+}
+function liqSoltar(e, falhou) {
+  if (falhou) { e.fase = 'seca'; e.alvo = -0.08; e.taxa = 1.5; }
+  else { e.fase = 'fim'; e.alvo = 1.1; e.taxa = 3.2; }
+}
+// depois de cada desenho: põe o líquido nas caixas que ainda esperam a fonte, no nível em que ele já estava
+function liqSync() {
+  document.querySelectorAll('[data-lq]').forEach(el => {
+    const k = el.dataset.lq, fonte = el.dataset.fonte;
+    let e = LIQ.est.get(k);
+    if (!e && !LIQ.lida[fonte]) { e = { n: 0, alvo: 0.9, taxa: 0.3, fonte, fase: 'carga', t0: performance.now(), sai: 0 }; LIQ.est.set(k, e); }
+    if (!e) return;
+    let l = el.querySelector(':scope > .liq');
+    if (!l) {
+      l = document.createElement('div'); l.className = 'liq'; l.setAttribute('aria-hidden', 'true');
+      l.innerHTML = '<div class="liq-c"><div class="liq-s"><i></i><i></i></div></div>';
+      el.prepend(l); el.classList.add('liqd');
+    }
+    l.dataset.lk = k; l.dataset.cor = el.dataset.cor || 'azul';
+    liqPintar(l, e, performance.now());
+  });
+  liqLigar();
+}
+function liqPintar(l, e, t) {
+  l.style.setProperty('--nv', Math.max(0, Math.min(1, e.n)).toFixed(4));
+  l.style.opacity = e.fase === 'sai' ? Math.max(0, (e.sai - t) / 520).toFixed(3) : '';
+}
+function liqLigar() { if (!LIQ.raf && LIQ.est.size) { LIQ.t = performance.now(); LIQ.raf = requestAnimationFrame(liqQuadro); } }
+function liqQuadro(t) {
+  const dt = Math.min(0.1, Math.max(0, (t - LIQ.t) / 1000)); LIQ.t = t; LIQ.raf = 0;
+  for (const [k, e] of LIQ.est) {
+    if (e.fase === 'carga' && t - e.t0 > 30000) liqSoltar(e, true);
+    if (LIQ_PARADO.matches) { if (e.fase === 'carga') e.n = 0.5; else LIQ.est.delete(k); continue; }  // sem movimento: nível fixo e some de uma vez
+    if (e.fase !== 'sai') e.n += (e.alvo - e.n) * (1 - Math.exp(-e.taxa * dt));
+    if (e.fase === 'fim' && e.n >= 0.995) { e.fase = 'sai'; e.sai = t + 520; }
+    if ((e.fase === 'sai' && t >= e.sai) || (e.fase === 'seca' && e.n <= 0)) LIQ.est.delete(k);
+  }
+  document.querySelectorAll('.liq').forEach(l => {
+    const e = LIQ.est.get(l.dataset.lk);
+    if (e) liqPintar(l, e, t); else { l.parentElement?.classList.remove('liqd'); l.remove(); }
+  });
+  liqLigar();
+}
+
 function quadroHTML(q) {
   const rows = q.rows.slice(0, MAXQ), resto = q.rows.length - rows.length;
   const li = r => `<li class="${r.cls || ''}"><button type="button" ${r.at}><i class="d ${r.c || ''}"></i><span class="n">${esc(r.n)}</span>${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}</button></li>`;
   const n = q.n === '…' ? '…' : q.st === 'ok' && !q.n ? '✓' : q.n;
   const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
   const onda = q.k === 'esp' && (q.st === 'red' || q.st === 'amb') ? `<i class="qonda${q.st === 'amb' ? ' onda-amb' : ''}" aria-hidden="true"></i>` : '';
-  return `<div class="q glass q-${q.st}${q.k === 'radar' ? ' q-radar' : ''}${q.k === 'hoje' ? ' q-hoje' : ''}" data-q="${q.k}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(q.vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
+  return `<div class="q glass q-${q.st}${q.k === 'radar' ? ' q-radar' : ''}${q.k === 'hoje' ? ' q-hoje' : ''}" data-q="${q.k}" data-lq="${esc(aba)}-${q.k}" data-fonte="${FONTE_Q[q.k] || 'F'}" data-cor="${COR_Q[q.st] || 'azul'}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(q.vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
 }
 // pulso do dia: quantas feitas e a linha do dia (8h às 19h) com cada coisa marcada no lugar em que aconteceu
 function pulso(p, texto) {
@@ -1410,6 +1468,7 @@ function render() {
     }).join('');
     navLente();
   }
+  liqSync();
   desenharQuadro();
   renderGaveta();
   desenharAviso();
@@ -1477,6 +1536,7 @@ async function carregar(silencioso) {
     const primeira = !D, virou = D && novo.hoje !== D.hoje;
     const mudou = !primeira && !virou ? novidades(D, novo) : null;
     D = novo;
+    if (primeira) liqFim('D');
     ultimaCarga = Date.now();
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = `ao vivo · ${hora(novo.agora)}`;
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
@@ -1489,7 +1549,7 @@ async function carregar(silencioso) {
   } catch (e) {
     if (e.negado) { try { localStorage.removeItem('kf-plano-chave'); } catch (x) {} telaSemChave('Este link não vale mais. Peça um novo ao Carlos.', true); return; }
     $('live').hidden = false; $('live').classList.add('off'); $('live').lastChild.textContent = 'sem conexão';
-    if (!D) telaSemChave('Sem conexão com a internet. Tente de novo em instantes.');
+    if (!D) { liqFim('D', true); LIQ.lida.D = false; telaSemChave('Sem conexão com a internet. Tente de novo em instantes.'); }
     else if (!silencioso) toast('Sem conexão. Tentando de novo…');
   }
 }
@@ -1586,8 +1646,8 @@ function arrumarNomes(f) {
 async function carregarFontes() {
   if (!chave || !D) return;
   const antes = F?.sinais ? new Set(esperandoIds()) : null;
-  try { F = arrumarNomes(await funcao({ acao: 'fontes' })); fontesEm = Date.now(); }
-  catch (e) { if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
+  try { F = arrumarNomes(await funcao({ acao: 'fontes' })); fontesEm = Date.now(); liqFim('F'); }
+  catch (e) { liqFim('F', true); if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
   if (!formAberto()) redesenhar();
   if (F?.sinais?.feitos > 0) carregar(true);  // o Kommo acabou de marcar tarefas: traz já, sem esperar
   // mensagem nova no Kommo para quem está com a página aberta: aviso curto com o nome
@@ -2020,5 +2080,6 @@ document.addEventListener('click', async e => {
 });
 
 aplicarPrefs();
+liqSync();
 carregar();
 }
