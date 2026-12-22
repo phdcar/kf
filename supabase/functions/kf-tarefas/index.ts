@@ -211,11 +211,11 @@ async function sinais() {
     if (a.length < 100) break;
   }
   // última entrada e última saída por contato ou lead
-  const ult = new Map<string, { tipo: string; id: number; ent: number; dentro: number; fora: number }>();
+  const ult = new Map<string, { tipo: string; id: number; ent: number; dentro: number; fora: number; saidas: number[] }>();
   for (const e of ev) {
     const k = `${e.entity_type}:${e.entity_id}`;
-    const o = ult.get(k) || { tipo: e.entity_type, id: e.entity_id, ent: e.entity_id, dentro: 0, fora: 0 };
-    if (e.type === 'incoming_chat_message') o.dentro = Math.max(o.dentro, e.created_at); else o.fora = Math.max(o.fora, e.created_at);
+    const o = ult.get(k) || { tipo: e.entity_type, id: e.entity_id, ent: e.entity_id, dentro: 0, fora: 0, saidas: [] };
+    if (e.type === 'incoming_chat_message') o.dentro = Math.max(o.dentro, e.created_at); else { o.fora = Math.max(o.fora, e.created_at); o.saidas.push(e.created_at); }
     ult.set(k, o);
   }
   // quem escreveu por último e ainda não teve resposta: há 2h ou mais (alerta) e há menos de 2h ("chegou agora")
@@ -262,13 +262,19 @@ async function sinais() {
     const nome = nomeBonito((!n || /^(autolead: )?lead #/i.test(n) || /^#\d+$/.test(n)) && cn ? cn : n) || `Lead ${l.id}`;
     return { id: l.id, nome, etapa: f?.etapas.get(l.status_id) || '', dono, fechado: l.status_id === 142 || l.status_id === 143 };
   };
+  // "Já conversamos" (22/12): a equipe marcou que já falou com a paciente. Ela sai da espera, a menos que tenha
+  // escrito de novo depois da marcação. conversou = a equipe já tinha respondido antes da última mensagem dela.
+  const jaMarcadas = new Map<number, number>();
+  for (const m of ((await rpc('tarefas_srv_ja_conversamos_lista', {}).catch(() => [])) || []) as any[]) jaMarcadas.set(Number(m.lead), Date.parse(m.em) / 1000);
   const todosEsperando = esperando.map(o => {
     const lid = o.tipo === 'lead' ? o.id : leadDoContato.get(o.id);
     const l = lid ? leads.get(lid) : null;
     const base = l ? info(l) : { id: null, nome: nomeBonito(nomeContato.get(o.id) || '') || 'Contato sem nome', etapa: '', dono: 'carlos', fechado: false };
+    const conversou = o.saidas.some((t: number) => t < o.dentro);
     return { ...base, desde: new Date(o.dentro * 1000).toISOString(), horas: Math.floor((seg - o.dentro) / 3600), minutos: Math.floor((seg - o.dentro) / 60),
-      novo: !!l && seg - (l.created_at || 0) < 24 * 3600 };
-  }).filter(x => !x.fechado).map(({ fechado, ...x }) => x);
+      novo: !!l && seg - (l.created_at || 0) < 24 * 3600, conversou };
+  }).filter(x => !x.fechado).map(({ fechado, ...x }) => x)
+    .filter(x => { const m = x.id ? jaMarcadas.get(x.id) : undefined; return !(m && m >= segundosDe(x.desde)); });
   const semRetorno = todosEsperando.filter(x => x.minutos >= 120).sort((a, b) => b.minutos - a.minutos);
   const aguardando = todosEsperando.filter(x => x.minutos < 120).sort((a, b) => a.minutos - b.minutos);
   const sp = semPasso.map(info).map(({ fechado, ...x }) => x);
@@ -475,6 +481,7 @@ async function lembrete(segredo: string, quando: string) {
 
 // ---------- servidor ----------
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const segundosDe = (iso: string) => Date.parse(iso) / 1000;
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 Deno.serve(async (req: Request) => {
@@ -485,6 +492,12 @@ Deno.serve(async (req: Request) => {
     if (q.acao === 'lembrete') return json(await lembrete(req.headers.get('x-kf-cron') || '', String(q.quando || '')));
     const eu = typeof q.chave === 'string' && q.chave.length >= 12 ? await rpc('tarefas_srv_quem', { p_chave: q.chave }) : null;
     if (!eu) return json({ erro: 'acesso negado' }, 403);
+    if (q.acao === 'ja_conversamos') {  // "Já conversamos": só grava a marcação no Tarefas; nada muda no Kommo
+      const lead = Number(q.lead);
+      if (!(lead > 0)) return json({ erro: 'Lead inválido.' }, 400);
+      await rpc('tarefas_srv_ja_conversamos_marcar', { p_lead: lead, p_quem: String(eu.nome || eu.id || ''), p_nota: String(q.nota || '').slice(0, 300) });
+      return json({ ok: true });
+    }
 
     if (q.acao === 'fontes') {
       const [ag, pe, si] = await Promise.allSettled([comCache('faccia-agenda-v2', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias), comCache('kommo-sinais-v1', TTL_SINAIS, sinais)]);
