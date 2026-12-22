@@ -16,6 +16,7 @@ const KOMMO = 'https://kfclnc979.kommo.com';
 const TTL = 300;          // 5 min: Faccia aceita 3.000 chamadas/dia e é dividido com o Painel KF
 const TTL_SINAIS = 120;  // 2 min: lead novo e resposta pendente aparecem logo (Kommo, só leitura)
 const IA_POR_DIA = 80;    // por pessoa
+const ETAPA_NEGOCIACAO_FUTURA = 98981603;  // funil Resgate, etapa "Negociação Futura" (ids do list_pipelines do Kommo, 22/12)
 
 async function rpc(fn: string, body: unknown) {
   const r = await fetch(`${URL_DB}/rest/v1/rpc/${fn}`, {
@@ -294,17 +295,32 @@ async function sinais() {
   // escrito de novo depois da marcação. conversou = a equipe já tinha respondido antes da última mensagem dela.
   const jaMarcadas = new Map<number, number>();
   for (const m of ((await rpc('tarefas_srv_ja_conversamos_lista', {}).catch(() => [])) || []) as any[]) jaMarcadas.set(Number(m.lead), Date.parse(m.em) / 1000);
+  // hora em que a equipe mudou cada lead para Negociação Futura (evento lead_status_changed do Kommo, só leitura).
+  // Sem evento na janela de 36h, fica como está: na dúvida, a paciente continua na lista.
+  const negDesde = new Map<number, number>();
+  for (let page = 1; page <= 5; page++) {
+    const j: any = await kommo(`/api/v4/events?filter[type][]=lead_status_changed&filter[created_at][from]=${seg - 36 * 3600}&limit=100&page=${page}`).catch(() => null);
+    const a = j?._embedded?.events || [];
+    for (const e of a) if (e.value_after?.[0]?.lead_status?.id === ETAPA_NEGOCIACAO_FUTURA) negDesde.set(Number(e.entity_id), Math.max(negDesde.get(Number(e.entity_id)) || 0, Number(e.created_at)));
+    if (a.length < 100) break;
+  }
   const todosEsperando = esperando.map(o => {
     const lid = o.tipo === 'lead' ? o.id : leadDoContato.get(o.id);
     const l = lid ? leads.get(lid) : null;
     const base = l ? info(l) : { id: null, nome: nomeBonito(nomeContato.get(o.id) || '') || 'Contato sem nome', etapa: '', dono: 'carlos', fechado: false };
     const conversou = o.saidas.some((t: number) => t < o.dentro);
+    // Negociação Futura (Carlos, 22/12): a equipe passou a paciente para essa etapa, então ela não espera resposta.
+    // Volta à lista se ela escrever de novo depois da mudança de etapa (evento lead_status_changed do Kommo).
+    const tMudou = lid ? negDesde.get(Number(lid)) : undefined;
+    const negFutura = !!l && l.status_id === ETAPA_NEGOCIACAO_FUTURA && tMudou !== undefined && tMudou >= o.dentro;
     const jaFalou = !!(base.id && jaMarcadas.get(base.id));
     return { ...base, desde: new Date(o.dentro * 1000).toISOString(), horas: Math.floor((seg - o.dentro) / 3600), minutos: Math.floor((seg - o.dentro) / 60),
-      novo: !!l && seg - (l.created_at || 0) < 24 * 3600, conversou,
+      novo: !!l && seg - (l.created_at || 0) < 24 * 3600, conversou, negFutura,
       situacao: situacaoDe({ conversou, jaFalou, novo: !!l && seg - (l.created_at || 0) < 24 * 3600, horas: Math.floor((seg - o.dentro) / 3600), nIn: o.nIn, saidas: o.saidas.length, etapa: base.etapa, falado: (base.id && falado.get(base.id)) || '' }) };
   }).filter(x => !x.fechado).map(({ fechado, ...x }) => x)
-    .filter(x => { const m = x.id ? jaMarcadas.get(x.id) : undefined; return !(m && m >= segundosDe(x.desde)); });
+    .filter(x => !x.negFutura)
+    .filter(x => { const m = x.id ? jaMarcadas.get(x.id) : undefined; return !(m && m >= segundosDe(x.desde)); })
+    .map(({ negFutura, ...x }) => x);
   const semRetorno = todosEsperando.filter(x => x.minutos >= 120).sort((a, b) => b.minutos - a.minutos);
   const aguardando = todosEsperando.filter(x => x.minutos < 120).sort((a, b) => a.minutos - b.minutos);
   const sp = semPasso.map(info).map(({ fechado, ...x }) => x);
