@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 55;
+const VERSAO = 56;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -420,11 +420,10 @@ function pedidoEsp(x, n) {
   const m = minDesde(x), nome = String(n || '').trim().split(/\s+/)[0] || 'Ela';
   return [`${nome} escreveu no Kommo às ${hora(x.desde)} e ainda espera resposta (há ${idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) })}).${x.etapa ? ` Etapa no Kommo: ${x.etapa}.` : ''}${x.novo ? ' É um contato novo.' : ''}`,
     'Não tenho o texto da mensagem dela; não invente o que ela disse. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:',
-    '1) acolher, agradecer o contato e perguntar, com uma pergunta aberta, o que ela procura;',
+    '1) acolher, agradecer o contato e perguntar, com uma pergunta aberta, o que ela procura. Não peça desculpas pela demora: a equipe pode já ter conversado com ela fora deste registro;',
     '2) explicar em poucas palavras como é a consulta com a Dra. Kamila e o que ela leva da consulta;',
     '3) convidar para a consulta, oferecendo dois horários concretos ([dia A] ou [dia B]) e a reserva da vaga.',
-    REGRAS_CAD,
-    m >= 120 ? 'Ela espera há mais de 2 horas: peça desculpas pela demora em uma frase curta, sem exagero.' : ''].filter(Boolean).join('\n');
+    REGRAS_CAD].filter(Boolean).join('\n');
 }
 function abrirGanchos(n, auto, esp) {
   gCtl?.abort(); gSeq++;
