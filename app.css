@@ -576,6 +576,14 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 .gch .ganchos button{min-height:38px;padding:4px 6px;font-size:12.5px;line-height:1.2;text-align:center}
 .gch .ia-load{padding:16px 0 8px}
 .gch .ia-av{margin-top:8px}
+/* "Falado" (v61): segurar para confirmar. O preenchimento sobe da esquerda; no toque rápido só aparece "Segure". */
+.segurar{position:relative;overflow:hidden;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:120px;padding:0 18px;border:1.5px solid var(--lil);border-radius:999px;background:transparent;color:var(--lil);font:600 14px Inter,sans-serif;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .15s}
+.segurar .seg-f{position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--lil) 24%,transparent);transform:scaleX(0);transform-origin:left center}
+.segurar .seg-t{display:inline-flex;align-items:center;gap:6px}
+.segurar svg{flex:none}
+.segurar.segurando{transform:scale(.97)}
+.segurar:focus-visible{outline:2px solid var(--lil);outline-offset:3px}
+.segurar:disabled{opacity:.6;cursor:default}
 .hist-cn{display:flex;gap:18px;margin:6px 0 14px}.hist-cn i{font:700 22px/1 Inter,sans-serif;font-style:normal;display:flex;flex-direction:column;gap:4px}.hist-cn small{font:500 12.5px Inter,sans-serif;color:var(--soft)}
 .hist-cn .g{color:var(--grn)}.hist-cn .a{color:var(--amb)}.hist-cn .r{color:var(--red)}
 .hist-dia{margin:0 0 14px;padding:12px 14px;border-radius:16px;background:var(--card)}
