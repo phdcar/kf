@@ -16,6 +16,7 @@ const KOMMO = 'https://kfclnc979.kommo.com';
 const TTL = 300;          // 5 min: Faccia aceita 3.000 chamadas/dia e é dividido com o Painel KF
 const TTL_SINAIS = 120;  // 2 min: lead novo e resposta pendente aparecem logo (Kommo, só leitura)
 const IA_POR_DIA = 80;    // por pessoa
+const ETAPA_NEGOCIACAO_FUTURA = 98981603;  // funil Resgate, etapa "Negociação Futura" (ids do list_pipelines do Kommo, 22/12)
 
 async function rpc(fn: string, body: unknown) {
   const r = await fetch(`${URL_DB}/rest/v1/rpc/${fn}`, {
@@ -271,10 +272,15 @@ async function sinais() {
     const l = lid ? leads.get(lid) : null;
     const base = l ? info(l) : { id: null, nome: nomeBonito(nomeContato.get(o.id) || '') || 'Contato sem nome', etapa: '', dono: 'carlos', fechado: false };
     const conversou = o.saidas.some((t: number) => t < o.dentro);
+    // Negociação Futura (Carlos, 22/12): a equipe passou a paciente para essa etapa, então ela não espera resposta.
+    // Volta à lista só se ela escrever de novo depois da última mudança do lead (updated_at do Kommo, em segundos).
+    const negFutura = !!l && l.status_id === ETAPA_NEGOCIACAO_FUTURA && (l.updated_at || 0) >= o.dentro;
     return { ...base, desde: new Date(o.dentro * 1000).toISOString(), horas: Math.floor((seg - o.dentro) / 3600), minutos: Math.floor((seg - o.dentro) / 60),
-      novo: !!l && seg - (l.created_at || 0) < 24 * 3600, conversou };
+      novo: !!l && seg - (l.created_at || 0) < 24 * 3600, conversou, negFutura };
   }).filter(x => !x.fechado).map(({ fechado, ...x }) => x)
-    .filter(x => { const m = x.id ? jaMarcadas.get(x.id) : undefined; return !(m && m >= segundosDe(x.desde)); });
+    .filter(x => !x.negFutura)
+    .filter(x => { const m = x.id ? jaMarcadas.get(x.id) : undefined; return !(m && m >= segundosDe(x.desde)); })
+    .map(({ negFutura, ...x }) => x);
   const semRetorno = todosEsperando.filter(x => x.minutos >= 120).sort((a, b) => b.minutos - a.minutos);
   const aguardando = todosEsperando.filter(x => x.minutos < 120).sort((a, b) => a.minutos - b.minutos);
   const sp = semPasso.map(info).map(({ fechado, ...x }) => x);
