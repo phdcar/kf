@@ -55,7 +55,14 @@ async function faccia(path: string) {
   const chave = env('FACCIA_API_KEY').trim();
   if (!chave) throw new Error('sem FACCIA_API_KEY');
   const r = await fetch(FACCIA + path, { headers: { Authorization: `Bearer ${chave}`, Accept: 'application/json' } });
-  if (!r.ok) throw new Error(`Faccia ${path.split('?')[0]}: ${r.status}`);
+  if (!r.ok) {
+    // 429 = limite de chamadas do Faccia: guarda o Retry-After para a montagem esperar o tempo pedido
+    const e: any = new Error(`Faccia ${path.split('?')[0]}: ${r.status}`);
+    e.status = r.status;
+    e.retryAfter = r.headers.get('retry-after');
+    console.error(`kf-tarefas faccia ${path.split('?')[0]} ${r.status} retry-after=${e.retryAfter ?? '-'} restante=${r.headers.get('x-ratelimit-remaining') ?? '-'}`);
+    throw e;
+  }
   return r.json();
 }
 const TIPO: Record<string, string> = { 'Primeira Consulta': '1ª consulta', 'Consulta Recorrência': 'Recorrência', 'Procedimento': 'Procedimento', 'Retorno Estratégico': 'Retorno', 'Revisão': 'Revisão' };
@@ -75,10 +82,22 @@ const nomeBonito = (s: string) => String(s || '').trim().replace(/\s+/g, ' ').sp
 // Só o nível sai para a página, nunca o valor. Casa só por nome completo, único dos dois lados.
 // Origem: campo "Origem" do Kommo (manual). "Trafego" = tráfego pago; "Instagram" = bio da Dra. Kamila.
 const LIMITE_VIP = 10000, LIMITE_QUEEN = 15000;
-const CAMPO_ORIGEM = 1251380;
 const chaveNome = (s: string) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const nivelDoValor = (v: number) => v >= LIMITE_QUEEN ? 'queen' : v >= LIMITE_VIP ? 'vip' : null;
-const origemDoKommo = (v: string) => { const x = String(v || '').trim().toLowerCase(); return x === 'trafego' ? 'trafego' : x === 'instagram' ? 'bio' : null; };
+// BEGIN origem-kommo (22/12)
+// Origem do lead: campo Origem (1251380); sem Origem, a Campanha de tráfego (1251440) conta como tráfego pago.
+// Recorrência vira 'casa' só para o ícone; a IA não recebe histórico por isso (vale o Faccia pelo nome único).
+// Trecho sem tipos de propósito: tests/origem.test.js lê este bloco.
+const CAMPO_ORIGEM = 1251380;
+const CAMPO_CAMPANHA = 1251440;
+function origemDoKommo(v) { const x = String(v || '').trim().toLowerCase(); return x === 'trafego' ? 'trafego' : x === 'instagram' ? 'bio' : x === 'recorrencia' ? 'casa' : null; }
+function origemDeLead(l) {
+  const valor = (id) => String(((l && l.custom_fields_values) || []).find(c => c.field_id === id)?.values?.[0]?.value || '').trim();
+  const origem = valor(CAMPO_ORIGEM);
+  if (origem) return origemDoKommo(origem);
+  return valor(CAMPO_CAMPANHA).toLowerCase() === 'trafego' ? 'trafego' : null;
+}
+// END origem-kommo
 function casarNomeUnico(nome: string, nomes: string[]) {
   const partes = chaveNome(nome).split(' ');
   if (partes.length < 2 || partes.some(w => w.length < 2 || w.endsWith('.'))) return -1;
@@ -105,23 +124,58 @@ async function totaisPacientes(pids: string[]) {
 }
 const pausa = (ms: number) => new Promise(r => setTimeout(r, ms));
 const BASE_DE = '2025-12-01';  // início do histórico de agendamentos no Faccia (a API traz até 93 dias por chamada)
+const PAUSA_FACCIA_MS = 2000;  // o Faccia aceita 60 leituras por minuto, compartilhadas com a agenda e a kf-faccia: aqui, 30 por minuto
+// BEGIN controle-montagem (22/12)
+// Controle da montagem da base do Faccia: uma por vez, pausa depois de erro, retomada do ponto parado.
+// Trecho sem tipos de propósito: tests/montagem.test.js lê este bloco.
+const MONTAGEM_PAUSA_MIN_MS = 15 * 60e3;    // depois de um erro, não tenta de novo antes de 15 min
+const MONTAGEM_TRAVADA_MS = 10 * 60e3;      // montagem sem fim há 10 min: travada, pode tentar de novo
+const MONTAGEM_PARCIAL_MAX_MS = 6 * 3600e3; // progresso parcial mais velho que 6 h não é retomado
+function podeMontar(estado, agora) {
+  if (!estado) return true;
+  if (estado.bloqueadoAte && agora < estado.bloqueadoAte) return false;
+  if (estado.emCursoDesde && agora - estado.emCursoDesde < MONTAGEM_TRAVADA_MS) return false;
+  return true;
+}
+function bloqueioAposErro(erro, agora) {
+  const seg = Number(erro && erro.retryAfter);
+  const ms = Number.isFinite(seg) && seg > 0 ? seg * 1000 : 0;
+  return agora + Math.max(ms, MONTAGEM_PAUSA_MIN_MS);
+}
+function parcialValido(estado, agora) {
+  const p = estado && estado.parcial;
+  return p && p.em && agora - p.em < MONTAGEM_PARCIAL_MAX_MS ? p : null;
+}
+// END controle-montagem
+
 // Base de pacientes (22/12): histórico de agendamentos desde dez/25 e agenda futura, refeita 1 vez por dia (cache de 24 h).
 // Guarda só o necessário: nome, total pago (vira só o nível), atendimentos realizados, última visita e tipos já feitos.
-async function baseFaccia() {
+// Se o Faccia recusar (429 ou outro erro), para no ponto parado e leva o progresso no erro (e.parcial): a próxima vez retoma dali.
+async function baseFaccia(retomar: any, salvar?: (p: any) => Promise<unknown>) {
   const hoje = ymd(Date.now());
   const fim = addDia(hoje, 90);
-  const apps: any[] = [];
-  for (let ini = BASE_DE; ini <= fim; ini = addDia(ini, 90)) {
+  const apps: any[] = retomar?.apps || [];
+  let ini: string = retomar?.ini || BASE_DE;
+  let cur: string | null = retomar?.cur || null;
+  for (; ini <= fim; ini = addDia(ini, 90)) {
     const ate = addDia(ini, 89) < fim ? addDia(ini, 89) : fim;
-    let cur: string | null = null;
     for (let i = 0; i < 40; i++) {
-      await pausa(1100);
-      const j: any = await faccia(`/v1/appointments?from=${encodeURIComponent(ini + 'T03:00:00Z')}&to=${encodeURIComponent(addDia(ate, 1) + 'T03:00:00Z')}&limit=500${cur ? `&cursor=${encodeURIComponent(cur)}` : ''}`);
+      await pausa(PAUSA_FACCIA_MS);
+      let j: any;
+      try {
+        j = await faccia(`/v1/appointments?from=${encodeURIComponent(ini + 'T03:00:00Z')}&to=${encodeURIComponent(addDia(ate, 1) + 'T03:00:00Z')}&limit=500${cur ? `&cursor=${encodeURIComponent(cur)}` : ''}`);
+      } catch (e: any) {
+        e.parcial = { ini, cur, apps, em: Date.now() };
+        throw e;
+      }
       const a: any[] = Array.isArray(j) ? j : (j.data || j.items || j.appointments || []);
       apps.push(...a);
       cur = Array.isArray(j) ? null : (j.next_cursor || null);
       if (!cur) break;
     }
+    cur = null;
+    console.log(`kf-tarefas base janela ${ini} ok, agendamentos lidos ${apps.length}`);
+    if (salvar) await salvar({ ini: addDia(ini, 90), cur: null, apps, em: Date.now() });  // fim de janela: se a função cair, retoma daqui
   }
   const pac = new Map<string, { nome: string; realizados: number; ultima: string | null; feitos: Set<string> }>();
   for (const a of apps) {
@@ -147,8 +201,10 @@ async function baseFaccia() {
 
 // Base pronta sem esperar (22/12): usa a da memória ou a do banco; se estiver velha, monta em segundo plano.
 // Enquanto não há base, a página segue sem ícone. Nunca deixa a página esperando pela montagem.
+// O estado (bloqueio depois de erro, montagem em curso, progresso parcial) fica no banco: vale para todas as instâncias.
 let baseMem: any = null, baseBuild: Promise<void> | null = null;
 const BASE_VALIDA = 86400e3;
+const ESTADO_BASE = 'faccia-base-estado';
 async function baseAtual(): Promise<any> {
   if (baseMem && Date.now() - baseMem.em < BASE_VALIDA) return baseMem;
   if (!baseMem) {
@@ -157,13 +213,29 @@ async function baseAtual(): Promise<any> {
     if (baseMem && Date.now() - baseMem.em < BASE_VALIDA) return baseMem;
   }
   if (!baseBuild) {
-    baseBuild = baseFaccia()
-      .then(async (d: any) => { baseMem = d; await rpc('tarefas_srv_cache', { p_k: 'faccia-base-v1', p_dados: d }).catch(() => null); })
-      .catch((e: any) => { console.error('kf-tarefas base de pacientes', String(e?.message || e).slice(0, 160)); })
-      .finally(() => { baseBuild = null; });
+    const est: any = (await rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: null }).catch(() => null))?.dados || null;
+    if (!podeMontar(est, Date.now())) return baseMem;
+    baseBuild = montarBase(est).finally(() => { baseBuild = null; });
     (globalThis as any).EdgeRuntime?.waitUntil?.(baseBuild);
   }
   return baseMem;
+}
+async function montarBase(est: any) {
+  const agora = Date.now();
+  const retoma = parcialValido(est, agora);
+  console.log(`kf-tarefas base início${retoma ? ` (retoma na janela ${retoma.ini})` : ''}`);
+  await rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { ...(est || {}), emCursoDesde: agora } }).catch(() => null);
+  try {
+    const d: any = await baseFaccia(retoma, (p: any) => rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { emCursoDesde: agora, parcial: { ...p, em: Date.now() } } }).catch(() => null));
+    baseMem = d;
+    await rpc('tarefas_srv_cache', { p_k: 'faccia-base-v1', p_dados: d }).catch(() => null);
+    await rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { ok: agora } }).catch(() => null);
+    console.log(`kf-tarefas base fim: ${d.pacientes.length} pacientes em ${Math.round((Date.now() - agora) / 1000)} s`);
+  } catch (e: any) {
+    const bloqueadoAte = bloqueioAposErro(e, agora);
+    console.error('kf-tarefas base de pacientes', String(e?.message || e).slice(0, 160), e?.retryAfter ? `retry-after ${e.retryAfter}s` : '');
+    await rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { bloqueadoAte, parcial: e?.parcial || parcialValido(est, agora) || null } }).catch(() => null);
+  }
 }
 
 // Nível e tipo de quem casa com o nome do lead, só se for único na base. Casa = já teve atendimento realizado.
@@ -292,7 +364,7 @@ async function pendencias() {
       lead: l ? { id: l.id, nome: nomeBonito(nomeLead(l)) || `Lead ${l.id}`, funil: f?.nome || '', etapa: f?.etapas.get(l.status_id) || '' } : null,
       url: l ? `${KOMMO}/leads/detail/${l.id}` : null,
       dono, fechado: l ? (l.status_id === 142 || l.status_id === 143) : false,
-      origem: origemDoKommo(String((l?.custom_fields_values || []).find((c: any) => c.field_id === CAMPO_ORIGEM)?.values?.[0]?.value || '')),
+      origem: origemDeLead(l),
     };
   });
   // Contar pacientes, não tarefas: uma por lead (a mais atrasada), sem lead fechado
@@ -426,7 +498,8 @@ async function sinais() {
     const dono = /deise/i.test(resp) ? 'deise' : /renata/i.test(resp) ? 'renata' : /isis/i.test(resp) ? 'isis' : f ? DONO_FUNIL(f.nome) : 'carlos';
     const n = String(l.name || '').trim(), cn = nomeContato.get(contatoDe(l));
     const nome = nomeBonito((!n || /^(autolead: )?lead #/i.test(n) || /^#\d+$/.test(n)) && cn ? cn : n) || `Lead ${l.id}`;
-    return { id: l.id, nome, etapa: f?.etapas.get(l.status_id) || '', dono, fechado: l.status_id === 142 || l.status_id === 143 };
+    const origem = origemDeLead(l);
+    return { id: l.id, nome, etapa: f?.etapas.get(l.status_id) || '', dono, fechado: l.status_id === 142 || l.status_id === 143, origem };
   };
   // "Já conversamos" (22/12): a equipe marcou que já falou com a paciente. Ela sai da espera, a menos que tenha
   // escrito de novo depois da marcação. conversou = a equipe já tinha respondido antes da última mensagem dela.
@@ -735,7 +808,7 @@ Deno.serve(async (req: Request) => {
       if (si.status === 'fulfilled') {
         const v = si.value as any, meu = (t: any) => e_meu(t, eu);
         // tipo e nível de cada paciente da lista de espera (mesmo critério do card de pendência)
-        const comTipo = (arr: any[]) => (arr || []).filter(meu).map((x: any) => ({ ...x, tp: marcarTipo({ lead: { nome: x.nome } }, base) }));
+        const comTipo = (arr: any[]) => (arr || []).filter(meu).map((x: any) => ({ ...x, tp: marcarTipo({ lead: { nome: x.nome }, origem: x.origem }, base) }));
         out.sinais = { semRetorno: comTipo(v.semRetorno), aguardando: comTipo(v.aguardando), semPasso: comTipo(v.semPasso), feitos: v.idade ? 0 : Number(v.feitos) || 0, em: v.em };
       } else console.error('kf-tarefas sinais', String((si.reason as Error)?.message || si.reason));
       return json(out);
