@@ -962,3 +962,5 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .leg-c span{display:inline-flex;align-items:center}
 .pz-n .tag{white-space:nowrap}
 .pz-n .qd{white-space:nowrap}
+.ico{margin:0 0 0 4px;flex:none}
+.ico .tipo-ic{margin-right:0}
