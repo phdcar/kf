@@ -364,7 +364,8 @@ function abrirHist(lead, n, auto, esp) {
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
   $('hh').textContent = n || 'Histórico';
   const espL = esp ? (() => { const m = minDesde(esp), j = esp.situacao?.janela; const txtJ = j ? (j.aberta ? `Restam ${fmtRestam(j.restaMin)} para responder` : 'Janela de 24 h fechada · use o modelo') : ''; return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>${j ? `<p class="jan-l ${j.aberta ? (j.restaMin <= 120 ? 'jan-urg' : 'jan-a') : 'jan-f'}">${txtJ}</p>` : ''}`; })() : '';
-  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
+  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
+  ligarSegurarTodos();
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
   abrirGanchos(n, auto, esp);
@@ -526,7 +527,41 @@ function ligarSegurar(b, fazer, aoTocar) {
 // botões de envio que pedem segurar (data-seg="sub"): o segurar envia o formulário
 function ligarSegurarTodos() {
   document.querySelectorAll('button.segurar[data-seg="sub"]').forEach(b => ligarSegurar(b, () => b.form?.requestSubmit(b)));
+  document.querySelectorAll('button.hold[data-abrir]').forEach(b => ligarAbrir(b, () => abrirUrl(b.dataset.abrir)));
+  document.querySelectorAll('button.hold[data-kommo]').forEach(b => ligarAbrir(b, () => { abrirKommo(b.dataset.kommo); return true; }));
 }
+// "Abrir no Kommo" (Carlos, 22/12): segurar 1,6 s; ao completar mostra "Solte para abrir". A abertura acontece no soltar
+// o dedo (gesto da pessoa, o iPhone deixa). Soltar antes cancela. Se mesmo assim não abrir, aparece um link pronto para tocar.
+function ligarAbrir(b, abrir) {
+  if (!b || b._lig) return; b._lig = true;
+  const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n'), rot = n.textContent;
+  const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let t = null, pronto = false, x0 = 0, y0 = 0;
+  const limpa = () => { clearTimeout(t); t = null; pronto = false; b.classList.remove('segurando', 'solte'); f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; n.textContent = rot; };
+  const dica = () => { n.textContent = 'Segure'; clearTimeout(b._dica); b._dica = setTimeout(() => { n.textContent = rot; }, 1300); };
+  const comeca = (x, y) => {
+    if (t || pronto) return;
+    x0 = x; y0 = y; b.classList.add('segurando');
+    f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; void f.offsetWidth;
+    f.style.transition = pausa ? 'none' : `transform ${SEGURAR_MS}ms linear`; f.style.transform = 'scaleX(1)';
+    t = setTimeout(() => { t = null; pronto = true; b.classList.remove('segurando'); b.classList.add('solte'); n.textContent = 'Solte para abrir'; }, SEGURAR_MS);
+  };
+  const solta = () => {
+    if (!pronto) { if (t) { limpa(); dica(); } return; }
+    const ok = abrir(); limpa();
+    if (!ok && !b.nextElementSibling?.classList.contains('seg-link')) b.insertAdjacentHTML('afterend', `<a class="seg-link" href="${esc(b.dataset.abrir || '#')}" target="_blank" rel="noopener">Abrir no Kommo ›</a>`);
+  };
+  b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
+  b.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) limpa(); });
+  b.addEventListener('pointerup', solta);
+  b.addEventListener('pointerleave', () => { if (!pronto) limpa(); });
+  b.addEventListener('pointercancel', limpa);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); comeca(0, 0); } });
+  b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); solta(); } });
+  b.addEventListener('blur', () => { if (!pronto) limpa(); });
+}
+function abrirUrl(url) { const w = open(url, '_blank'); if (w) { try { w.opener = null; } catch (e) { /* ok */ } return true; } return false; }
 function linhaTempo(l) {
   if (!l.length) return '<p class="vazio-p">Nada registrado no plano do dia para ela nos últimos 90 dias.</p>';
   const ev = l.flatMap(t => t.eventos), fe = l.filter(t => t.estado === 'feita').length, ad = ev.filter(e => e.estado === 'adiada').length, de = ev.filter(e => (e.motivo || '').startsWith('desfeito: ')).length, mu = l.reduce((n, t) => n + t.ajustes.length, 0);
@@ -758,8 +793,8 @@ function tarefa(t, c, p) {
   const qa = [];
   if (!feita) {
     if (t.m) qa.push('<button class="q-copy" data-a="copiar">Copiar mensagem</button>');
-    if (t.lead) qa.push(`<a href="${KOMMO_URL}/leads/detail/${encodeURIComponent(t.lead)}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
-    else if (ehPaciente(t.n)) qa.push(`<button data-kommo="${esc(t.n)}">Abrir no Kommo</button>`);
+    if (t.lead) qa.push(`<button type="button" class="hold kq" data-abrir="${KOMMO_URL}/leads/detail/${encodeURIComponent(t.lead)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>`);
+    else if (ehPaciente(t.n)) qa.push(`<button type="button" class="hold kq" data-kommo="${esc(t.n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>`);
     if (marca) qa.push('<button class="q-feito" data-a="marcar">Feito</button>');
     // transferir paciente fica à vista no cartão, junto de Feito (Carlos, 10/12: "não vejo esse botão")
     // 11/12 (Carlos: "estão gigantes"): discreto, no canto direito da linha; ícone de troca e só o nome de quem recebe.
@@ -906,7 +941,7 @@ function proxima(p) {
 }
 function heroi(p) {
   const cf = CONFIRMA.includes(p.id) && !atrasadas(p).length ? aConfirmar() : [];
-  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><button class="copy" data-a="copiar-hero">Copiar mensagem</button>${ehPaciente(a.p) ? `<button class="ghost" data-kommo="${esc(a.p)}">Abrir no Kommo</button>` : ''}<button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
+  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><button class="copy" data-a="copiar-hero">Copiar mensagem</button>${ehPaciente(a.p) ? `<button type="button" class="ghost hold" data-kommo="${esc(a.p)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
   const pr = proxima(p);
   // plano feito, mas o Kommo mostra paciente esperando resposta: o dia não acabou (Carlos, 10/12)
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
@@ -1103,7 +1138,7 @@ const msgConfirma = a => `Oi, ${nome1(a.p)}! Passando para confirmar ${/consulta
 function blocoConfirmar(p) {
   if (!CONFIRMA.includes(p.id)) return '';
   const it = aConfirmar(); if (!it.length) return '';
-  return `<section class="fim vivo conf" id="g-confirmar"><div class="fim-h"><h2><span class="nv"><i class="pulso"></i>Confirmar consulta</span></h2><span class="pill">${it.length}</span></div><p>Marcadas para as próximas 24 horas e ainda sem confirmação no Faccia. Saem daqui quando forem confirmadas lá.</p>${it.map(a => `<div class="task open"><div class="row"><span class="ck vazio"></span><div><div class="nm"><span class="dot d-red"></span>${nomeK(a.p)}<span class="prazo">${esc(quandoAg(a))}</span></div><div class="ctx">${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</div></div></div><div class="body"><div class="msg" data-txt>${esc(msgConfirma(a))}</div><div class="acoes"><button class="copy" data-copia>Copiar</button>${ehPaciente(a.p) ? `<button class="link" data-kommo="${esc(a.p)}">Abrir no Kommo</button>` : ''}</div></div></div>`).join('')}</section>`;
+  return `<section class="fim vivo conf" id="g-confirmar"><div class="fim-h"><h2><span class="nv"><i class="pulso"></i>Confirmar consulta</span></h2><span class="pill">${it.length}</span></div><p>Marcadas para as próximas 24 horas e ainda sem confirmação no Faccia. Saem daqui quando forem confirmadas lá.</p>${it.map(a => `<div class="task open"><div class="row"><span class="ck vazio"></span><div><div class="nm"><span class="dot d-red"></span>${nomeK(a.p)}<span class="prazo">${esc(quandoAg(a))}</span></div><div class="ctx">${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</div></div></div><div class="body"><div class="msg" data-txt>${esc(msgConfirma(a))}</div><div class="acoes"><button class="copy" data-copia>Copiar</button>${ehPaciente(a.p) ? `<button type="button" class="link hold" data-kommo="${esc(a.p)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}</div></div></div>`).join('')}</section>`;
 }
 
 function listaDoDia(p) {
@@ -1995,7 +2030,7 @@ document.addEventListener('click', e => {
   const gb = e.target.closest('[data-gab]'); if (gb && gch) { gch.sel = Number(gb.dataset.gab); desenharGanchos(); return; }
   if (a === 'copiar-nome') { const b = e.target.closest('button'); Promise.resolve().then(() => navigator.clipboard.writeText(b.dataset.nome)).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar nome'; }, 1600); }).catch(() => {}); return; }
   if (a === 'hist-ia') { const h = histAtual; fecharHist(); if (h) setTimeout(() => abrirIA({ n: h.n, x: '' }), 260); return; }
-  const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); abrirKommo(kk.dataset.kommo); return; }
+  const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); if (!kk.classList.contains('hold')) abrirKommo(kk.dataset.kommo); return; }
   if (e.target.closest('a.nk')) return;
   const mb = e.target.closest('[data-mic]'); if (mb) { e.preventDefault(); ditar(mb); return; }
   if (e.target.closest('#tdes')) { const f = desfazer; desfazer = null; $('toast').classList.remove('on'); f?.(); return; }

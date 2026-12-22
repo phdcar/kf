@@ -942,3 +942,11 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .copy.segurar.segurando,.pacb-c.segurando{transform:scale(.98)}
 .copy.segurar:focus-visible,.pacb-c:focus-visible{outline:2px solid var(--lil);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.copy.segurar,.pacb-c{transition:none}}
+
+/* "Abrir no Kommo" (v70): segurar; ao completar, "Solte para abrir"; o link de reserva aparece se o navegador bloquear */
+.hold{position:relative;overflow:hidden;isolation:isolate;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:transform .15s}
+.hold .seg-f{position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--lil) 22%,transparent);transform:scaleX(0);transform-origin:left center;pointer-events:none}
+.hold.segurando{transform:scale(.98)}
+.hold.solte .seg-f{background:color-mix(in srgb,var(--lil) 34%,transparent)}
+.hold:focus-visible{outline:2px solid var(--lil);outline-offset:3px}
+.seg-link{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;margin-top:6px;border-radius:12px;background:var(--lilbg);color:var(--lil);font:600 14px Inter,sans-serif;text-decoration:none}
