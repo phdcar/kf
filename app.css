@@ -905,3 +905,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 @keyframes liq-sobe{50%{transform:translate3d(0,1.5px,0)}}
 .quad.sk .q{cursor:default}.sk-t{margin-bottom:0}
 @media(prefers-reduced-motion:reduce){.liq-s{display:none}}
+/* texto sempre limpo por cima do líquido: o aviso de leitura vai numa plaquinha, e o resto ganha um contorno suave do fundo da caixa */
+.liqd li.vazio{width:fit-content;max-width:100%;margin:2px 0 0 -6px;padding:3px 6px;border-radius:8px;background:color-mix(in srgb,var(--card) 86%,transparent);color:var(--ink)}
+.liqd .qh,.liqd li:not(.vazio){text-shadow:0 0 3px var(--card),0 0 6px var(--card)}

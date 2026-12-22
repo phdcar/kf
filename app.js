@@ -1239,6 +1239,24 @@ const LIQ = { lida: { D: false, F: false }, est: new Map(), raf: 0, t: 0 };
 const LIQ_PARADO = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 const FONTE_Q = { atr: 'D', meu: 'D', aval: 'D', equipe: 'D', cad: 'D' };  // as outras caixas dependem do Faccia ou do Kommo
 const COR_Q = { red: 'red', amb: 'amb', ok: 'grn' };  // sem cor de alerta: azul-claro
+// Enquanto carrega, a caixa ainda não sabe a cor de hoje: usa a última cor que ela teve neste aparelho (azul-claro na primeira vez).
+// c: cor por caixa; o: cores na ordem da tela, para as caixas vazias de antes de as tarefas chegarem.
+let liqCores = { c: {}, o: [] };
+try { const j = JSON.parse(localStorage.getItem('kf-plano-liq') || 'null'); if (j && j.c && Array.isArray(j.o)) liqCores = j; } catch (e) {}
+const LIQ_COR = /^(red|amb|grn|azul)$/;
+function liqGuardarCores() {
+  if (!D || !LIQ.lida.F || !(F?.agenda || F?.sinais)) return;  // só guarda cor confirmada pelas fontes
+  const qs = [...document.querySelectorAll('#app .q[data-q][data-lq]')];
+  if (!qs.length) return;
+  for (const el of qs) liqCores.c[el.dataset.lq] = el.dataset.cor;
+  if (pessoa(aba)?.id === D.eu?.id) liqCores.o = qs.map(el => el.dataset.cor);
+  try { localStorage.setItem('kf-plano-liq', JSON.stringify(liqCores)); } catch (e) {}
+}
+function liqCor(el, e) {
+  if (e.fase !== 'carga') return el.dataset.cor || 'azul';
+  const sk = /^sk-(\d+)$/.exec(el.dataset.lq), c = sk ? liqCores.o[sk[1] - 1] : liqCores.c[el.dataset.lq];
+  return LIQ_COR.test(c) ? c : 'azul';
+}
 function liqFim(fonte, falhou) {
   LIQ.lida[fonte] = true;
   for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e, falhou);
@@ -1246,7 +1264,7 @@ function liqFim(fonte, falhou) {
 }
 function liqSoltar(e, falhou) {
   if (falhou) { e.fase = 'seca'; e.alvo = -0.08; e.taxa = 1.5; }
-  else { e.fase = 'fim'; e.alvo = 1.1; e.taxa = 3.2; }
+  else { e.fase = 'fim'; e.alvo = 1.12; e.taxa = 2.4; }
 }
 // depois de cada desenho: põe o líquido nas caixas que ainda esperam a fonte, no nível em que ele já estava
 function liqSync() {
@@ -1261,14 +1279,15 @@ function liqSync() {
       l.innerHTML = '<div class="liq-c"><div class="liq-s"><i></i><i></i></div></div>';
       el.prepend(l); el.classList.add('liqd');
     }
-    l.dataset.lk = k; l.dataset.cor = el.dataset.cor || 'azul';
+    l.dataset.lk = k; l.dataset.cor = liqCor(el, e);
     liqPintar(l, e, performance.now());
   });
+  liqGuardarCores();
   liqLigar();
 }
 function liqPintar(l, e, t) {
   l.style.setProperty('--nv', Math.max(0, Math.min(1, e.n)).toFixed(4));
-  l.style.opacity = e.fase === 'sai' ? Math.max(0, (e.sai - t) / 520).toFixed(3) : '';
+  l.style.opacity = e.fase === 'sai' ? Math.max(0, (e.sai - t) / 700).toFixed(3) : '';
 }
 function liqLigar() { if (!LIQ.raf && LIQ.est.size) { LIQ.t = performance.now(); LIQ.raf = requestAnimationFrame(liqQuadro); } }
 function liqQuadro(t) {
@@ -1277,7 +1296,7 @@ function liqQuadro(t) {
     if (e.fase === 'carga' && t - e.t0 > 30000) liqSoltar(e, true);
     if (LIQ_PARADO.matches) { if (e.fase === 'carga') e.n = 0.5; else LIQ.est.delete(k); continue; }  // sem movimento: nível fixo e some de uma vez
     if (e.fase !== 'sai') e.n += (e.alvo - e.n) * (1 - Math.exp(-e.taxa * dt));
-    if (e.fase === 'fim' && e.n >= 0.995) { e.fase = 'sai'; e.sai = t + 520; }
+    if (e.fase === 'fim' && e.n >= 0.995) { e.fase = 'sai'; e.sai = t + 700; }
     if ((e.fase === 'sai' && t >= e.sai) || (e.fase === 'seca' && e.n <= 0)) LIQ.est.delete(k);
   }
   document.querySelectorAll('.liq').forEach(l => {
@@ -1290,10 +1309,14 @@ function liqQuadro(t) {
 function quadroHTML(q) {
   const rows = q.rows.slice(0, MAXQ), resto = q.rows.length - rows.length;
   const li = r => `<li class="${r.cls || ''}"><button type="button" ${r.at}><i class="d ${r.c || ''}"></i><span class="n">${esc(r.n)}</span>${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}</button></li>`;
-  const n = q.n === '…' ? '…' : q.st === 'ok' && !q.n ? '✓' : q.n;
+  // enquanto o Faccia e o Kommo não respondem, a caixa vazia diz que está lendo; não afirma "nada" nem "tudo certo" antes da hora
+  const lendo = !F && (FONTE_Q[q.k] || 'F') === 'F' && !q.rows.length;
+  const st = lendo && q.st === 'ok' ? 'esp' : q.st;
+  const vazio = lendo && !/^(Lendo|Conferindo)/.test(q.vazio) ? 'Lendo o Kommo e o Faccia…' : q.vazio;
+  const n = q.n === '…' || lendo ? '…' : q.st === 'ok' && !q.n ? '✓' : q.n;
   const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
   const onda = q.k === 'esp' && (q.st === 'red' || q.st === 'amb') ? `<i class="qonda${q.st === 'amb' ? ' onda-amb' : ''}" aria-hidden="true"></i>` : '';
-  return `<div class="q glass q-${q.st}${q.k === 'radar' ? ' q-radar' : ''}${q.k === 'hoje' ? ' q-hoje' : ''}" data-q="${q.k}" data-lq="${esc(aba)}-${q.k}" data-fonte="${FONTE_Q[q.k] || 'F'}" data-cor="${COR_Q[q.st] || 'azul'}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(q.vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
+  return `<div class="q glass q-${st}${q.k === 'radar' ? ' q-radar' : ''}${q.k === 'hoje' ? ' q-hoje' : ''}" data-q="${q.k}" data-lq="${esc(aba)}-${q.k}" data-fonte="${FONTE_Q[q.k] || 'F'}" data-cor="${COR_Q[st] || 'azul'}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
 }
 // pulso do dia: quantas feitas e a linha do dia (8h às 19h) com cada coisa marcada no lugar em que aconteceu
 function pulso(p, texto) {
