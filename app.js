@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 68;
+const VERSAO = 69;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1472,11 +1472,10 @@ setInterval(() => { if (document.visibilityState === 'visible') desenharAviso();
 // e não volta antes de 10 min. "Agora não" pausa por 1 hora. Quem lê a tela recebe o aviso uma vez, não a cada volta.
 const PACB_MOSTRA = 9e3, PACB_CICLO = 10 * 6e4, PACB_TROCA = 4.5e3, PACB_PAUSA = 6e4 * 60;
 const PACB_FRASES = [
-  n => `${n} está por aqui há {t}. Que tal um oi?`,
-  n => `${n} aguarda há {t}. Um oi leve?`,
-  n => `${n} espera há {t}. Um oizinho?`,
-  n => `${n} está na sala há {t}. Que tal chamar?`,
-  n => `Boa chance: ${n} espera há {t}.`,
+  n => `${n} escreveu há {t}. Que tal um oi?`,
+  n => `${n} escreveu há {t}. Uma palavrinha e a conversa anda.`,
+  n => `${n} escreveu há {t}. Um oi cai bem agora.`,
+  n => `Tem recado de ${n} há {t}. Vamos lá?`,
 ];
 let pacbUltimo = 0, pacbLista = [], pacbI = 0, pacbTimer = null, pacbTroca = null, pacbAnunciado = '', pacbFrase = 0;
 const pacbPausado = () => Number(localStorage.getItem('pacb-pausa') || 0) > Date.now();
@@ -1488,7 +1487,7 @@ function pacbItens() {
 }
 function pacbOcupado() {
   const ativo = document.activeElement;
-  return ['iaf', 'folha', 'hist', 'gav', 'qd', 'veu'].some(id => $(id) && !$(id).hidden) || mudando || adiando || mandando || desfazendo || foco ||
+  return ['iaf', 'folha', 'hist', 'gav', 'qd', 'veu', 'avv'].some(id => $(id) && !$(id).hidden) ||  // o aviso de cima ("Responda em até 15 min") tem a vez mudando || adiando || mandando || desfazendo || foco ||
     (ativo && (/^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName) || ativo.isContentEditable)) || document.visibilityState !== 'visible';
 }
 function pacbFechar() {
