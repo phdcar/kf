@@ -896,7 +896,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .jan-l{margin:4px 0 8px;font-size:14px;font-weight:600}
 .jan-a{color:var(--soft)}
 .jan-f{color:var(--soft)}
-.jan-urg{color:#b42318}
+.jan-urg{color:var(--red)}
 .modelo{margin:0 0 14px}
 .modelo-k{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
 .modelo-n{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;font-size:14px}
