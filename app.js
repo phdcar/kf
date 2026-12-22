@@ -786,6 +786,8 @@ function tarefa(t, c, p) {
   const nl = notaLead(t), nc = nl ? null : notaCasa(t);
   if (nl) { chips.unshift(`<span class="tag c-${nl.origem[2]}">${esc(nl.origem[0])}</span>`); if (t.nota.casa && t.nota.bairro && !chips.some(c => c.includes('🏠'))) chips.push(`<span class="tag c-grn">🏠 Prioridade · ${esc(t.nota.bairro)}</span>`); }
   if (t.ct) { const tp = TIPO_CASA[t.ct]; chips.unshift(`<span class="tag c-${tp[1]}">${tp[0]}</span>`); if (t.casa?.casa_bairro && t.casa.bairro && !chips.some(c => c.includes('🏠'))) chips.push(`<span class="tag c-grn">🏠 Prioridade · ${esc(t.casa.bairro)}</span>`); }
+  // Tipo e nível (22/12): estrela (VIP) ou coroa (Queen) na frente; origem (tráfego ou bio) no fim. Sem dado, sem ícone.
+  if (t.tp && window.TipoPaciente) { const TP = window.TipoPaciente.ICONES; if (t.tp.nivel && TP[t.tp.nivel]) chips.unshift(`<span class="tag c-amb">${TP[t.tp.nivel].icone} ${TP[t.tp.nivel].rotulo}</span>`); if (t.tp.origem && TP[t.tp.origem]) chips.push(`<span class="tag c-lil">${TP[t.tp.origem].icone} ${TP[t.tp.origem].rotulo}</span>`); }
   if (t.tema && !t.atraso) chips.unshift(`<span class="tag c-brn">${esc(t.tema)}</span>`);
   b += chips.length ? `<div class="tags">${chips.join('')}</div>` : '';
   b += blocoNota(t);

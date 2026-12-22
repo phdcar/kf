@@ -70,6 +70,47 @@ const nomeBonito = (s: string) => String(s || '').trim().replace(/\s+/g, ' ').sp
   return i > 0 && PARTICULAS.has(lw) ? lw : lw.replace(/(^|[-'’])(\p{L})/gu, (_, c, l) => c + l.toLocaleUpperCase('pt-BR'));
 }).join(' ');
 
+// ---------- nível e origem da paciente (22/12) ----------
+// VIP (estrela) a partir de R$ 10.000 pagos e Queen (coroa) a partir de R$ 15.000, como o próprio Faccia classifica.
+// Só o nível sai para a página, nunca o valor. Casa só por nome completo, único dos dois lados.
+// Origem: campo "Origem" do Kommo (manual). "Trafego" = tráfego pago; "Instagram" = bio da Dra. Kamila.
+const LIMITE_VIP = 10000, LIMITE_QUEEN = 15000;
+const CAMPO_ORIGEM = 1251380;
+const chaveNome = (s: string) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const nivelDoValor = (v: number) => v >= LIMITE_QUEEN ? 'queen' : v >= LIMITE_VIP ? 'vip' : null;
+const origemDoKommo = (v: string) => { const x = String(v || '').trim().toLowerCase(); return x === 'trafego' ? 'trafego' : x === 'instagram' ? 'bio' : null; };
+function casarNomeUnico(nome: string, nomes: string[]) {
+  const partes = chaveNome(nome).split(' ');
+  if (partes.length < 2 || partes.some(w => w.length < 2 || w.endsWith('.'))) return -1;
+  let achou = -1, n = 0;
+  nomes.forEach((x, i) => { if (chaveNome(x) === chaveNome(nome)) { achou = i; n++; } });
+  return n === 1 ? achou : -1;
+}
+// Total pago por paciente (GET /v1/patients?ids=). Se o campo faltar, registra só o nome do campo e segue sem nível.
+async function totaisPacientes(pids: string[]) {
+  const mapa = new Map<string, number>();
+  const ids = [...new Set(pids)].filter(Boolean);
+  for (let i = 0; i < ids.length; i += 50) {
+    const j: any = await faccia(`/v1/patients?ids=${encodeURIComponent(ids.slice(i, i + 50).join(','))}`);
+    const a: any[] = Array.isArray(j) ? j : (j.data || j.items || j.patients || []);
+    for (const p of a) {
+      const id = String(p.id ?? '');
+      const v = p.paid_total;
+      if (v === undefined) { console.error('kf-tarefas faccia: campo paid_total ausente'); continue; }
+      if (id) mapa.set(id, Number(v) || 0);
+    }
+  }
+  return mapa;
+}
+// Nível de quem casa com o nome do lead, só se for único na agenda. Devolve o nível (ou null) e se o casamento é provável.
+function marcarTipo(t: any, pacientes: { chave: string; nivel: string | null }[]) {
+  let nivel: string | null = null;
+  const nome = t.lead?.nome;
+  if (nome) { const i = casarNomeUnico(nome, pacientes.map(p => p.chave)); if (i >= 0) nivel = pacientes[i].nivel; }
+  if (!nivel && !t.origem) return undefined;
+  return { nivel, origem: t.origem || null };
+}
+
 async function agenda() {
   const agora = Date.now(), hoje = ymd(agora), fim = addDia(hoje, 8);
   const out: any[] = [];
@@ -94,7 +135,7 @@ async function agenda() {
       st: ST[a.status] || a.status || '',
       pg: fs === 'paid' || a.paid === true ? 'paga' : fs === 'partial' ? 'parcial' : fs ? 'a receber' : '',
       q: ['comercial', 'recepcao'].map(s => qs.find(x => x.source === s)).filter(Boolean).map((x: any) => COR[x.value]).filter(Boolean),
-      t: ms, id: String(a.id || ''),
+      t: ms, id: String(a.id || ''), pid: String(a.patient?.id || ''),
     };
   }).filter(x => x.st !== 'cancelada').sort((x, y) => x.t - y.t);
   // Tipo visto da primeira vez para cada atendimento: avisa quando muda (ex.: revisão que virou procedimento)
@@ -106,7 +147,11 @@ async function agenda() {
     if (Object.keys(vistos).length > 2000) { const ids = new Set(itens.map(x => x.id)); for (const k of Object.keys(vistos)) if (!ids.has(k)) delete vistos[k]; }
     await rpc('tarefas_srv_cache', { p_k: 'faccia-tipos-vistos', p_dados: { m: vistos } }).catch(() => null);
   }
-  return { hoje, itens: itens.map(({ t, id, ...x }) => ({ ...x, ini: t })), em: agora };
+  // Nível de cada paciente da agenda (VIP ou Queen). Os nomes ficam só aqui dentro: a página não recebe esta lista.
+  const totais = await totaisPacientes(itens.map(x => x.pid)).catch(() => new Map<string, number>());
+  const porPid = new Map<string, { chave: string; nivel: string | null }>();
+  for (const x of itens) if (x.pid && x.p !== 'Reserva' && !porPid.has(x.pid)) { const tot = totais.get(x.pid); porPid.set(x.pid, { chave: chaveNome(x.p), nivel: tot === undefined ? null : nivelDoValor(tot) }); }
+  return { hoje, itens: itens.map(({ t, id, pid, ...x }) => ({ ...x, ini: t })), em: agora, pacientes: [...porPid.values()] };
 }
 
 // ---------- Kommo (só GET) ----------
@@ -183,6 +228,7 @@ async function pendencias() {
       lead: l ? { id: l.id, nome: nomeBonito(nomeLead(l)) || `Lead ${l.id}`, funil: f?.nome || '', etapa: f?.etapas.get(l.status_id) || '' } : null,
       url: l ? `${KOMMO}/leads/detail/${l.id}` : null,
       dono, fechado: l ? (l.status_id === 142 || l.status_id === 143) : false,
+      origem: origemDoKommo(String((l?.custom_fields_values || []).find((c: any) => c.field_id === CAMPO_ORIGEM)?.values?.[0]?.value || '')),
     };
   });
   // Contar pacientes, não tarefas: uma por lead (a mais atrasada), sem lead fechado
@@ -596,13 +642,21 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
 
+    if (q.acao === 'contagem_niveis') {  // só o Carlos; só números, para a aba dele
+      if (eu.papel !== 'dono') return json({ erro: 'acesso negado' }, 403);
+      const ag: any = await comCache('faccia-agenda-v3', TTL, agenda);
+      const pac: any[] = ag.pacientes || [];
+      return json({ vip: pac.filter(p => p.nivel === 'vip').length, queen: pac.filter(p => p.nivel === 'queen').length, pacientes: pac.length, janela: 'agenda dos próximos 8 dias' });
+    }
+
     if (q.acao === 'fontes') {
-      const [ag, pe, si] = await Promise.allSettled([comCache('faccia-agenda-v2', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias), comCache('kommo-sinais-v1', TTL_SINAIS, sinais)]);
+      const [ag, pe, si] = await Promise.allSettled([comCache('faccia-agenda-v3', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias), comCache('kommo-sinais-v1', TTL_SINAIS, sinais)]);
       const out: any = {};
-      if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
+      let pacientes: { chave: string; nivel: string | null }[] = [];
+      if (ag.status === 'fulfilled') { const { pacientes: pac, ...resto } = ag.value as any; pacientes = pac || []; out.agenda = resto; } else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
       if (pe.status === 'fulfilled') {
         const v = pe.value as any;
-        out.pendencias = { ...v, itens: v.itens.filter((t: any) => e_meu(t, eu)) };
+        out.pendencias = { ...v, itens: v.itens.filter((t: any) => e_meu(t, eu)).map((t: any) => ({ ...t, tp: marcarTipo(t, pacientes) })) };
       } else out.pendenciasErro = 'Não consegui ler as pendências do Kommo agora.';
       if (si.status === 'fulfilled') {
         const v = si.value as any, meu = (t: any) => e_meu(t, eu);
