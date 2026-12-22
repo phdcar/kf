@@ -267,14 +267,25 @@ async function sinais() {
   // escrito de novo depois da marcação. conversou = a equipe já tinha respondido antes da última mensagem dela.
   const jaMarcadas = new Map<number, number>();
   for (const m of ((await rpc('tarefas_srv_ja_conversamos_lista', {}).catch(() => [])) || []) as any[]) jaMarcadas.set(Number(m.lead), Date.parse(m.em) / 1000);
+  // hora em que a equipe mudou cada lead para Negociação Futura (evento lead_status_changed do Kommo, só leitura).
+  // Sem evento na janela de 36h, fica como está: na dúvida, a paciente continua na lista.
+  const negDesde = new Map<number, number>();
+  for (let page = 1; page <= 5; page++) {
+    const j: any = await kommo(`/api/v4/events?filter[type][]=lead_status_changed&filter[created_at][from]=${seg - 36 * 3600}&limit=100&page=${page}`).catch(() => null);
+    const a = j?._embedded?.events || [];
+    for (const e of a) if (e.value_after?.[0]?.lead_status?.id === ETAPA_NEGOCIACAO_FUTURA) negDesde.set(Number(e.entity_id), Math.max(negDesde.get(Number(e.entity_id)) || 0, Number(e.created_at)));
+    if (a.length < 100) break;
+  }
   const todosEsperando = esperando.map(o => {
     const lid = o.tipo === 'lead' ? o.id : leadDoContato.get(o.id);
     const l = lid ? leads.get(lid) : null;
     const base = l ? info(l) : { id: null, nome: nomeBonito(nomeContato.get(o.id) || '') || 'Contato sem nome', etapa: '', dono: 'carlos', fechado: false };
     const conversou = o.saidas.some((t: number) => t < o.dentro);
     // Negociação Futura (Carlos, 22/12): a equipe passou a paciente para essa etapa, então ela não espera resposta.
-    // Volta à lista só se ela escrever de novo depois da última mudança do lead (updated_at do Kommo, em segundos).
-    const negFutura = !!l && l.status_id === ETAPA_NEGOCIACAO_FUTURA && (l.updated_at || 0) >= o.dentro;
+    // Volta à lista se ela escrever de novo depois da mudança de etapa (evento lead_status_changed do Kommo).
+    // Só sai da lista se a mudança foi depois da última mensagem dela: se ela escreveu depois, volta.
+    const tMudou = lid ? negDesde.get(Number(lid)) : undefined;
+    const negFutura = !!l && l.status_id === ETAPA_NEGOCIACAO_FUTURA && tMudou !== undefined && tMudou >= o.dentro;
     return { ...base, desde: new Date(o.dentro * 1000).toISOString(), horas: Math.floor((seg - o.dentro) / 3600), minutos: Math.floor((seg - o.dentro) / 60),
       novo: !!l && seg - (l.created_at || 0) < 24 * 3600, conversou, negFutura };
   }).filter(x => !x.fechado).map(({ fechado, ...x }) => x)
