@@ -1021,7 +1021,7 @@ function blocoResponder(p, comDono) {
   if (!it.length) return '';
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
   let fechou = false;
-  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s"><span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span><div><div class="pz-n"><b>${iconesTipo(x.tp)}${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}${comDono ? ` <span class="qd">· ${esc(QUEM[x.dono] || x.dono)}</span>` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div></div></div></div>`; }).join('');
+  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div></div></div></div>`; }).join('');
   const em = F?.sinais?.em ? `Kommo às ${hora(F.sinais.em)}.` : '';
   return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}${it.length > 15 ? `<p class="nota-f">E mais ${it.length - 15}.</p>` : ''}</section>`;
 }
@@ -1032,7 +1032,7 @@ function blocoSinais(p) {
   const sr = sinaisDe(p, 'semRetorno'), sp = sinaisDe(p, 'semPasso');
   let h = '';
   h += legendaTipo(comDono);
-  if (sr.length) h += `<section class="emalerta vivo"><h2><span class="nv"><i class="pulso"></i>Esperando resposta</span><span class="cont">${sr.length}</span></h2><p class="d">Mandaram mensagem e ninguém respondeu há 2 horas ou mais.</p>${sr.slice(0, 20).map(x => `<div class="pz"><div class="pz-r pz-s"><span class="idade${x.horas >= 24 ? ' velha' : ' media'}">${x.horas}h</span><div><div class="pz-n"><b>${linkLead(x)}</b>${comDono ? ` <span class="qd">· ${esc(QUEM[x.dono] || x.dono)}</span>` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}desde ${hora(x.desde)}</div></div></div></div>`).join('')}</section>`;
+  if (sr.length) h += `<section class="emalerta vivo"><h2><span class="nv"><i class="pulso"></i>Esperando resposta</span><span class="cont">${sr.length}</span></h2><p class="d">Mandaram mensagem e ninguém respondeu há 2 horas ou mais.</p>${sr.slice(0, 20).map(x => `<div class="pz"><div class="pz-r pz-s"><span class="idade${x.horas >= 24 ? ' velha' : ' media'}">${x.horas}h</span><div><div class="pz-n"><b>${linkLead(x)}</b></div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}desde ${hora(x.desde)}</div></div></div></div>`).join('')}</section>`;
   h += blocoSemPasso(p);
   return h;
 }
@@ -1207,7 +1207,7 @@ const acharEsp = k => (F?.sinais ? [...(F.sinais.aguardando || []), ...(F.sinais
 function blocoSemPasso(p) {
   const sp = sinaisDe(p, 'semPasso'), comDono = p.papel === 'dono';
   if (!sp.length) return '';
-  return `<details class="mais" data-det="sempasso"${abertos.has('sempasso') ? ' open' : ''}><summary><span><b>Sem próximo passo · ${sp.length}</b><small>Leads abertos no Kommo sem nenhuma tarefa marcada</small></span><span class="chev">›</span></summary><div class="mais-c">${sp.slice(0, 40).map(x => `<div class="sp-row"><b class="sp-n">${linkLead(x)}</b><span class="sp-e">${esc(x.etapa)}${comDono ? ` <span class="qd">· ${esc(QUEM[x.dono] || x.dono)}</span>` : ''}</span></div>`).join('')}${sp.length > 40 ? `<p class="nota-f">E mais ${sp.length - 40} no Kommo.</p>` : ''}</div></details>`;
+  return `<details class="mais" data-det="sempasso"${abertos.has('sempasso') ? ' open' : ''}><summary><span><b>Sem próximo passo · ${sp.length}</b><small>Leads abertos no Kommo sem nenhuma tarefa marcada</small></span><span class="chev">›</span></summary><div class="mais-c">${sp.slice(0, 40).map(x => `<div class="sp-row"><b class="sp-n">${linkLead(x)}</b><span class="sp-e">${esc(x.etapa)}</span></div>`).join('')}${sp.length > 40 ? `<p class="nota-f">E mais ${sp.length - 40} no Kommo.</p>` : ''}</div></details>`;
 }
 function blocoKommo(itens, titulo, nota, comDono) {
   if (!itens.length) return '';
