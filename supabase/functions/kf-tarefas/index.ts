@@ -145,6 +145,27 @@ async function baseFaccia() {
   return { pacientes, periodo: { de: BASE_DE, ate: fim }, em: Date.now() };
 }
 
+// Base pronta sem esperar (22/12): usa a da memória ou a do banco; se estiver velha, monta em segundo plano.
+// Enquanto não há base, a página segue sem ícone. Nunca deixa a página esperando pela montagem.
+let baseMem: any = null, baseBuild: Promise<void> | null = null;
+const BASE_VALIDA = 86400e3;
+async function baseAtual(): Promise<any> {
+  if (baseMem && Date.now() - baseMem.em < BASE_VALIDA) return baseMem;
+  if (!baseMem) {
+    const c: any = await rpc('tarefas_srv_cache', { p_k: 'faccia-base-v1', p_dados: null }).catch(() => null);
+    if (c?.dados?.pacientes && c.idade < 86400) baseMem = c.dados;
+    if (baseMem && Date.now() - baseMem.em < BASE_VALIDA) return baseMem;
+  }
+  if (!baseBuild) {
+    baseBuild = baseFaccia()
+      .then(async (d: any) => { baseMem = d; await rpc('tarefas_srv_cache', { p_k: 'faccia-base-v1', p_dados: d }).catch(() => null); })
+      .catch((e: any) => { console.error('kf-tarefas base de pacientes', String(e?.message || e).slice(0, 160)); })
+      .finally(() => { baseBuild = null; });
+    (globalThis as any).EdgeRuntime?.waitUntil?.(baseBuild);
+  }
+  return baseMem;
+}
+
 // Nível e tipo de quem casa com o nome do lead, só se for único na base. Casa = já teve atendimento realizado.
 function marcarTipo(t: any, base: any) {
   const lista: any[] = base?.pacientes || [];
@@ -586,7 +607,7 @@ async function perguntarIA(eu: any, pergunta: string, ctx: any, refazer = false)
     if (ctx.n) c += `\nPaciente: ${s(ctx.n)}.`;
     if (ctx.n) {
       // Tipo (22/12): contexto interno. Sem nome único no histórico = desconhecido, sem histórico.
-      const b: any = await comCache('faccia-base-v1', 86400, baseFaccia).catch(() => null);
+      const b: any = await baseAtual().catch(() => null);
       const i = b ? casarNomeUnico(String(ctx.n), (b.pacientes || []).map((x: any) => x.chave)) : -1;
       const p = i >= 0 ? b.pacientes[i] : null;
       c += p && p.realizados > 0
@@ -696,15 +717,15 @@ Deno.serve(async (req: Request) => {
 
     if (q.acao === 'contagem_niveis') {  // só o Carlos; só números, para a aba dele
       if (eu.papel !== 'dono') return json({ erro: 'acesso negado' }, 403);
-      const b: any = await comCache('faccia-base-v1', 86400, baseFaccia);
+      const b: any = await baseAtual();
+      if (!b) return json({ pronta: false });  // a base ainda está sendo montada; tenta de novo daqui a pouco
       const pac: any[] = b.pacientes || [];
-      return json({ vip: pac.filter(p => p.nivel === 'vip').length, queen: pac.filter(p => p.nivel === 'queen').length, da_casa: pac.filter(p => p.realizados > 0).length, pacientes: pac.length, periodo: b.periodo });
+      return json({ pronta: true, vip: pac.filter(p => p.nivel === 'vip').length, queen: pac.filter(p => p.nivel === 'queen').length, da_casa: pac.filter(p => p.realizados > 0).length, pacientes: pac.length, periodo: b.periodo });
     }
 
     if (q.acao === 'fontes') {
-      const [ag, pe, si, bs] = await Promise.allSettled([comCache('faccia-agenda-v3', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias), comCache('kommo-sinais-v1', TTL_SINAIS, sinais), comCache('faccia-base-v1', 86400, baseFaccia)]);
-      const base: any = bs.status === 'fulfilled' ? bs.value : null;
-      if (!base) console.error('kf-tarefas base de pacientes indisponível');
+      const [ag, pe, si] = await Promise.allSettled([comCache('faccia-agenda-v3', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias), comCache('kommo-sinais-v1', TTL_SINAIS, sinais)]);
+      const base: any = await baseAtual().catch(() => null);  // sem base pronta, a página segue sem ícone
       const out: any = {};
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
       if (pe.status === 'fulfilled') {

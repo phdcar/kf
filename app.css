@@ -950,3 +950,15 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .hold.solte .seg-f{background:color-mix(in srgb,var(--lil) 34%,transparent)}
 .hold:focus-visible{outline:2px solid var(--lil);outline-offset:3px}
 .seg-link{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;margin-top:6px;border-radius:12px;background:var(--lilbg);color:var(--lil);font:600 14px Inter,sans-serif;text-decoration:none}
+
+/* Ícones de tipo da paciente (22/12): traço da página, cor do texto, claro e escuro */
+.tipo-ic{display:inline-flex;align-items:center;vertical-align:-0.2em;margin-right:4px;color:inherit;font-size:1em}
+.tipo-ic svg{display:block}
+.ico{display:inline-flex;align-items:center;margin-right:6px;flex:none}
+.leg-tipo{margin:2px 0 14px;font-size:.82em;opacity:.9}
+.leg-l{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0}
+.leg-i{display:inline-flex;align-items:center;white-space:nowrap}
+.leg-c{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;overflow-wrap:anywhere}
+.leg-c span{display:inline-flex;align-items:center}
+.pz-n .tag{white-space:nowrap}
+.pz-n .qd{white-space:nowrap}

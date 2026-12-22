@@ -21,7 +21,7 @@ test('origem: só Trafego e Instagram geram ícone', () => {
 test('casa vale sobre a origem', () => {
   const r = T.tipoPaciente({ casa: true, origem: 'trafego' });
   assert.strictEqual(r.tipo, 'casa');
-  assert.strictEqual(r.icone, '🏠');
+  assert.match(r.icone, /^<svg/);
   assert.strictEqual(r.rotulo, 'Da casa');
 });
 
@@ -31,14 +31,14 @@ test('casa provável aparece no rótulo', () => {
 });
 
 test('bio e tráfego', () => {
-  assert.strictEqual(T.tipoPaciente({ origem: 'bio' }).icone, '🌿');
-  assert.strictEqual(T.tipoPaciente({ origem: 'trafego' }).icone, '📣');
+  assert.match(T.tipoPaciente({ origem: 'bio' }).icone, /^<svg/);
+  assert.match(T.tipoPaciente({ origem: 'trafego' }).icone, /^<svg/);
   assert.strictEqual(T.tipoPaciente({}).icone, '');
 });
 
 test('Queen e VIP têm ícone próprio, sem valor', () => {
   const r = T.tipoPaciente({ casa: true, nivel: 'queen' });
-  assert.strictEqual(r.icone_nivel, '👑');
+  assert.match(r.icone_nivel, /^<svg/);
   assert.strictEqual(r.rotulo_nivel, 'Queen');
   assert.ok(!JSON.stringify(r).match(/\d{4,}/), 'nenhum valor em dinheiro na saída');
 });

@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 71;
+const VERSAO = 72;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -786,8 +786,8 @@ function tarefa(t, c, p) {
   const nl = notaLead(t), nc = nl ? null : notaCasa(t);
   if (nl) { chips.unshift(`<span class="tag c-${nl.origem[2]}">${esc(nl.origem[0])}</span>`); if (t.nota.casa && t.nota.bairro && !chips.some(c => c.includes('🏠'))) chips.push(`<span class="tag c-grn">🏠 Prioridade · ${esc(t.nota.bairro)}</span>`); }
   if (t.ct) { const tp = TIPO_CASA[t.ct]; chips.unshift(`<span class="tag c-${tp[1]}">${tp[0]}</span>`); if (t.casa?.casa_bairro && t.casa.bairro && !chips.some(c => c.includes('🏠'))) chips.push(`<span class="tag c-grn">🏠 Prioridade · ${esc(t.casa.bairro)}</span>`); }
-  // Tipo e nível (22/12): 🏠 da casa (já teve atendimento no Faccia) ou 📣 tráfego / 🌿 bio; estrela (VIP) ou coroa (Queen) na frente. Sem dado, sem ícone.
-  if (t.tp && window.TipoPaciente) { const TP = window.TipoPaciente.ICONES; if (t.tp.nivel && TP[t.tp.nivel]) chips.unshift(`<span class="tag c-amb">${TP[t.tp.nivel].icone} ${TP[t.tp.nivel].rotulo}</span>`); if (t.tp.tipo === 'casa' && !t.ct) chips.unshift(`<span class="tag c-grn">${TP.casa.icone} ${TP.casa.rotulo}</span>`); else if (t.tp.tipo && TP[t.tp.tipo]) chips.push(`<span class="tag c-lil">${TP[t.tp.tipo].icone} ${TP[t.tp.tipo].rotulo}</span>`); }
+  // Tipo e nível (22/12): da casa (com VIP ou Queen, quando houver); origem só se não for da casa
+  if (t.tp && window.TipoPaciente) { if (t.tp.nivel) chips.unshift(`<span class="tag c-amb">${iconeTipo(t.tp.nivel)}${esc(window.TipoPaciente.ICONES[t.tp.nivel].rotulo)}</span>`); if (t.tp.tipo === 'casa') chips.unshift(`<span class="tag c-grn">${iconeTipo('casa')}Da casa</span>`); else if (t.tp.tipo) chips.push(`<span class="tag c-lil">${iconeTipo(t.tp.tipo)}${esc(window.TipoPaciente.ICONES[t.tp.tipo].rotulo)}</span>`); }
   if (t.tema && !t.atraso) chips.unshift(`<span class="tag c-brn">${esc(t.tema)}</span>`);
   b += chips.length ? `<div class="tags">${chips.join('')}</div>` : '';
   b += blocoNota(t);
@@ -1013,7 +1013,7 @@ const kommoHoje = p => p.papel === 'dono' ? [] : pendDe(p).filter(t => t.atraso 
 // enquanto o Kommo não foi lido (abertura da página) ninguém diz "tudo resolvido": antes piscava verde e depois virava "esperam resposta"
 const kommoLido = () => !!F && !F.pendenciasErro;
 const aindaVivo = p => esperandoDe(p).length + kommoHoje(p).length;
-const idadeEsp = x => x.minutos != null && x.minutos < 60 ? `${Math.max(1, x.minutos)} min` : `${x.horas}h`;
+const idadeEsp = x => x.minutos != null && x.minutos < 60 ? `${Math.max(1, x.minutos)} min` : x.horas != null ? `${x.horas}h` : '';
 // o nome abre a ficha com três respostas prontas e, de lá, o Kommo (Carlos, 11/12)
 const nomeEsp = x => `<button type="button" class="nk" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Responder ${esc(x.nome)}">${esc(x.nome)}</button>`;
 function blocoResponder(p, comDono) {
@@ -1021,16 +1021,18 @@ function blocoResponder(p, comDono) {
   if (!it.length) return '';
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
   let fechou = false;
-  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s"><span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span><div><div class="pz-n"><b>${[iconesTipo(x.tp), nomeEsp(x)].filter(Boolean).join(' ')}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div></div></div></div>`; }).join('');
+  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s"><span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span><div><div class="pz-n"><b>${iconesTipo(x.tp)}${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}${comDono ? ` <span class="qd">· ${esc(QUEM[x.dono] || x.dono)}</span>` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div></div></div></div>`; }).join('');
   const em = F?.sinais?.em ? `Kommo às ${hora(F.sinais.em)}.` : '';
   return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}${it.length > 15 ? `<p class="nota-f">E mais ${it.length - 15}.</p>` : ''}</section>`;
 }
 function blocoSinais(p) {
   if (!F?.sinais) return '';
   const comDono = p.papel === 'dono';
+  if (comDono) pedirContagem();
   const sr = sinaisDe(p, 'semRetorno'), sp = sinaisDe(p, 'semPasso');
   let h = '';
-  if (sr.length) h += `<section class="emalerta vivo"><h2><span class="nv"><i class="pulso"></i>Esperando resposta</span><span class="cont">${sr.length}</span></h2><p class="d">Mandaram mensagem e ninguém respondeu há 2 horas ou mais.</p>${sr.slice(0, 20).map(x => `<div class="pz"><div class="pz-r pz-s"><span class="idade${x.horas >= 24 ? ' velha' : ' media'}">${x.horas}h</span><div><div class="pz-n"><b>${linkLead(x)}</b>${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}desde ${hora(x.desde)}</div></div></div></div>`).join('')}</section>`;
+  h += legendaTipo(comDono);
+  if (sr.length) h += `<section class="emalerta vivo"><h2><span class="nv"><i class="pulso"></i>Esperando resposta</span><span class="cont">${sr.length}</span></h2><p class="d">Mandaram mensagem e ninguém respondeu há 2 horas ou mais.</p>${sr.slice(0, 20).map(x => `<div class="pz"><div class="pz-r pz-s"><span class="idade${x.horas >= 24 ? ' velha' : ' media'}">${x.horas}h</span><div><div class="pz-n"><b>${linkLead(x)}</b>${comDono ? ` <span class="qd">· ${esc(QUEM[x.dono] || x.dono)}</span>` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}desde ${hora(x.desde)}</div></div></div></div>`).join('')}</section>`;
   h += blocoSemPasso(p);
   return h;
 }
@@ -1176,20 +1178,36 @@ function linhaT(t, k) {
   return { n: t.n, h, c, hc: feita ? 'g' : t.atraso ? 'r' : '', at: `data-qa="${k}" data-qid="${t.id}"`, cls: feita ? 'feito' : '' };
 }
 // ícones de tipo e nível (22/12) antes do nome: 🏠 da casa, 📣 tráfego, 🌿 bio; ⭐ VIP, 👑 Queen
-function iconesTipo(tp) { if (!tp || !window.TipoPaciente) return ''; const TP = window.TipoPaciente.ICONES; return [tp.nivel && TP[tp.nivel] ? TP[tp.nivel].icone : '', tp.tipo === 'casa' ? TP.casa.icone : (tp.tipo && TP[tp.tipo] ? TP[tp.tipo].icone : '')].filter(Boolean).join(''); }
+// ícone de tipo e nível (22/12): SVG no traço da página, com nome para leitor de tela e no título
+function iconeTipo(k) { const TP = window.TipoPaciente?.ICONES; if (!TP || !TP[k]) return ''; return `<span class="tipo-ic" role="img" aria-label="${esc(TP[k].rotulo)}" title="${esc(TP[k].rotulo)}">${TP[k].svg}</span>`; }
+function iconesTipo(tp) { if (!tp) return ''; return [tp.nivel ? iconeTipo(tp.nivel) : '', tp.tipo === 'casa' ? iconeTipo('casa') : (tp.tipo ? iconeTipo(tp.tipo) : '')].filter(Boolean).join(''); }
+// legenda curta para a equipe; para o Carlos, a contagem do Faccia (só números)
+let contagemNiv = null, contagemEm = 0;
+function pedirContagem() { if (Date.now() - contagemEm < 600e3) return; contagemEm = Date.now(); funcao({ acao: 'contagem_niveis' }).then(c => { contagemNiv = c; render(); }).catch(() => { contagemNiv = { erro: true }; }); }
+function legendaTipo(dono) {
+  const TP = window.TipoPaciente?.ICONES; if (!TP) return '';
+  const itens = ['casa', 'vip', 'queen', 'trafego', 'bio'].map(k => `<span class="leg-i">${iconeTipo(k)}${esc(TP[k].rotulo)}</span>`).join('');
+  let c = '';
+  if (dono && contagemNiv) {
+    if (contagemNiv.erro) c = '<p class="leg-c">Não consegui contar agora.</p>';
+    else if (contagemNiv.pronta === false) c = '<p class="leg-c">A base do Faccia ainda está sendo montada.</p>';
+    else c = `<p class="leg-c"><span>Faccia desde dez/25, só você vê:</span> <span>${iconeTipo('vip')} ${contagemNiv.vip} VIP</span> <span>${iconeTipo('queen')} ${contagemNiv.queen} Queen</span> <span>${iconeTipo('casa')} ${contagemNiv.da_casa} da casa</span> <span>de ${contagemNiv.pacientes} pacientes</span></p>`;
+  }
+  return `<div class="leg-tipo"><p class="leg-l">${itens}</p>${c}</div>`;
+}
 function linhaEsp(x, comDono) {
   const m = minDesde(x);
   const jn = x.situacao?.janela;  // o que explica a ordem: quem tem janela aberta mostra quanto resta; o resto, que usa modelo
-  return { n: [iconesTipo(x.tp), x.nome].filter(Boolean).join(' '), h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'Modelo Meta') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
+  return { n: x.nome, ico: iconesTipo(x.tp), h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'Modelo Meta') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
 }
-const linhaPendQ = t => ({ n: [iconesTipo(t.tp), t.lead?.nome || t.texto].filter(Boolean).join(' '), h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
+const linhaPendQ = t => ({ n: t.lead?.nome || t.texto, ico: iconesTipo(t.tp), h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
 // procura a paciente que espera, para a ficha saber desde quando e em que etapa ela está
 const acharEsp = k => (F?.sinais ? [...(F.sinais.aguardando || []), ...(F.sinais.semRetorno || [])] : []).find(x => chaveEsp(x) === k) || null;
 
 function blocoSemPasso(p) {
   const sp = sinaisDe(p, 'semPasso'), comDono = p.papel === 'dono';
   if (!sp.length) return '';
-  return `<details class="mais" data-det="sempasso"${abertos.has('sempasso') ? ' open' : ''}><summary><span><b>Sem próximo passo · ${sp.length}</b><small>Leads abertos no Kommo sem nenhuma tarefa marcada</small></span><span class="chev">›</span></summary><div class="mais-c">${sp.slice(0, 40).map(x => `<div class="sp-row"><b class="sp-n">${linkLead(x)}</b><span class="sp-e">${esc(x.etapa)}${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</span></div>`).join('')}${sp.length > 40 ? `<p class="nota-f">E mais ${sp.length - 40} no Kommo.</p>` : ''}</div></details>`;
+  return `<details class="mais" data-det="sempasso"${abertos.has('sempasso') ? ' open' : ''}><summary><span><b>Sem próximo passo · ${sp.length}</b><small>Leads abertos no Kommo sem nenhuma tarefa marcada</small></span><span class="chev">›</span></summary><div class="mais-c">${sp.slice(0, 40).map(x => `<div class="sp-row"><b class="sp-n">${linkLead(x)}</b><span class="sp-e">${esc(x.etapa)}${comDono ? ` <span class="qd">· ${esc(QUEM[x.dono] || x.dono)}</span>` : ''}</span></div>`).join('')}${sp.length > 40 ? `<p class="nota-f">E mais ${sp.length - 40} no Kommo.</p>` : ''}</div></details>`;
 }
 function blocoKommo(itens, titulo, nota, comDono) {
   if (!itens.length) return '';
@@ -1215,7 +1233,7 @@ function quadrosEquipe(p) {
   return [
     { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (velhos ? 'red' : 'amb') : 'ok', vivo: true,
       rows: esp.map(x => linhaEsp(x, comDono)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando resposta',
-      html: () => blocoResponder(p, comDono) || vazioQ(lido ? 'Ninguém esperando resposta no Kommo 🌷' : 'Conferindo o Kommo…') },
+      html: () => { if (comDono) pedirContagem(); return legendaTipo(comDono) + (blocoResponder(p, comDono) || vazioQ(lido ? 'Ninguém esperando resposta no Kommo 🌷' : 'Conferindo o Kommo…')); } },
     { k: 'atr', l: 'Atrasadas', t: 'Atrasadas', n: atr.length, st: atr.length ? 'red' : 'ok',
       rows: atr.map(t => linhaT(t, 'atr')), vazio: 'Nada ficou para trás',
       html: () => secao(p, gAtr, ts) || vazioQ('Nada ficou para trás. Obrigado 🌷') },
@@ -1269,7 +1287,7 @@ function quadrosCarlos(p) {
       html: () => (blocoAlertas(p) || '') + blocoSemPasso(p) || vazioQ('Nada fora do lugar agora.') },
     { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (esp.some(x => minDesde(x) >= 120) ? 'red' : 'amb') : 'ok', vivo: true,
       rows: esp.map(x => linhaEsp(x, true)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando',
-      html: () => blocoResponder(p, true) || vazioQ('Ninguém esperando resposta no Kommo 🌷') },
+      html: () => { pedirContagem(); return legendaTipo(true) + (blocoResponder(p, true) || vazioQ('Ninguém esperando resposta no Kommo 🌷')); } },
     { k: 'equipe', l: 'Equipe', t: 'Equipe', n: eq.reduce((s, x) => s + lista(x).filter(t => t.estado === 'feita').length, 0), de: eq.reduce((s, x) => s + lista(x).length, 0), st: eq.some(x => atrasadas(x).length) ? 'red' : 'azul',
       rows: eq.map(x => { const l = lista(x), a = atrasadas(x).length; return { n: x.nome, h: a ? pl(a, 'atrasada', 'atrasadas') : `${l.filter(t => t.estado === 'feita').length} de ${l.length} feitas`, c: a ? 'r' : 'g', hc: a ? 'r' : '', at: 'data-qa="equipe"' }; }),
       vazio: 'Sem equipe no plano',
@@ -1352,7 +1370,7 @@ function liqQuadro(t) {
 
 function quadroHTML(q) {
   const rows = q.rows.slice(0, MAXQ), resto = q.rows.length - rows.length;
-  const li = r => `<li class="${r.cls || ''}"><button type="button" ${r.at}><i class="d ${r.c || ''}"></i><span class="n">${esc(r.n)}</span>${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}</button></li>`;
+  const li = r => `<li class="${r.cls || ''}"><button type="button" ${r.at}><i class="d ${r.c || ''}"></i>${r.ico ? `<span class="ico">${r.ico}</span>` : ''}<span class="n">${esc(r.n)}</span>${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}</button></li>`;
   // enquanto o Faccia e o Kommo não respondem, a caixa vazia diz que está lendo; não afirma "nada" nem "tudo certo" antes da hora
   const lendo = !F && (FONTE_Q[q.k] || 'F') === 'F' && !q.rows.length;
   const st = lendo && q.st === 'ok' ? 'esp' : q.st;
