@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 56;
+const VERSAO = 57;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -423,6 +423,7 @@ function pedidoEsp(x, n) {
     '1) acolher, agradecer o contato e perguntar, com uma pergunta aberta, o que ela procura. Não peça desculpas pela demora: a equipe pode já ter conversado com ela fora deste registro;',
     '2) explicar em poucas palavras como é a consulta com a Dra. Kamila e o que ela leva da consulta;',
     '3) convidar para a consulta, oferecendo dois horários concretos ([dia A] ou [dia B]) e a reserva da vaga.',
+    x.conversou ? 'A equipe já respondeu a ela antes da última mensagem dela: não é primeiro contato. Não repita a queixa nem o valor da consulta, não peça desculpas e continue o que já foi tratado.' : '',
     REGRAS_CAD].filter(Boolean).join('\n');
 }
 function abrirGanchos(n, auto, esp) {
@@ -437,6 +438,16 @@ function abrirGanchos(n, auto, esp) {
   if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
   const minha = ach && ach.p.id === D.eu.id && ach.t.estado === 'aberta' && podeMarcar(ach.p);
   if (!gch.r && (auto || minha)) criarGanchos(true); else desenharGanchos();
+}
+// "Já conversamos": a paciente sai de Esperando (volta sozinha se ela escrever de novo). Nada muda no Kommo.
+async function marcarJaConversamos() {
+  const e = gch?.esp; if (!e?.id) return;
+  try {
+    await funcao({ acao: 'ja_conversamos', lead: e.id, nota: '' });
+    if (F?.sinais) { F.sinais.aguardando = (F.sinais.aguardando || []).filter(x => x.id !== e.id); F.sinais.semRetorno = (F.sinais.semRetorno || []).filter(x => x.id !== e.id); }
+    fecharGanchos(); toast(`${String(e.nome).split(/\s+/)[0]} sai da espera. Se ela escrever de novo, volta.`);
+    desenharGanchos(); carregar(true);
+  } catch (err) { if (gch) { gch.erro = erroIA(err, 'Não consegui marcar agora. Tente de novo.'); desenharGanchos(); } }
 }
 function fecharGanchos() { gCtl?.abort(); gSeq++; gch = null; }
 async function criarGanchos(forcar) {
@@ -473,6 +484,7 @@ function desenharGanchos() {
       <div class="acoes"><button class="copy" data-a="gch-copiar">Copiar mensagem</button><button class="link lil" data-a="gch-outras">Outras ideias</button></div>
       <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA não lê a mensagem dela, só a hora e a etapa no Kommo; para uma resposta sob medida, cole a mensagem em Perguntar à IA.' : ''}</p>`;
   } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que ela já disse.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
+  if (gch.esp && gch.esp.id) h += `<div class="acoes"><button class="link" data-a="gch-ja">Já conversamos</button></div>`;
   el.innerHTML = h;
 }
 function linhaTempo(l) {
@@ -1804,6 +1816,7 @@ document.addEventListener('click', e => {
   }
   if (a === 'qd-fechar') { fecharQuadro(); return; }
   if (a === 'gch-criar') { criarGanchos(true); return; }
+  if (a === 'gch-ja') { marcarJaConversamos(); return; }
   if (a === 'gch-outras') { criarGanchos(true); return; }
   if (a === 'gch-copiar') { copiar(e.target.closest('button'), $('gchmsg')); return; }
   if (a === 'cad-copiar') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
