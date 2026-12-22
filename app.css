@@ -893,7 +893,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .cad h2{font-size:16px;margin:0 0 4px}
 .cad .d{margin:0 0 6px;color:var(--soft);font-size:13px}
 .modelo{margin:0 0 10px}
-.jan-l{margin:4px 0 0;font-size:14px;font-weight:600}
+.jan-l{margin:4px 0 8px;font-size:14px;font-weight:600}
 .jan-a{color:var(--soft)}
 .jan-f{color:var(--soft)}
 .jan-urg{color:#b42318}
