@@ -476,8 +476,9 @@ function desenharGanchos() {
   el.hidden = false;
   const nome = esc(String(gch.n).trim().split(/\s+/)[0]), ab = gch.r?.abordagens || [];
   const sit = gch.esp?.situacao;
-  let h = gch.esp ? (sit?.modelo_texto ? '<h3>Quando ela responder</h3>' : '<h3>Respostas para mandar agora</h3>') : '<h3>Ideias de gancho</h3>';
-  if (sit?.modelo_texto) h += `<div class="modelo"><p class="modelo-k">Modelo aprovado</p><div class="modelo-n"><b>${esc(sit.modelo)}</b><button class="mini" type="button" data-a="copiar-nome" data-nome="${esc(sit.modelo)}">Copiar nome</button></div><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
+  let h = gch.esp ? (sit?.modelo_texto ? '<h3>Mande este modelo agora</h3>' : '<h3>Respostas para mandar agora</h3>') : '<h3>Ideias de gancho</h3>';
+  if (sit?.modelo_texto) h += `<div class="modelo"><div class="modelo-n"><b>${esc(sit.modelo)}</b><button class="mini" type="button" data-a="copiar-nome" data-nome="${esc(sit.modelo)}">Copiar nome</button></div><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
+  if (sit?.modelo_texto) h += '<h3 class="gch-quando">Quando ela responder</h3>';
   if (gch.carregando) h += `<p class="gch-s">${gch.esp ? `Pensando em três respostas para ${nome}: acolher, explicar a consulta e convidar…` : `Pensando em três jeitos de puxar a conversa com ${nome}…`}</p><div class="ia-load"><i></i><i></i><i></i></div>`;
   else if (ab.length) {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
