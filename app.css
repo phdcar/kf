@@ -920,3 +920,16 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 /* texto sempre limpo por cima do líquido: o aviso de leitura vai numa plaquinha, e o resto ganha um contorno suave do fundo da caixa */
 .liqd li.vazio{width:fit-content;max-width:100%;margin:2px 0 0 -6px;padding:3px 6px;border-radius:8px;background:color-mix(in srgb,var(--card) 86%,transparent);color:var(--ink)}
 .liqd .qh,.liqd li:not(.vazio){text-shadow:0 0 3px var(--card),0 0 6px var(--card)}
+
+/* banner das pacientes esperando (22/12): lilás, leve, some sozinho; fundo opaco para ler bem sobre os cartões */
+.pacb{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:7;width:min(560px,calc(100vw - 24px));opacity:0;transform:translate(-50%,16px) scale(.97);transition:opacity .4s ease,transform .5s cubic-bezier(.2,.9,.3,1.1);pointer-events:none}
+.pacb.on{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+.pacb[hidden]{display:none}
+.pacb-in{display:flex;align-items:center;gap:6px;padding:7px 6px 7px 8px;border-radius:20px;background:var(--elev);box-shadow:inset 0 0 0 1px var(--lilbg),0 10px 26px -10px rgba(0,0,0,.5)}
+.pacb-c{flex:1;min-width:0;display:flex;align-items:center;gap:9px;border:0;background:none;padding:4px 2px;color:inherit;font:inherit;font-size:14px;line-height:1.25;text-align:left;cursor:pointer}
+.pacb-f{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--lilbg);font-size:16px;transform-origin:50% 100%;animation:pacb-tulipa 1.1s ease-out both}
+.pacb-t{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;animation:pacb-fala .45s ease both}
+.pacb-x{flex:none;min-height:34px;padding:0 8px;border:0;border-radius:12px;background:none;color:var(--soft);font:500 12px/1 Inter,sans-serif;white-space:nowrap;cursor:pointer}
+@keyframes pacb-tulipa{0%{transform:rotate(0)}25%{transform:rotate(-14deg)}50%{transform:rotate(10deg)}72%{transform:rotate(-5deg)}100%{transform:rotate(0)}}
+@keyframes pacb-fala{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pacb{transition:opacity .2s;transform:translate(-50%,0)}.pacb-f,.pacb-t{animation:none}}

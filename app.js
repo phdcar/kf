@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 67;
+const VERSAO = 68;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1467,6 +1467,56 @@ function desenharAviso() {
 }
 setInterval(() => { if (document.visibilityState === 'visible') desenharAviso(); }, 20 * 1000);
 
+// ---------- banner das pacientes esperando (Carlos, 22/12): aparece de tempos em tempos, fica uns segundos e se recolhe ----------
+// Usa a mesma lista de "Esperando" (esperandoDe), sem regra paralela. Não aparece com folha, ficha, gaveta ou campo aberto,
+// e não volta antes de 10 min. "Agora não" pausa por 1 hora. Quem lê a tela recebe o aviso uma vez, não a cada volta.
+const PACB_MOSTRA = 9e3, PACB_CICLO = 10 * 6e4, PACB_TROCA = 4.5e3, PACB_PAUSA = 6e4 * 60;
+const PACB_FRASES = [
+  n => `${n} está por aqui há {t}. Que tal um oi?`,
+  n => `${n} aguarda há {t}. Um oi leve?`,
+  n => `${n} espera há {t}. Um oizinho?`,
+  n => `${n} está na sala há {t}. Que tal chamar?`,
+  n => `Boa chance: ${n} espera há {t}.`,
+];
+let pacbUltimo = 0, pacbLista = [], pacbI = 0, pacbTimer = null, pacbTroca = null, pacbAnunciado = '', pacbFrase = 0;
+const pacbPausado = () => Number(localStorage.getItem('pacb-pausa') || 0) > Date.now();
+const pacbTempo = m => m < 60 ? `${Math.max(1, m)} min` : `${Math.floor(m / 60)} ${Math.floor(m / 60) === 1 ? 'hora' : 'horas'}`;
+function pacbItens() {
+  const p = pessoa(aba);
+  if (!p || p.papel === 'dono' || !F?.sinais || !D || document.querySelector('.sk-t')) return [];  // nada antes de a página carregar (o líquido ainda corre)
+  return esperandoDe(p).filter(x => x.nome).map(x => ({ x, m: minDesde(x) })).sort((a, b) => b.m - a.m);
+}
+function pacbOcupado() {
+  const ativo = document.activeElement;
+  return ['iaf', 'folha', 'hist', 'gav', 'qd', 'veu'].some(id => $(id) && !$(id).hidden) || mudando || adiando || mandando || desfazendo || foco ||
+    (ativo && (/^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName) || ativo.isContentEditable)) || document.visibilityState !== 'visible';
+}
+function pacbFechar() {
+  clearInterval(pacbTroca); clearTimeout(pacbTimer); pacbTroca = pacbTimer = null;
+  const el = $('pacb'); if (!el || el.hidden) return;
+  el.classList.remove('on'); setTimeout(() => { if (!el.classList.contains('on')) el.hidden = true; }, 380);
+}
+function pacbMostrar(i) {
+  const el = $('pacb'); const it = pacbLista[i % pacbLista.length]; if (!el || !it) return;
+  const nome = nomeBonito(it.x.nome), frase = PACB_FRASES[pacbFrase % PACB_FRASES.length](esc(nome)).replace('{t}', esc(pacbTempo(it.m)));
+  const chave = pacbLista.map(o => `${o.x.nome}|${pacbTempo(o.m)}`).join(';');
+  el.setAttribute('aria-live', chave !== pacbAnunciado ? 'polite' : 'off'); pacbAnunciado = chave;
+  const ficha = it.x.id ? ` data-hist="${esc(it.x.id)}" data-hn="${esc(nome)}" data-esp="${esc(chaveEsp(it.x))}"` : '';
+  el.innerHTML = `<div class="pacb-in"><button type="button" class="pacb-c" data-a="pacb-ver"${ficha} aria-label="Abrir a ficha de ${esc(nome)}"><span class="pacb-f" aria-hidden="true">🌷</span><span class="pacb-t">${frase}</span></button><button type="button" class="pacb-x" data-a="pacb-agora">Agora não</button></div>`;
+  if (el.hidden) { el.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); } else el.classList.add('on');
+}
+function pacbVerificar() {
+  const lista = pacbItens();
+  if (!lista.length) { pacbLista = []; pacbFechar(); return; }
+  if (pacbTimer || pacbPausado() || pacbOcupado() || Date.now() - pacbUltimo < PACB_CICLO) return;
+  pacbUltimo = Date.now(); pacbLista = lista; pacbI = 0; pacbFrase = Math.floor(Math.random() * PACB_FRASES.length);
+  pacbMostrar(0);
+  if (lista.length > 1) pacbTroca = setInterval(() => { pacbI++; pacbMostrar(pacbI); }, PACB_TROCA);
+  pacbTimer = setTimeout(pacbFechar, PACB_MOSTRA * (lista.length > 1 ? 1.5 : 1));
+}
+setInterval(pacbVerificar, 15 * 1000);
+document.addEventListener('click', e => { if (e.target.closest?.('.pacb-c')) pacbFechar(); }, true);
+
 function render() {
   const p = pessoa(aba);
   if (!p) return;
@@ -1916,6 +1966,13 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn, !!hb.dataset.esp, hb.dataset.esp ? acharEsp(hb.dataset.esp) : null); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
+  if (a === 'pacb-ver') { // banner sem paciente com id: abre a lista de Esperando
+    pacbFechar(); if (!$('hist').hidden) fecharHist();
+    if (!['fazer', 'hoje'].includes(souDono() && aba === D.eu.id ? vistaC : vista)) { vista = 'fazer'; vistaC = 'hoje'; }
+    abrirQuadro('esp');
+    return;
+  }
+  if (a === 'pacb-agora') { localStorage.setItem('pacb-pausa', String(Date.now() + PACB_PAUSA)); pacbFechar(); return; }
   if (a === 'aviso-ver') { // abre a folha "Esperando", com a ficha de cada uma a um toque
     if (!$('hist').hidden) fecharHist();
     if (!['fazer', 'hoje'].includes(souDono() && aba === D.eu.id ? vistaC : vista)) { vista = 'fazer'; vistaC = 'hoje'; }
