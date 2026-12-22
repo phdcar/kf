@@ -363,7 +363,7 @@ function abrirHist(lead, n, auto, esp) {
   histAtual = { lead, n };
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
   $('hh').textContent = n || 'Histórico';
-  const espL = esp ? (() => { const m = minDesde(esp); return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}${esp.situacao?.janela ? ` · <b class="jan${esp.situacao.janela.aberta && esp.situacao.janela.restaMin <= 120 ? ' jan-urg' : ''}">Janela ${esp.situacao.janela.aberta ? 'faltam ' + esp.situacao.janela.txt : 'fechada: use modelo'}</b>` : ''}</p>`; })() : '';
+  const espL = esp ? (() => { const m = minDesde(esp), j = esp.situacao?.janela; const txtJ = j ? (j.aberta ? `Restam ${fmtRestam(j.restaMin)} para responder` : 'Janela de 24 h fechada · use o modelo') : ''; return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>${j ? `<p class="jan-l ${j.aberta ? (j.restaMin <= 120 ? 'jan-urg' : 'jan-a') : 'jan-f'}">${txtJ}</p>` : ''}`; })() : '';
   $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
@@ -475,9 +475,9 @@ function desenharGanchos() {
   if (!gch) { el.hidden = true; return; }
   el.hidden = false;
   const nome = esc(String(gch.n).trim().split(/\s+/)[0]), ab = gch.r?.abordagens || [];
-  let h = gch.esp ? '<h3>Respostas para mandar agora</h3>' : '<h3>Ideias de gancho</h3>';
   const sit = gch.esp?.situacao;
-  if (sit?.modelo_texto) h += `<div class="modelo"><p class="gch-s">Modelo aprovado no Kommo, com este nome exato: <b>${esc(sit.modelo)}</b>. Janela fechada: só este modelo chega. Envio só com confirmação do Carlos.</p><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
+  let h = gch.esp ? (sit?.modelo_texto ? '<h3>Quando ela responder</h3>' : '<h3>Respostas para mandar agora</h3>') : '<h3>Ideias de gancho</h3>';
+  if (sit?.modelo_texto) h += `<div class="modelo"><p class="modelo-k">Modelo aprovado</p><div class="modelo-n"><b>${esc(sit.modelo)}</b><button class="mini" type="button" data-a="copiar-nome" data-nome="${esc(sit.modelo)}">Copiar nome</button></div><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
   if (gch.carregando) h += `<p class="gch-s">${gch.esp ? `Pensando em três respostas para ${nome}: acolher, explicar a consulta e convidar…` : `Pensando em três jeitos de puxar a conversa com ${nome}…`}</p><div class="ia-load"><i></i><i></i><i></i></div>`;
   else if (ab.length) {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
@@ -954,6 +954,7 @@ const linkLead = x => x.id ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${en
 // Quem mandou mensagem no Kommo e ainda não teve resposta, do mais recente ao mais antigo. Atualiza a cada 2 minutos.
 // Ordem da espera (22/12): 1) janela aberta, quem tem menos tempo restante no topo; 2) janela fechada, em grupo próprio,
 // do mais recente para o mais antigo, com o uso de modelo aprovado. Quem não tem janela informada fica no meio.
+const fmtRestam = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60} min` : ''}`;
 const grupoJanela = x => x.situacao?.janela ? (x.situacao.janela.aberta ? 0 : 2) : 1;
 const ordemEspera = (a, b) => grupoJanela(a) - grupoJanela(b)
   || (grupoJanela(a) === 0 ? (a.situacao.janela.restaMin - b.situacao.janela.restaMin) : (grupoJanela(a) === 2 ? (a.situacao.horas - b.situacao.horas) : ((b.minutos ?? b.horas * 60) - (a.minutos ?? a.horas * 60))));
@@ -970,7 +971,8 @@ function blocoResponder(p, comDono) {
   const it = ordEsp(esperandoDe(p));
   if (!it.length) return '';
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
-  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60; return `<div class="pz"><div class="pz-r pz-s"><span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span><div><div class="pz-n"><b>${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${x.situacao?.janela && !x.situacao.janela.aberta ? ' · janela fechada: use o modelo aprovado' : ''}</div></div></div></div>`; }).join('');
+  let fechou = false;
+  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · usar modelo aprovado</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s"><span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span><div><div class="pz-n"><b>${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div></div></div></div>`; }).join('');
   const em = F?.sinais?.em ? `Kommo às ${hora(F.sinais.em)}.` : '';
   return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}${it.length > 15 ? `<p class="nota-f">E mais ${it.length - 15}.</p>` : ''}</section>`;
 }
@@ -1126,7 +1128,8 @@ function linhaT(t, k) {
 }
 function linhaEsp(x, comDono) {
   const m = minDesde(x);
-  return { n: x.nome, h: idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
+  const jn = x.situacao?.janela;  // o que explica a ordem: quem tem janela aberta mostra quanto resta; o resto, que usa modelo
+  return { n: x.nome, h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'modelo') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
 }
 const linhaPendQ = t => ({ n: t.lead?.nome || t.texto, h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
 // procura a paciente que espera, para a ficha saber desde quando e em que etapa ela está
@@ -1859,6 +1862,7 @@ document.addEventListener('click', e => {
   if (a === 'gch-copiar') { copiar(e.target.closest('button'), $('gchmsg')); return; }
   if (a === 'cad-copiar') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   const gb = e.target.closest('[data-gab]'); if (gb && gch) { gch.sel = Number(gb.dataset.gab); desenharGanchos(); return; }
+  if (a === 'copiar-nome') { const b = e.target.closest('button'); Promise.resolve().then(() => navigator.clipboard.writeText(b.dataset.nome)).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar nome'; }, 1600); }).catch(() => {}); return; }
   if (a === 'hist-ia') { const h = histAtual; fecharHist(); if (h) setTimeout(() => abrirIA({ n: h.n, x: '' }), 260); return; }
   const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); abrirKommo(kk.dataset.kommo); return; }
   if (e.target.closest('a.nk')) return;
