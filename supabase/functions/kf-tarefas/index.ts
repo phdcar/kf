@@ -82,10 +82,22 @@ const nomeBonito = (s: string) => String(s || '').trim().replace(/\s+/g, ' ').sp
 // Só o nível sai para a página, nunca o valor. Casa só por nome completo, único dos dois lados.
 // Origem: campo "Origem" do Kommo (manual). "Trafego" = tráfego pago; "Instagram" = bio da Dra. Kamila.
 const LIMITE_VIP = 10000, LIMITE_QUEEN = 15000;
-const CAMPO_ORIGEM = 1251380;
 const chaveNome = (s: string) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const nivelDoValor = (v: number) => v >= LIMITE_QUEEN ? 'queen' : v >= LIMITE_VIP ? 'vip' : null;
-const origemDoKommo = (v: string) => { const x = String(v || '').trim().toLowerCase(); return x === 'trafego' ? 'trafego' : x === 'instagram' ? 'bio' : null; };
+// BEGIN origem-kommo (22/12)
+// Origem do lead: campo Origem (1251380); sem Origem, a Campanha de tráfego (1251440) conta como tráfego pago.
+// Recorrência vira 'casa' só para o ícone; a IA não recebe histórico por isso (vale o Faccia pelo nome único).
+// Trecho sem tipos de propósito: tests/origem.test.js lê este bloco.
+const CAMPO_ORIGEM = 1251380;
+const CAMPO_CAMPANHA = 1251440;
+function origemDoKommo(v) { const x = String(v || '').trim().toLowerCase(); return x === 'trafego' ? 'trafego' : x === 'instagram' ? 'bio' : x === 'recorrencia' ? 'casa' : null; }
+function origemDeLead(l) {
+  const valor = (id) => String(((l && l.custom_fields_values) || []).find(c => c.field_id === id)?.values?.[0]?.value || '').trim();
+  const origem = valor(CAMPO_ORIGEM);
+  if (origem) return origemDoKommo(origem);
+  return valor(CAMPO_CAMPANHA).toLowerCase() === 'trafego' ? 'trafego' : null;
+}
+// END origem-kommo
 function casarNomeUnico(nome: string, nomes: string[]) {
   const partes = chaveNome(nome).split(' ');
   if (partes.length < 2 || partes.some(w => w.length < 2 || w.endsWith('.'))) return -1;
@@ -348,7 +360,7 @@ async function pendencias() {
       lead: l ? { id: l.id, nome: nomeBonito(nomeLead(l)) || `Lead ${l.id}`, funil: f?.nome || '', etapa: f?.etapas.get(l.status_id) || '' } : null,
       url: l ? `${KOMMO}/leads/detail/${l.id}` : null,
       dono, fechado: l ? (l.status_id === 142 || l.status_id === 143) : false,
-      origem: origemDoKommo(String((l?.custom_fields_values || []).find((c: any) => c.field_id === CAMPO_ORIGEM)?.values?.[0]?.value || '')),
+      origem: origemDeLead(l),
     };
   });
   // Contar pacientes, não tarefas: uma por lead (a mais atrasada), sem lead fechado
@@ -482,7 +494,7 @@ async function sinais() {
     const dono = /deise/i.test(resp) ? 'deise' : /renata/i.test(resp) ? 'renata' : /isis/i.test(resp) ? 'isis' : f ? DONO_FUNIL(f.nome) : 'carlos';
     const n = String(l.name || '').trim(), cn = nomeContato.get(contatoDe(l));
     const nome = nomeBonito((!n || /^(autolead: )?lead #/i.test(n) || /^#\d+$/.test(n)) && cn ? cn : n) || `Lead ${l.id}`;
-    const origem = origemDoKommo(String((l.custom_fields_values || []).find((c: any) => c.field_id === CAMPO_ORIGEM)?.values?.[0]?.value || ''));
+    const origem = origemDeLead(l);
     return { id: l.id, nome, etapa: f?.etapas.get(l.status_id) || '', dono, fechado: l.status_id === 142 || l.status_id === 143, origem };
   };
   // "Já conversamos" (22/12): a equipe marcou que já falou com a paciente. Ela sai da espera, a menos que tenha
