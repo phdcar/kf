@@ -728,7 +728,12 @@ const OBJ_EXTRA = `
 SAÍDA DE OBJEÇÃO PERSONALIZADA (23/12): você escreve as saídas prontas de UMA objeção para UMA paciente.
 A conduta e os limites da base aprovada são fixos: muda a redação, o momento e o gancho, nunca a regra (valor só depois de explicar a consulta, em faixa, com a palavra final da Dra. Kamila; nada de valor fechado; sem "taxa"; desconto só o que a base diz).
 Não copie a base. Use o que ela disse e o que a equipe registrou para escrever algo que só faria sentido para esta paciente.
-As três abordagens devem abrir de jeitos diferentes: não comece as três com o nome nem com a mesma palavra.
+RESPONDA PRIMEIRO, depois pergunte: se ela fez uma pergunta, a primeira frase responde a pergunta, e só então vem a pergunta aberta.
+SINCERIDADE: em dor, roxo, efeito ou tempo de recuperação, não prometa que não há nada. Diga a verdade: há incômodo, a Dra. aplica anestesia e a sensação é só a da aplicação; pode ficar roxo por alguns dias.
+NUNCA INVENTE: não prometa nada que a base não traga. Proibido: relato, depoimento ou história de paciente; oferecer material ou envio que a base não cite; afirmar o que está ou não incluído no valor ou no atendimento; qualquer fato que não esteja na base ou no que ela disse.
+ORIGEM: nunca mencione anúncio, bio, Instagram, tráfego ou de onde ela veio. Isso é contexto interno.
+O NOME: cada mensagem deve trazer o primeiro nome cedo, nos primeiros 70 caracteres (a prévia do WhatsApp conta), mas nem sempre começando pelo nome. Varie a abertura entre as três e entre pacientes.
+A IDEIA CENTRAL (valor, tempo, efeito, orçamento): leve a paciente a perceber que só a consulta presencial define o plano e os honorários, porque a Dra. analisa o rosto dela ao vivo, considera o que ela deseja, as limitações técnicas do caso e o orçamento dela. Diga isso com palavras diferentes em cada resposta; nunca repita a mesma frase.
 Mantenha os tons da base (suave, mais amena, mais incisiva) e o nome de cada um. "recomendada" é o índice (0, 1 ou 2) da que melhor serve a esta paciente.`;
 async function personalizarObjecao(eu: any, ob: any, ctx: any, evitar: any[]): Promise<any> {
   const key = env('ANTHROPIC_API_KEY');
