@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 63;
+const VERSAO = 64;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -363,7 +363,7 @@ function abrirHist(lead, n, auto, esp) {
   histAtual = { lead, n };
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
   $('hh').textContent = n || 'Histórico';
-  const espL = esp ? (() => { const m = minDesde(esp); return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}${esp.situacao?.janela ? ` · <b class="jan${esp.situacao.janela.aberta && esp.situacao.janela.restaMin <= 120 ? ' jan-urg' : ''}">Janela ${esp.situacao.janela.aberta ? 'faltam ' + esp.situacao.janela.txt : 'fechada: modelo'}</b>` : ''}</p>`; })() : '';
+  const espL = esp ? (() => { const m = minDesde(esp); return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}${esp.situacao?.janela ? ` · <b class="jan${esp.situacao.janela.aberta && esp.situacao.janela.restaMin <= 120 ? ' jan-urg' : ''}">Janela ${esp.situacao.janela.aberta ? 'faltam ' + esp.situacao.janela.txt : 'fechada: use modelo'}</b>` : ''}</p>`; })() : '';
   $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
@@ -1085,7 +1085,7 @@ const MAXQ = 4;
 const CHEV = '<svg class="chev" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const minLocal = iso => { const [h, m] = hora(iso).split(':').map(Number); return h * 60 + m; };
 const corIdade = m => m < AVISO_MIN ? 'l' : m < 120 ? 'a' : 'r';
-const ordEsp = l => [...l].sort((a, b) => minDesde(a) - minDesde(b));
+const ordEsp = l => [...l].sort(ordemEspera);  // janela aberta primeiro (menos tempo no topo), depois janela fechada
 // linha de tarefa num quadro: nome, e à direita o prazo ou há quanto tempo
 function linhaT(t, k) {
   const feita = t.estado === 'feita', adiada = t.estado === 'adiada';
