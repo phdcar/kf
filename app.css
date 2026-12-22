@@ -884,3 +884,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .cad{margin-top:16px}
 .cad h2{font-size:16px;margin:0 0 4px}
 .cad .d{margin:0 0 6px;color:var(--soft);font-size:13px}
+.jan{font-weight:600;color:var(--soft)}
+.jan-urg{color:#b42318}
+.modelo{margin:0 0 10px}

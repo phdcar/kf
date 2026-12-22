@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 61;
+const VERSAO = 62;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -363,7 +363,7 @@ function abrirHist(lead, n, auto, esp) {
   histAtual = { lead, n };
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
   $('hh').textContent = n || 'Histórico';
-  const espL = esp ? (() => { const m = minDesde(esp); return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>`; })() : '';
+  const espL = esp ? (() => { const m = minDesde(esp); return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}${esp.situacao?.janela ? ` · <b class="jan${esp.situacao.janela.aberta && esp.situacao.janela.restaMin <= 120 ? ' jan-urg' : ''}">Janela ${esp.situacao.janela.aberta ? 'faltam ' + esp.situacao.janela.txt : 'fechada: modelo'}</b>` : ''}</p>`; })() : '';
   $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
@@ -476,6 +476,8 @@ function desenharGanchos() {
   el.hidden = false;
   const nome = esc(String(gch.n).trim().split(/\s+/)[0]), ab = gch.r?.abordagens || [];
   let h = gch.esp ? '<h3>Respostas para mandar agora</h3>' : '<h3>Ideias de gancho</h3>';
+  const sit = gch.esp?.situacao;
+  if (sit?.modelo_texto) h += `<div class="modelo"><p class="gch-s">Modelo aprovado no Kommo, com este nome exato: <b>${esc(sit.modelo)}</b>. Janela fechada: só este modelo chega. Envio só com confirmação do Carlos.</p><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
   if (gch.carregando) h += `<p class="gch-s">${gch.esp ? `Pensando em três respostas para ${nome}: acolher, explicar a consulta e convidar…` : `Pensando em três jeitos de puxar a conversa com ${nome}…`}</p><div class="ia-load"><i></i><i></i><i></i></div>`;
   else if (ab.length) {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
