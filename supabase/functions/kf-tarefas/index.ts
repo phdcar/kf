@@ -112,7 +112,7 @@ async function totaisPacientes(pids: string[]) {
 }
 const pausa = (ms: number) => new Promise(r => setTimeout(r, ms));
 const BASE_DE = '2025-12-01';  // início do histórico de agendamentos no Faccia (a API traz até 93 dias por chamada)
-const PAUSA_FACCIA_MS = 1500;  // o Faccia aceita 60 leituras por minuto, compartilhadas com a agenda: aqui, uns 40 por minuto
+const PAUSA_FACCIA_MS = 2000;  // o Faccia aceita 60 leituras por minuto, compartilhadas com a agenda e a kf-faccia: aqui, 30 por minuto
 // BEGIN controle-montagem (22/12)
 // Controle da montagem da base do Faccia: uma por vez, pausa depois de erro, retomada do ponto parado.
 // Trecho sem tipos de propósito: tests/montagem.test.js lê este bloco.
@@ -139,7 +139,7 @@ function parcialValido(estado, agora) {
 // Base de pacientes (22/12): histórico de agendamentos desde dez/25 e agenda futura, refeita 1 vez por dia (cache de 24 h).
 // Guarda só o necessário: nome, total pago (vira só o nível), atendimentos realizados, última visita e tipos já feitos.
 // Se o Faccia recusar (429 ou outro erro), para no ponto parado e leva o progresso no erro (e.parcial): a próxima vez retoma dali.
-async function baseFaccia(retomar: any) {
+async function baseFaccia(retomar: any, salvar?: (p: any) => Promise<unknown>) {
   const hoje = ymd(Date.now());
   const fim = addDia(hoje, 90);
   const apps: any[] = retomar?.apps || [];
@@ -162,6 +162,7 @@ async function baseFaccia(retomar: any) {
       if (!cur) break;
     }
     cur = null;
+    if (salvar) await salvar({ ini: addDia(ini, 90), cur: null, apps, em: Date.now() });  // fim de janela: se a função cair, retoma daqui
   }
   const pac = new Map<string, { nome: string; realizados: number; ultima: string | null; feitos: Set<string> }>();
   for (const a of apps) {
@@ -210,7 +211,7 @@ async function montarBase(est: any) {
   const agora = Date.now();
   await rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { ...(est || {}), emCursoDesde: agora } }).catch(() => null);
   try {
-    const d: any = await baseFaccia(parcialValido(est, agora));
+    const d: any = await baseFaccia(parcialValido(est, agora), (p: any) => rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { emCursoDesde: agora, parcial: { ...p, em: Date.now() } } }).catch(() => null));
     baseMem = d;
     await rpc('tarefas_srv_cache', { p_k: 'faccia-base-v1', p_dados: d }).catch(() => null);
     await rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { ok: agora } }).catch(() => null);
