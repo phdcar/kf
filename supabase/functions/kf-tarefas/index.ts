@@ -721,6 +721,70 @@ async function perguntarIA(eu: any, pergunta: string, ctx: any, refazer = false)
   return { r };
 }
 
+// ---------- objeção personalizada (23/12): a conduta e os limites da base aprovada continuam valendo; a IA só escreve
+// as saídas para esta paciente. Sem IA ou sem limite, o app mostra o texto padrão da base. Só a primeira palavra do
+// nome vai para a IA; o nome completo fica aqui, para achar o tipo de paciente no Faccia.
+const OBJ_EXTRA = `
+SAÍDA DE OBJEÇÃO PERSONALIZADA (23/12): você escreve as saídas prontas de UMA objeção para UMA paciente.
+A conduta e os limites da base aprovada são fixos: muda a redação, o momento e o gancho, nunca a regra (valor só depois de explicar a consulta, em faixa, com a palavra final da Dra. Kamila; nada de valor fechado; sem "taxa"; desconto só o que a base diz).
+Não copie a base. Use o que ela disse e o que a equipe registrou para escrever algo que só faria sentido para esta paciente.
+As três abordagens devem abrir de jeitos diferentes: não comece as três com o nome nem com a mesma palavra.
+Mantenha os tons da base (suave, mais amena, mais incisiva) e o nome de cada um. "recomendada" é o índice (0, 1 ou 2) da que melhor serve a esta paciente.`;
+async function personalizarObjecao(eu: any, ob: any, ctx: any, evitar: any[]): Promise<any> {
+  const key = env('ANTHROPIC_API_KEY');
+  if (!key) return { erro: 'A chave da IA ainda não foi colocada no servidor.' };
+  const usados = await rpc('tarefas_srv_ia', { p_pessoa: eu.id });
+  if (usados >= IA_POR_DIA) return { erro: 'Limite de perguntas de hoje atingido. Amanhã libera de novo.' };
+  const s = (v: unknown, n = 600) => String(v ?? '').slice(0, n);
+  const primeiro = s(ctx?.n, 200).trim().split(/\s+/)[0] || 'Ela';
+  const abs = (Array.isArray(ob?.abordagens) ? ob.abordagens : []).slice(0, 4)
+    .map((a: any) => `- ${s(a?.nome, 40)} (${s(a?.base, 200)}): ${s(a?.mensagem, 400)}`).join('\n');
+  const nd = Array.isArray(ob?.nao_diga) ? ob.nao_diga.map((x: any) => s(x, 200)).join(' · ') : s(ob?.nao_diga, 400);
+  // tipo (contexto interno), com a mesma regra do Pergunte à IA: nome completo único no histórico
+  const b: any = await baseAtual().catch(() => null);
+  const i = b && ctx?.n ? casarNomeUnico(String(ctx.n), (b.pacientes || []).map((x: any) => x.chave)) : -1;
+  const p = i >= 0 ? b.pacientes[i] : null;
+  let c = `Quem pergunta: ${s(eu.nome, 100)}.\nPaciente: ${primeiro}.`;
+  c += p && p.realizados > 0
+    ? `\nTipo: da casa (já teve atendimento realizado). Contexto interno: não afirme procedimento, valor nem nível, e não diga há quanto tempo ela é da casa.`
+    : `\nTipo: ${p ? 'nova' : 'desconhecido'}, sem histórico no Faccia. Não suponha procedimento.`;
+  if (ctx?.x) c += ` Situação: ${s(ctx.x)}.`;
+  if (ctx?.s) c += ` Ela tinha dito: ${s(ctx.s)}.`;
+  if (ctx?.i) c += ` Observação: ${s(ctx.i)}.`;
+  if (ctx?.falado) c += ` A equipe registrou no Kommo: "${s(ctx.falado, 500)}".`;
+  const evit = (Array.isArray(evitar) ? evitar : []).map((x: any) => s(x, 80)).filter(Boolean).slice(0, 12);
+  const pedido = [
+    `Objeção: ${s(ob?.titulo, 200)}.`,
+    `Conduta aprovada (fixa): ${s(ob?.conduta, 1200)}`,
+    `Base aprovada (referência de tom e limites; não copie):\n${abs}`,
+    `Não diga: ${nd}`,
+    ob?.proxima_duvida ? `Próxima dúvida provável (gancho, se couber): ${s(ob.proxima_duvida, 300)}` : '',
+    ob?.convite ? `Convite aprovado (use só como referência do passo de agendar): ${s(ob.convite, 300)}` : '',
+    c,
+    evit.length ? `Ângulos já usados em outras pacientes (evite): ${evit.join('; ')}.` : '',
+    'Escreva as 3 abordagens só para esta paciente, no formato JSON do sistema, com "conduta" curta e "recomendada".',
+  ].filter(Boolean).join('\n');
+  const client = new Anthropic({ apiKey: key });
+  const msg: any = await (client.beta.messages as any).create({
+    model: 'claude-opus-5-5',
+    max_tokens: 3000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low' },
+    system: REGRAS + '\n' + OBJ_EXTRA,
+    messages: [{ role: 'user', content: pedido }],
+  });
+  if (msg.stop_reason === 'refusal') return { erro: 'A IA não respondeu este caso. Use o texto padrão.' };
+  const txt = (msg.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
+  const a = txt.indexOf('{'), z = txt.lastIndexOf('}');
+  let r: any;
+  try { r = JSON.parse(txt.slice(a, z + 1)); } catch { return { erro: 'A IA não trouxe saídas para este caso. Use o texto padrão.' }; }
+  r.abordagens = (Array.isArray(r?.abordagens) ? r.abordagens : []).filter((x: any) => x && typeof x.mensagem === 'string' && (x.mensagem.match(/\?/g) || []).length <= 1);
+  if (!r.abordagens.length) return { erro: 'A IA não trouxe saídas para este caso. Use o texto padrão.' };
+  r.recomendada = Math.min(Math.max(Number(r.recomendada) || 0, 0), r.abordagens.length - 1);
+  return { r: { ...r, conduta: r.conduta || ob?.conduta || '' } };
+}
+
 // ---------- lembretes no celular (pg_cron às 9h e às 15h chama com o segredo guardado no banco) ----------
 async function lembrete(segredo: string, quando: string) {
   const d = await rpc('tarefas_srv_push', { p_segredo: segredo });
@@ -837,6 +901,11 @@ Deno.serve(async (req: Request) => {
       return json({ url: null });
     }
 
+    if (q.acao === 'objecao') {
+      const ob = q.objecao && typeof q.objecao === 'object' ? q.objecao : null;
+      if (!ob || !String(ob.titulo || '').trim()) return json({ erro: 'Objeção inválida.' }, 400);
+      return json(await personalizarObjecao(eu, ob, q.contexto || {}, Array.isArray(q.evitar) ? q.evitar : []));
+    }
     if (q.acao === 'ia') {
       const p = String(q.pergunta || '').trim();
       if (p.length < 3) return json({ erro: 'Escreva o que ela respondeu.' }, 400);

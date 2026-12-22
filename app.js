@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 73;
+const VERSAO = 74;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -320,16 +320,46 @@ function objecaoDe(t) {
   for (const o of lista) for (const f of o.falas) { const k = f.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (q.includes(k) && k.length > tam) { melhor = o; tam = k.length; } }
   return melhor;
 }
+// tons da base aprovada, do mais suave ao mais incisivo: Acolher > Valor > Firme (Saída honrosa por último)
+const TOM_OBJ = { Acolher: [0, 'Suave'], Valor: [1, 'Mais amena'], Firme: [2, 'Mais incisiva'], 'Saída honrosa': [3, 'Saída honrosa'] };
+function listaObj(abs, rec, nome) {
+  return abs.map((a, i) => ({ ...a, i })).sort((a, b) => (TOM_OBJ[a.nome]?.[0] ?? a.i) - (TOM_OBJ[b.nome]?.[0] ?? b.i))
+    .map(a => `<li${a.i === rec ? ' class="rec"' : ''}><b>${esc(TOM_OBJ[a.nome] && TOM_OBJ[a.nome][1] !== a.nome ? `${TOM_OBJ[a.nome][1]} (${a.nome.toLowerCase()})` : a.nome)}${a.i === rec ? ' · recomendada' : ''}</b><br><span data-txt>${esc(String(a.mensagem).replace(/\[Nome\]/g, nome))}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('');
+}
+// saída de objeção escrita pela IA para esta paciente (23/12), guardada no aparelho até o fim do dia; sem dado da paciente além do nome
+const OBJK = 'kf-objecoes';
+const chaveObj = (n, id) => chaveG(n) + '|' + id;
+function objecaoGuardada(k) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; return g.data === D?.data ? (g.itens || {})[k] || null : null; } catch (e) { return null; } }
+function guardarObjecao(k, r) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; const it = g.data === D?.data ? (g.itens || {}) : {}; it[k] = r; localStorage.setItem(OBJK, JSON.stringify({ data: D.data, itens: it })); } catch (e) {} }
+// o que vai para a IA sobre a objeção: a conduta e a base aprovadas (nunca o texto de outra paciente)
+// (proxima_duvida e convite entram quando a base tiver: a IA os usa como gancho, sem mudar a conduta)
+const resumoObj = o => ({ titulo: o.titulo, conduta: o.conduta, abordagens: o.abordagens.map(a => ({ nome: a.nome, base: a.base, mensagem: a.mensagem })), nao_diga: o.nao_diga, proxima_duvida: o.proxima_duvida, convite: o.convite });
+let objCarr = null, objErro = null;
 function blocoObjecao(t) {
   const o = objecaoDe(t);
   if (!o) return '';
   const nome = String(t.n || '').trim().split(/\s+/)[0] || '[Nome]';
-  // tons da base aprovada, do mais suave ao mais incisivo: Acolher > Valor > Firme (Saída honrosa por último)
-  const TOM = { Acolher: [0, 'Suave'], Valor: [1, 'Mais amena'], Firme: [2, 'Mais incisiva'], 'Saída honrosa': [3, 'Saída honrosa'] };
-  const rec = o.recomendada || 0;
-  const ab = o.abordagens.map((a, i) => ({ ...a, i })).sort((a, b) => (TOM[a.nome]?.[0] ?? a.i) - (TOM[b.nome]?.[0] ?? b.i))
-    .map(a => `<li${a.i === rec ? ' class="rec"' : ''}><b>${esc(TOM[a.nome] && TOM[a.nome][1] !== a.nome ? `${TOM[a.nome][1]} (${a.nome.toLowerCase()})` : a.nome)}${a.i === rec ? ' · recomendada' : ''}</b><br><span data-txt>${esc(a.mensagem.replace(/\[Nome\]/g, nome))}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('');
-  return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p><p class="obj-c">${esc(o.conduta)}</p><ul class="if">${ab}</ul>${o.nao_diga ? `<p class="warn">Não diga: ${esc(Array.isArray(o.nao_diga) ? o.nao_diga.join(' · ') : o.nao_diga)}</p>` : ''}</div>`;
+  const k = chaveObj(t.n, o.id);
+  const pers = objecaoGuardada(k);
+  const erro = objErro && objErro.k === k ? objErro.m : '';
+  const ab = pers ? listaObj(pers.abordagens, pers.recomendada || 0, nome) : listaObj(o.abordagens, o.recomendada || 0, nome);
+  const botao = objCarr === k ? '<button class="link lil" disabled>Escrevendo para ela…</button>'
+    : `<button class="link lil" data-a="obj-ia">${pers ? 'Escrever de novo' : 'Escrever para ela'}</button>`;
+  const cabeca = pers ? 'Escrita para ela agora (IA, com a conduta da KF)' : 'Texto padrão da KF';
+  return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p><p class="obj-c">${esc(o.conduta)}</p><p class="obj-s">${cabeca} · ${botao}${erro ? `<br><span class="warn">${esc(erro)}</span>` : ''}</p><ul class="if">${ab}</ul>${o.nao_diga ? `<p class="warn">Não diga: ${esc(Array.isArray(o.nao_diga) ? o.nao_diga.join(' · ') : o.nao_diga)}</p>` : ''}</div>`;
+}
+// gera as saídas para esta paciente quando a equipe pede (não para a lista toda); o texto padrão segue na tela se falhar
+async function gerarObjecao(t) {
+  const o = objecaoDe(t); if (!o) return;
+  const k = chaveObj(t.n, o.id);
+  objCarr = k; objErro = null; render();
+  try {
+    const out = await funcao({ acao: 'objecao', objecao: resumoObj(o), contexto: { n: t.n, x: t.x || '', s: t.s || '', i: t.i || '', falado: t.falado || '' }, evitar: angulosUsados() });
+    if (out.erro) objErro = { k, m: out.erro };
+    else if (out.r?.abordagens?.length) guardarObjecao(k, { abordagens: out.r.abordagens, recomendada: out.r.recomendada || 0, em: Date.now() });
+    else objErro = { k, m: 'A IA não trouxe saídas. Use o texto padrão.' };
+  } catch (e) { objErro = { k, m: erroIA(e, 'Não consegui agora.') }; }
+  objCarr = null; render();
 }
 function blocoNota(t) {
   const r = notaDe(t);
@@ -388,7 +418,7 @@ const erroIA = (e, ini) => e && e.message === 'acesso negado' ? 'Este link não 
   : e instanceof TypeError ? `${ini} Confira a internet e tente de novo.`
   : /limite/i.test(e?.message || '') ? e.message
   : souDono() ? `${ini} A IA está fora do ar no servidor; confira a chave da IA no Supabase.` : `${ini} A IA está fora do ar no servidor; tente de novo mais tarde e, se continuar, avise o Carlos.`;
-const GK = 'kf-ganchos';
+const GK = 'kf-ganchos2';  // 23/12: chave nova; sugestões guardadas antes (v71 e antes) não voltam
 let gch = null, gCtl = null, gSeq = 0;
 const chaveG = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 function ganchosGuardados() { try { const g = JSON.parse(localStorage.getItem(GK)) || {}; return g.data === D?.data ? g.itens || {} : {}; } catch (e) { return {}; } }
@@ -1986,28 +2016,33 @@ function mostrarIA(r) {
     ${r.porque ? `<h4>Por que a ★</h4><p>${esc(r.porque)}</p>` : ''}
     ${nd.length ? `<h4>Não diga</h4><ul class="nd">${nd.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${r.proximo_passo ? `<h4>Depois</h4><p>${esc(r.proximo_passo)}</p>` : ''}
-    ${r.pronta ? `<p class="ia-av">Resposta pronta da KF${r.achada ? `, achada pelo que ela escreveu (“${esc(r.titulo)}”)` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
+    ${r.pronta ? `<p class="ia-av">Texto padrão da KF${r.achada ? `, achado pelo que ela escreveu (“${esc(r.titulo)}”)` : ''}${r.motivo ? `. A IA não respondeu agora (${esc(r.motivo)})` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>` : r.personalizada ? `<p class="ia-av">Escrita agora para ela, com a conduta da KF para “${esc(r.objecao)}”. Leia antes de enviar.</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
 }
-function mostrarPronta(o, achada) {
+function mostrarPronta(o, achada, motivo) {
   const nome = primeiroNome();
   iaSel = o.recomendada || 0;
-  mostrarIA({ ...o, pronta: true, achada, abordagens: o.abordagens.map(a => ({ ...a, mensagem: a.mensagem.replace(/\[Nome\]/g, nome) })) });
+  mostrarIA({ ...o, pronta: true, achada, motivo, abordagens: o.abordagens.map(a => ({ ...a, mensagem: a.mensagem.replace(/\[Nome\]/g, nome) })) });
 }
 async function perguntarIA(forcar) {
   const q = $('iaq').value.trim();
   if (q.length < 3) { $('iaq').focus(); return; }
   const o = forcar ? null : acharObjecao(q);
-  if (o) { iaCtl?.abort(); mostrarPronta(o, true); return; }
+  if (o && !iaCtx?.n) { iaCtl?.abort(); mostrarPronta(o, true); return; }
   iaCtl?.abort(); iaCtl = new AbortController();
   $('iago').disabled = true; $('iago').textContent = 'Pensando…';
   $('iares').innerHTML = `<div class="ia-load"><i></i><i></i><i></i></div>`;
   try {
-    const out = await funcao({ acao: 'ia', pergunta: q, contexto: iaCtx }, iaCtl.signal);
+    // objeção conhecida + paciente no contexto: a IA escreve para ela, com a conduta da base (23/12)
+    const out = o ? await funcao({ acao: 'objecao', objecao: resumoObj(o), contexto: iaCtx, evitar: angulosUsados() }, iaCtl.signal)
+      : await funcao({ acao: 'ia', pergunta: q, contexto: iaCtx }, iaCtl.signal);
+    if (o && (out.erro || !out.r?.abordagens?.length)) { mostrarPronta(o, true, out.erro || 'A IA não trouxe saídas.'); return; }
     if (out.erro) $('iares').innerHTML = `<p class="ia-av">${esc(out.erro)}</p>`;
+    else if (o) { iaSel = Math.max(0, Number(out.r.recomendada) || 0); mostrarIA({ ...out.r, conduta: out.r.conduta || o.conduta, personalizada: true, objecao: o.titulo }); }
     else if (out.r && out.r.conduta) { iaSel = Math.max(0, Number(out.r.recomendada) || 0); mostrarIA(out.r); }
     else $('iares').innerHTML = `<div class="ia-r"><p>${esc(out.texto || 'Sem resposta.')}</p></div>`;
   } catch (e) {
     if (e && e.name === 'AbortError') return;
+    if (o) { mostrarPronta(o, true, erroIA(e, 'Não consegui agora.')); return; }
     $('iares').innerHTML = `<p class="ia-av">${esc(erroIA(e, 'Não consegui responder agora.'))}</p>`;
   } finally { $('iago').disabled = false; $('iago').textContent = 'Ver conduta'; }
 }
@@ -2108,6 +2143,7 @@ document.addEventListener('click', e => {
   if (a === 'copiar') { copiar(e.target.closest('button'), tk.querySelector('.msg')); return; }
   if (a === 'copiar-se') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   if (a === 'ia-t') { abrirIA({ n: t.n, x: t.x, s: t.s, i: t.i }); return; }
+  if (a === 'obj-ia') { gerarObjecao(t); return; }
   if (a === 'marcar' || a === 'desfazer') {
     if (t.estado === 'feita' && (podeMarcar(p) || souDono())) { desfazendo = id; desPorque = ''; adiando = null; mudando = null; vendoAj = null; mandando = null; abertos.add(id); render(); setTimeout(() => $('desp')?.focus(), 50); return; }
     if (a === 'marcar' && podeMarcar(p)) { mudar(id, 'feita'); seguirFoco(id); }
