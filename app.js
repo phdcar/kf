@@ -423,7 +423,7 @@ function pedidoGanchos(t, n, esp) {
 // quem está esperando resposta (Carlos, 11/12): três respostas para mandar agora, cada uma com um objetivo.
 // O servidor só lê os dados do Kommo (etapa, hora), não o texto da mensagem; por isso a IA não inventa o que ela disse.
 function pedidoEsp(x, n) {
-  const m = minDesde(x), nome = String(n || '').trim().split(/\s+/)[0] || 'Ela';
+  const m = minDesde(x), nome = nomeBonito(String(n || '').trim()).split(/\s+/)[0] || 'Ela';
   return [`${nome} escreveu no Kommo às ${hora(x.desde)} e ainda espera resposta (há ${idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) })}).${x.etapa ? ` Etapa no Kommo: ${x.etapa}.` : ''}${x.novo ? ' É um contato novo.' : ''}${x.situacao ? ` ${x.situacao.frase}${x.situacao.falado ? ` A equipe registrou no Kommo: "${x.situacao.falado}".` : ''} ${x.situacao.passo}` : ''}`,
     (x.situacao?.janela?.aberta === false ? 'Não tenho o texto da mensagem dela; não invente o que ela disse. A janela de 24 h está fechada: a resposta é o modelo aprovado sugerido na situação. Depois, dê 3 ganchos livres para quando ela responder, cada um com um objetivo diferente:' : 'Não tenho o texto da mensagem dela; não invente o que ela disse. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:'),
     'Escolha 3 ângulos diferentes entre si, pensados para o que ela disse e fez. Não use um trio fixo: valor e convite com horários só entram quando o ângulo pedir, e seguem as regras. Cada mensagem termina com uma pergunta aberta. Não peça desculpas pela demora: a equipe pode já ter conversado com ela fora deste registro.',
