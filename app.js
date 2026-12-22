@@ -1483,7 +1483,7 @@ const pacbPausado = () => Number(localStorage.getItem('pacb-pausa') || 0) > Date
 const pacbTempo = m => m < 60 ? `${Math.max(1, m)} min` : `${Math.floor(m / 60)} ${Math.floor(m / 60) === 1 ? 'hora' : 'horas'}`;
 function pacbItens() {
   const p = pessoa(aba);
-  if (!p || p.papel === 'dono' || !F?.sinais || !D) return [];
+  if (!p || p.papel === 'dono' || !F?.sinais || !D || document.querySelector('.sk-t')) return [];  // nada antes de a página carregar (o líquido ainda corre)
   return esperandoDe(p).filter(x => x.nome).map(x => ({ x, m: minDesde(x) })).sort((a, b) => b.m - a.m);
 }
 function pacbOcupado() {
