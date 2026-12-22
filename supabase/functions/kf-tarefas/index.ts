@@ -202,7 +202,7 @@ async function pendencias() {
 // ---------- situação da paciente (22/12): só metadados (quem escreveu, quando, quantas vezes, se a equipe já respondeu ou
 // marcou "Já conversamos"). Nunca o texto. A fase diz à IA o que já aconteceu, para ela continuar de onde a conversa
 // parou em vez de recomeçar; o passo fixo é sempre levar para a consulta com data e horário.
-function situacaoDe(s: { conversou: boolean; jaFalou: boolean; novo: boolean; horas: number; nIn: number; saidas: number; etapa: string }) {
+function situacaoDe(s: { conversou: boolean; jaFalou: boolean; novo: boolean; horas: number; nIn: number; saidas: number; etapa: string; falado: string }) {
   const fase = s.novo && !s.saidas && s.nIn <= 1 ? 'primeiro_contato'
     : s.jaFalou ? 'voltou_depois_de_falar'
     : s.conversou ? 'retomada'
@@ -215,7 +215,7 @@ function situacaoDe(s: { conversou: boolean; jaFalou: boolean; novo: boolean; ho
     sem_resposta: 'Ela escreveu há pouco e ninguém respondeu ainda. Responda de forma direta.',
   } as Record<string, string>)[fase];
   const passo = 'Não repita o que a equipe já disse (queixa, valor, desculpa). Sempre busque a consulta: data e horário concretos, ou a consulta marcada.';
-  return { fase, frase, passo, horas: s.horas, nIn: s.nIn, etapa: s.etapa };
+  return { fase, frase, passo, horas: s.horas, nIn: s.nIn, etapa: s.etapa, falado: s.falado };
 }
 
 // ---------- sinais do Kommo: respondeu e ninguém retornou em 2h; lead sem próximo passo ----------
@@ -262,6 +262,14 @@ async function sinais() {
     for (const l of a) { if (l.status_id !== 142 && l.status_id !== 143 && !l.closest_task_at) semPasso.push(l); }
     if (a.length < 250) break;
   }
+  // "Falado: ..." (22/12): o que a equipe registrou na ficha do lead, a última nota que começa com "Falado:". É o único
+  // texto que a IA recebe da conversa, e quem escreve é a própria equipe; as mensagens da paciente não são lidas.
+  const falado = new Map<number, string>();
+  await Promise.all(lIds.slice(0, 40).map(async (id: number) => {
+    const j: any = await kommo(`/api/v4/leads/${id}/notes?limit=5&order[created_at]=desc`).catch(() => null);
+    const n = (j?._embedded?.notes || []).find((x: any) => x.note_type === 'common' && /^falado\s*:/i.test(String(x.params?.text || '').trim()));
+    if (n) falado.set(id, String(n.params.text).trim().replace(/^falado\s*:\s*/i, '').slice(0, 400));
+  }));
   const todos = [...leads.values(), ...semPasso];
   const contatoDe = (l: any) => { const cs = l?._embedded?.contacts || []; return (cs.find((c: any) => c.is_main) || cs[0])?.id; };
   const faltam = [...new Set(todos.map(contatoDe).filter((id: number) => id && !nomeContato.has(id)))] as number[];
@@ -293,7 +301,7 @@ async function sinais() {
     const jaFalou = !!(base.id && jaMarcadas.get(base.id));
     return { ...base, desde: new Date(o.dentro * 1000).toISOString(), horas: Math.floor((seg - o.dentro) / 3600), minutos: Math.floor((seg - o.dentro) / 60),
       novo: !!l && seg - (l.created_at || 0) < 24 * 3600, conversou,
-      situacao: situacaoDe({ conversou, jaFalou, novo: !!l && seg - (l.created_at || 0) < 24 * 3600, horas: Math.floor((seg - o.dentro) / 3600), nIn: o.nIn, saidas: o.saidas.length, etapa: base.etapa }) };
+      situacao: situacaoDe({ conversou, jaFalou, novo: !!l && seg - (l.created_at || 0) < 24 * 3600, horas: Math.floor((seg - o.dentro) / 3600), nIn: o.nIn, saidas: o.saidas.length, etapa: base.etapa, falado: (base.id && falado.get(base.id)) || '' }) };
   }).filter(x => !x.fechado).map(({ fechado, ...x }) => x)
     .filter(x => { const m = x.id ? jaMarcadas.get(x.id) : undefined; return !(m && m >= segundosDe(x.desde)); });
   const semRetorno = todosEsperando.filter(x => x.minutos >= 120).sort((a, b) => b.minutos - a.minutos);
