@@ -174,6 +174,7 @@ async function baseFaccia(retomar: any, salvar?: (p: any) => Promise<unknown>) {
       if (!cur) break;
     }
     cur = null;
+    console.log(`kf-tarefas base janela ${ini} ok, agendamentos lidos ${apps.length}`);
     if (salvar) await salvar({ ini: addDia(ini, 90), cur: null, apps, em: Date.now() });  // fim de janela: se a função cair, retoma daqui
   }
   const pac = new Map<string, { nome: string; realizados: number; ultima: string | null; feitos: Set<string> }>();
@@ -221,12 +222,15 @@ async function baseAtual(): Promise<any> {
 }
 async function montarBase(est: any) {
   const agora = Date.now();
+  const retoma = parcialValido(est, agora);
+  console.log(`kf-tarefas base início${retoma ? ` (retoma na janela ${retoma.ini})` : ''}`);
   await rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { ...(est || {}), emCursoDesde: agora } }).catch(() => null);
   try {
-    const d: any = await baseFaccia(parcialValido(est, agora), (p: any) => rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { emCursoDesde: agora, parcial: { ...p, em: Date.now() } } }).catch(() => null));
+    const d: any = await baseFaccia(retoma, (p: any) => rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { emCursoDesde: agora, parcial: { ...p, em: Date.now() } } }).catch(() => null));
     baseMem = d;
     await rpc('tarefas_srv_cache', { p_k: 'faccia-base-v1', p_dados: d }).catch(() => null);
     await rpc('tarefas_srv_cache', { p_k: ESTADO_BASE, p_dados: { ok: agora } }).catch(() => null);
+    console.log(`kf-tarefas base fim: ${d.pacientes.length} pacientes em ${Math.round((Date.now() - agora) / 1000)} s`);
   } catch (e: any) {
     const bloqueadoAte = bloqueioAposErro(e, agora);
     console.error('kf-tarefas base de pacientes', String(e?.message || e).slice(0, 160), e?.retryAfter ? `retry-after ${e.retryAfter}s` : '');
