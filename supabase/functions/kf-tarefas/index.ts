@@ -301,7 +301,8 @@ async function sinais() {
   for (let page = 1; page <= 5; page++) {
     const j: any = await kommo(`/api/v4/events?filter[type][]=lead_status_changed&filter[created_at][from]=${seg - 36 * 3600}&limit=100&page=${page}`).catch(() => null);
     const a = j?._embedded?.events || [];
-    for (const e of a) if (e.value_after?.[0]?.lead_status?.id === ETAPA_NEGOCIACAO_FUTURA) negDesde.set(Number(e.entity_id), Math.max(negDesde.get(Number(e.entity_id)) || 0, Number(e.created_at)));
+    // o formato exato de value_after não está na documentação pública: aceita o id da etapa em qualquer lugar do valor depois
+    for (const e of a) if (JSON.stringify(e.value_after || []).includes(String(ETAPA_NEGOCIACAO_FUTURA))) negDesde.set(Number(e.entity_id), Math.max(negDesde.get(Number(e.entity_id)) || 0, Number(e.created_at)));
     if (a.length < 100) break;
   }
   const todosEsperando = esperando.map(o => {
