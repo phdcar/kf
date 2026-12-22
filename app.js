@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 60;
+const VERSAO = 61;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -484,8 +484,39 @@ function desenharGanchos() {
       <div class="acoes"><button class="copy" data-a="gch-copiar">Copiar mensagem</button><button class="link lil" data-a="gch-outras">Outras ideias</button></div>
       <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA não lê a mensagem dela, só a hora e a etapa no Kommo; para uma resposta sob medida, cole a mensagem em Perguntar à IA.' : ''}</p>`;
   } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que ela já disse.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
-  if (gch.esp && gch.esp.id) h += `<div class="acoes"><button class="link" data-a="gch-ja">Já conversamos</button></div>`;
+  if (gch.esp && gch.esp.id) h += `<div class="acoes"><button type="button" class="segurar" id="gchja" aria-label="Falado: já conversamos com ela"><span class="seg-f" aria-hidden="true"></span><span class="seg-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span class="seg-n">Falado</span></span></button></div>`;
   el.innerHTML = h;
+  ligarSegurar($('gchja'));
+}
+// "Falado" (Carlos, 22/12): a marcação só vale se a pessoa segurar até o fim (1 s). Soltar antes cancela;
+// no toque rápido o botão mostra "Segure". Mexer o dedo (rolagem) cancela. Teclado: Espaço ou Enter, segurado.
+function ligarSegurar(b) {
+  if (!b) return;
+  const DUR = 1000, MOVE = 10;
+  const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n');
+  let t = null, feito = false, x0 = 0, y0 = 0;
+  const pronto = () => { clearTimeout(t); t = null; b.classList.remove('segurando'); f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; };
+  const dica = () => { n.textContent = 'Segure'; clearTimeout(b._dica); b._dica = setTimeout(() => { n.textContent = 'Falado'; }, 1300); };
+  const comeca = (x, y) => {
+    if (feito || t) return;
+    x0 = x; y0 = y;
+    b.classList.add('segurando');
+    f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; void f.offsetWidth;
+    f.style.transition = pausa ? 'none' : `transform ${DUR}ms linear`;
+    f.style.transform = 'scaleX(1)';
+    t = setTimeout(() => { t = null; feito = true; b.classList.remove('segurando'); b.disabled = true; marcarJaConversamos(); }, DUR);
+  };
+  const solta = () => { if (feito || !t) return; pronto(); dica(); };
+  b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
+  b.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > MOVE) pronto(); });
+  b.addEventListener('pointerup', solta);
+  b.addEventListener('pointerleave', () => { if (!feito) pronto(); });
+  b.addEventListener('pointercancel', () => { if (!feito) pronto(); });
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); comeca(0, 0); } });
+  b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); solta(); } });
+  b.addEventListener('blur', () => { if (!feito) pronto(); });
 }
 function linhaTempo(l) {
   if (!l.length) return '<p class="vazio-p">Nada registrado no plano do dia para ela nos últimos 90 dias.</p>';
