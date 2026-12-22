@@ -235,7 +235,9 @@ async function sinais() {
   for (const e of ev) {
     const k = `${e.entity_type}:${e.entity_id}`;
     const o = ult.get(k) || { tipo: e.entity_type, id: e.entity_id, ent: e.entity_id, dentro: 0, fora: 0, saidas: [], nIn: 0 };
-    if (e.type === 'incoming_chat_message') { o.dentro = Math.max(o.dentro, e.created_at); o.nIn++; } else { o.fora = Math.max(o.fora, e.created_at); o.saidas.push(e.created_at); }
+    if (e.type === 'incoming_chat_message') { o.dentro = Math.max(o.dentro, e.created_at); o.nIn++; }
+    // Só resposta humana (created_by > 0) tira a paciente da fila; a saudação do robô (created_by 0) não conta.
+    else if (Number(e.created_by) > 0) { o.fora = Math.max(o.fora, e.created_at); o.saidas.push(e.created_at); }
     ult.set(k, o);
   }
   // quem escreveu por último e ainda não teve resposta: há 2h ou mais (alerta) e há menos de 2h ("chegou agora")
