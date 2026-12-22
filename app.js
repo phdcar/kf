@@ -786,8 +786,8 @@ function tarefa(t, c, p) {
   const nl = notaLead(t), nc = nl ? null : notaCasa(t);
   if (nl) { chips.unshift(`<span class="tag c-${nl.origem[2]}">${esc(nl.origem[0])}</span>`); if (t.nota.casa && t.nota.bairro && !chips.some(c => c.includes('🏠'))) chips.push(`<span class="tag c-grn">🏠 Prioridade · ${esc(t.nota.bairro)}</span>`); }
   if (t.ct) { const tp = TIPO_CASA[t.ct]; chips.unshift(`<span class="tag c-${tp[1]}">${tp[0]}</span>`); if (t.casa?.casa_bairro && t.casa.bairro && !chips.some(c => c.includes('🏠'))) chips.push(`<span class="tag c-grn">🏠 Prioridade · ${esc(t.casa.bairro)}</span>`); }
-  // Tipo e nível (22/12): estrela (VIP) ou coroa (Queen) na frente; origem (tráfego ou bio) no fim. Sem dado, sem ícone.
-  if (t.tp && window.TipoPaciente) { const TP = window.TipoPaciente.ICONES; if (t.tp.nivel && TP[t.tp.nivel]) chips.unshift(`<span class="tag c-amb">${TP[t.tp.nivel].icone} ${TP[t.tp.nivel].rotulo}</span>`); if (t.tp.origem && TP[t.tp.origem]) chips.push(`<span class="tag c-lil">${TP[t.tp.origem].icone} ${TP[t.tp.origem].rotulo}</span>`); }
+  // Tipo e nível (22/12): 🏠 da casa (já teve atendimento no Faccia) ou 📣 tráfego / 🌿 bio; estrela (VIP) ou coroa (Queen) na frente. Sem dado, sem ícone.
+  if (t.tp && window.TipoPaciente) { const TP = window.TipoPaciente.ICONES; if (t.tp.nivel && TP[t.tp.nivel]) chips.unshift(`<span class="tag c-amb">${TP[t.tp.nivel].icone} ${TP[t.tp.nivel].rotulo}</span>`); if (t.tp.tipo === 'casa' && !t.ct) chips.unshift(`<span class="tag c-grn">${TP.casa.icone} ${TP.casa.rotulo}</span>`); else if (t.tp.tipo && TP[t.tp.tipo]) chips.push(`<span class="tag c-lil">${TP[t.tp.tipo].icone} ${TP[t.tp.tipo].rotulo}</span>`); }
   if (t.tema && !t.atraso) chips.unshift(`<span class="tag c-brn">${esc(t.tema)}</span>`);
   b += chips.length ? `<div class="tags">${chips.join('')}</div>` : '';
   b += blocoNota(t);
@@ -1021,7 +1021,7 @@ function blocoResponder(p, comDono) {
   if (!it.length) return '';
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
   let fechou = false;
-  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s"><span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span><div><div class="pz-n"><b>${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div></div></div></div>`; }).join('');
+  const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s"><span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span><div><div class="pz-n"><b>${[iconesTipo(x.tp), nomeEsp(x)].filter(Boolean).join(' ')}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}${comDono ? ` · ${esc(QUEM[x.dono] || x.dono)}` : ''}</div><div class="ctx">${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div></div></div></div>`; }).join('');
   const em = F?.sinais?.em ? `Kommo às ${hora(F.sinais.em)}.` : '';
   return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}${it.length > 15 ? `<p class="nota-f">E mais ${it.length - 15}.</p>` : ''}</section>`;
 }
@@ -1175,12 +1175,14 @@ function linhaT(t, k) {
   const c = feita ? 'g' : adiada ? 'a' : t.atraso || t.obrig || t.nivel === 'agora' ? 'r' : t.nivel === 'semana' ? 'g' : 'a';
   return { n: t.n, h, c, hc: feita ? 'g' : t.atraso ? 'r' : '', at: `data-qa="${k}" data-qid="${t.id}"`, cls: feita ? 'feito' : '' };
 }
+// ícones de tipo e nível (22/12) antes do nome: 🏠 da casa, 📣 tráfego, 🌿 bio; ⭐ VIP, 👑 Queen
+function iconesTipo(tp) { if (!tp || !window.TipoPaciente) return ''; const TP = window.TipoPaciente.ICONES; return [tp.nivel && TP[tp.nivel] ? TP[tp.nivel].icone : '', tp.tipo === 'casa' ? TP.casa.icone : (tp.tipo && TP[tp.tipo] ? TP[tp.tipo].icone : '')].filter(Boolean).join(''); }
 function linhaEsp(x, comDono) {
   const m = minDesde(x);
   const jn = x.situacao?.janela;  // o que explica a ordem: quem tem janela aberta mostra quanto resta; o resto, que usa modelo
-  return { n: x.nome, h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'Modelo Meta') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
+  return { n: [iconesTipo(x.tp), x.nome].filter(Boolean).join(' '), h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'Modelo Meta') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
 }
-const linhaPendQ = t => ({ n: t.lead?.nome || t.texto, h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
+const linhaPendQ = t => ({ n: [iconesTipo(t.tp), t.lead?.nome || t.texto].filter(Boolean).join(' '), h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
 // procura a paciente que espera, para a ficha saber desde quando e em que etapa ela está
 const acharEsp = k => (F?.sinais ? [...(F.sinais.aguardando || []), ...(F.sinais.semRetorno || [])] : []).find(x => chaveEsp(x) === k) || null;
 
