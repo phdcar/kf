@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 59;
+const VERSAO = 60;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -364,7 +364,7 @@ function abrirHist(lead, n, auto, esp) {
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
   $('hh').textContent = n || 'Histórico';
   const espL = esp ? (() => { const m = minDesde(esp); return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>`; })() : '';
-  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div>`;
+  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<a class="copy" href="${k}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ehPaciente(n) ? `<button class="copy" data-kommo="${esc(n)}">Abrir no Kommo</button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
   abrirGanchos(n, auto, esp);
@@ -1424,7 +1424,7 @@ function fecharGaveta() {
 function telaSemChave(msg, colar) {
   // App da Tela de Início sem a chave: colar o link pessoal uma vez e ele fica guardado neste aparelho
   $('app').innerHTML = `<h1>Plano do dia</h1><p class="sub">${esc(msg)}</p>${colar ? `<form class="colar" id="colar"><label for="lk">Cole aqui o seu link pessoal</label><input id="lk" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://phdcar.github.io/kf/?k=…"><button class="copy" type="submit">Entrar</button><p class="d" id="lk-e" hidden>Esse não parece o link pessoal. Confira e cole de novo.</p></form>` : ''}`;
-  $('dia').textContent = 'Clínica KF';
+  $('dia').innerHTML = `Clínica KF <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>`;
 }
 
 document.addEventListener('submit', e => {
