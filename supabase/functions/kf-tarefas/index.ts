@@ -509,7 +509,15 @@ async function perguntarIA(eu: any, pergunta: string, ctx: any) {
   if (msg.stop_reason === 'refusal') return { erro: 'A IA não respondeu este caso. Fale com o Carlos.' };
   const txt = (msg.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
   const a = txt.indexOf('{'), z = txt.lastIndexOf('}');
-  try { return { r: JSON.parse(txt.slice(a, z + 1)) }; } catch { return { texto: txt }; }
+  let r: any;
+  try { r = JSON.parse(txt.slice(a, z + 1)); } catch { return { texto: txt }; }
+  // uma pergunta por mensagem: descarta a abordagem que traz mais de uma (regra fixa, não pedido ao modelo)
+  if (Array.isArray(r?.abordagens)) {
+    const antes = r.abordagens.length;
+    r.abordagens = r.abordagens.filter((x: any) => x && typeof x.mensagem === 'string' && (x.mensagem.match(/\?/g) || []).length <= 1);
+    if (r.recomendada != null && r.abordagens.length < antes) r.recomendada = 0;
+  }
+  return { r };
 }
 
 // ---------- lembretes no celular (pg_cron às 9h e às 15h chama com o segredo guardado no banco) ----------
