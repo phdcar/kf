@@ -730,6 +730,7 @@ A conduta e os limites da base aprovada são fixos: muda a redação, o momento 
 Não copie a base. Use o que ela disse e o que a equipe registrou para escrever algo que só faria sentido para esta paciente.
 RESPONDA PRIMEIRO, depois pergunte: se ela fez uma pergunta, a primeira frase responde a pergunta, e só então vem a pergunta aberta.
 SINCERIDADE: em dor, roxo, efeito ou tempo de recuperação, não prometa que não há nada. Diga a verdade: há incômodo, a Dra. aplica anestesia e a sensação é só a da aplicação; pode ficar roxo por alguns dias.
+NÃO REPITA ACOLHIMENTOS PRONTOS: evite "merece cuidado", "merece ser levado a sério", "é mais comum do que se imagina" e "algum incômodo existe". Escolha outras palavras para acolher.
 NUNCA PEÇA DESCULPAS PELA DEMORA (nem "desculpe", "perdão", "demorei"): a equipe pode já ter conversado com ela.
 EXPRESSÃO "A DECISÃO É SUA": use só quando ela hesita ("vou pensar", "preciso falar com alguém", "agora não"), e então com outras palavras. Fora disso, nunca.
 A BASE É UM CONJUNTO DE FATOS E CONDUTA, não um texto para imitar: escreva cada mensagem com suas palavras, a partir do ângulo de partida que o pedido indicar.
@@ -774,6 +775,7 @@ async function personalizarObjecao(eu: any, ob: any, ctx: any, evitar: any[]): P
     `Fatos e tons aprovados (não copie frases; escreva com suas palavras):\n${abs}`,
     `Ângulo de partida para esta paciente: ${angulo}. Use como ponto de partida; pode adaptar se a situação pedir.`,
     `Não diga: ${nd}`,
+    ob?.fato_obrigatorio ? `Fato obrigatório (diga com clareza em cada mensagem, sem copiar a frase): ${s(ob.fato_obrigatorio, 300)}` : '',
     ob?.proxima_duvida ? `Próxima dúvida provável (gancho, se couber): ${s(ob.proxima_duvida, 300)}` : '',
     ob?.convite ? `Convite aprovado (use só como referência do passo de agendar): ${s(ob.convite, 300)}` : '',
     c,
@@ -799,7 +801,9 @@ async function personalizarObjecao(eu: any, ob: any, ctx: any, evitar: any[]): P
   r.abordagens = (Array.isArray(r?.abordagens) ? r.abordagens : []).filter((x: any) => x && typeof x.mensagem === 'string'
     && (x.mensagem.match(/\?/g) || []).length <= 1
     && !/desculp|perdão|perdao|demorei|demora/i.test(x.mensagem)
-    && (hesita || !/decis[ãa]o [ée] sua/i.test(x.mensagem)));
+    && (hesita || !/decis[ãa]o [ée] sua/i.test(x.mensagem))
+    && !/merece (cuidado|ser levado)|algum inc[ôo]modo existe|mais comum do que se imagina/i.test(x.mensagem)
+    && (!ob?.fato_obrigatorio || !/anestesia/i.test(ob.fato_obrigatorio) || /anestesia/i.test(x.mensagem)));
   if (!r.abordagens.length) return { erro: 'A IA não trouxe saídas para este caso. Use o texto padrão.' };
   r.recomendada = Math.min(Math.max(Number(r.recomendada) || 0, 0), r.abordagens.length - 1);
   return { r: { ...r, conduta: r.conduta || ob?.conduta || '' } };

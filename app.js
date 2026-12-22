@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 74;
+const VERSAO = 75;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -333,7 +333,8 @@ function objecaoGuardada(k) { try { const g = JSON.parse(localStorage.getItem(OB
 function guardarObjecao(k, r) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; const it = g.data === D?.data ? (g.itens || {}) : {}; it[k] = r; localStorage.setItem(OBJK, JSON.stringify({ data: D.data, itens: it })); } catch (e) {} }
 // o que vai para a IA sobre a objeção: conduta e fatos aprovados, sem as frases prontas da base (23/12)
 // (proxima_duvida e convite entram quando a base tiver: a IA os usa como gancho, sem mudar a conduta)
-const resumoObj = o => ({ id: o.id, titulo: o.titulo, conduta: o.conduta, abordagens: o.abordagens.map(a => ({ nome: a.nome, base: a.base })), nao_diga: o.nao_diga, proxima_duvida: o.proxima_duvida, convite: o.convite });
+// a IA recebe a conduta sem trechos de relato (conduta_ia) e sem rótulos de prova social: nada de material que a base não traz
+const resumoObj = o => ({ id: o.id, titulo: o.titulo, conduta: o.conduta_ia || o.conduta, abordagens: o.abordagens.map(a => ({ nome: a.nome, base: /prova social/i.test(a.base) ? 'Escolha informada' : a.base })), nao_diga: o.nao_diga, fato_obrigatorio: o.fato_obrigatorio, proxima_duvida: o.proxima_duvida, convite: o.convite });
 let objCarr = null, objErro = null;
 function blocoObjecao(t) {
   const o = objecaoDe(t);
