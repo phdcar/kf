@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 79;
+const VERSAO = 80;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -624,6 +624,8 @@ function ligarSegurar(b, fazer, aoTocar, peso = false) {
     t = setTimeout(() => { t = null; feito = true; b.classList.remove('segurando'); if (peso) b.classList.add('confirmado'); b.disabled = true; fazer(); }, DUR);
   };
   const solta = () => { if (feito || !t) return; pronto(); dica(); };
+  // iPhone: o toque longo abriria a seleção de texto e cancelaria o segurar. Só nos nomes do pop-up, onde não se rola a página
+  if (peso) b.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
   b.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > MOVE) pronto(); });
   b.addEventListener('pointerup', solta);
