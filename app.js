@@ -19,8 +19,8 @@ const MOTIVOS = ['Pediu um tempo', 'Aguarda a paciente', 'Sem resposta', 'Sem ho
 // mandar paciente entre Renata e Deise (Carlos, 10/12): motivos rápidos conforme o destino
 const MOTIVOS_MANDAR = {
   deise: ['Já é paciente da casa', 'É retorno ou recorrência', 'Quer remarcar no Faccia', 'Assunto de saldo ou pagamento'],
-  renata: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta'],
-  isis: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta'],
+  renata: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta', 'É recorrência ou retorno', 'Pede orçamento ou procedimento novo'],
+  isis: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta', 'É recorrência ou retorno', 'Pede orçamento ou procedimento novo'],
 };
 // Leads (Carlos, 15/12): a Isis tem a mesma posição da Renata no atendimento, então recebe as mesmas listas e quadros.
 const LEADS = ['renata', 'isis'];
@@ -395,7 +395,10 @@ function abrirHist(lead, n, auto, esp) {
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
   $('hh').textContent = n || 'Histórico';
   const espL = esp ? (() => { const m = minDesde(esp), j = esp.situacao?.janela; const txtJ = j ? (j.aberta ? `Restam ${fmtRestam(j.restaMin)} para responder` : 'Janela de 24 h fechada · use o modelo') : ''; return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>${j ? `<p class="jan-l ${j.aberta ? (j.restaMin <= 120 ? 'jan-urg' : 'jan-a') : 'jan-f'}">${txtJ}</p>` : ''}`; })() : '';
-  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
+  // Transferir (Carlos, 23/12): a ficha mostra com quem está a paciente hoje e, de lá, leva à troca de lista
+  const tt = tarefaDeHoje(lead, n);
+  const transf = tt ? `<div class="hist-com"><span>Hoje, com a ${esc(QUEM[tt[1].id] || tt[1].nome)}</span>${podeMandar(tt[0], tt[1]) ? `<button type="button" class="q-transf" data-a="ficha-transf" data-id="${tt[0].id}" aria-label="Transferir a paciente para outra colega">${TROCA}<span>Transferir</span></button>` : ''}</div>` : '';
+  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p>${transf}<section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   ligarSegurarTodos();
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
@@ -706,6 +709,15 @@ const destinos = p => EQUIPE.filter(x => x !== p.id);
 const TROCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>';
 // o Carlos também transfere, olhando a aba da Renata ou da Deise (antes só a dona via o botão)
 const podeMandar = (t, p) => (podeMarcar(p) || souDono()) && p.papel === 'equipe' && t.estado === 'aberta';
+// a tarefa aberta de hoje desta paciente, na lista de qualquer colega que esta tela mostra (para a ficha)
+const tarefaDeHoje = (lead, n) => {
+  for (const p of D?.pessoas || []) for (const t of p.tarefas) {
+    if (t.estado !== 'aberta') continue;
+    const v = vis(t, p);
+    if (lead ? String(v.lead || '') === String(lead) : (!v.lead && v.n === n)) return [v, p];
+  }
+  return null;
+};
 function formMandar(t, p) {
   const ds = destinos(p), para = mandPara || ds[0];
   const ok = mandPorque.trim().length >= 5 && !!para;
@@ -2071,6 +2083,11 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn, !!hb.dataset.esp, hb.dataset.esp ? acharEsp(hb.dataset.esp) : null); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
+  if (a === 'ficha-transf') { // Transferir a partir da ficha: a troca abre na gaveta, por cima da lista (Carlos, 23/12)
+    const id = Number(e.target.closest('[data-id]').dataset.id), [t, p] = acharV(id);
+    if (!t) return;
+    fecharHist(); mandando = id; mandPara = destinos(p)[0] || null; mandPorque = ''; adiando = mudando = desfazendo = vendoAj = null; abertos.add(id); render(); return;
+  }
   if (a === 'pacb-ver') { // banner sem paciente com id: abre a lista de Esperando
     pacbFechar(); if (!$('hist').hidden) fecharHist();
     if (!['fazer', 'hoje'].includes(souDono() && aba === D.eu.id ? vistaC : vista)) { vista = 'fazer'; vistaC = 'hoje'; }
