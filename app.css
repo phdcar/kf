@@ -566,9 +566,8 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 .hist-sub{margin:0 0 10px;font-size:14px;color:var(--soft)}
 .hist-a{margin:0 0 12px}
 /* com quem a paciente está hoje, e a troca (23/12): uma linha, o botão de troca no mesmo padrão do cartão */
-.hist-com{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:15px;color:var(--soft)}
+.hist-com{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 14px;font-size:15px;color:var(--soft)}
 .hist-com>span{min-width:0}
-.hist-com{align-items:flex-start}
 .hc-t{display:grid;gap:3px;min-width:0}
 .hc-t small{font-size:13px;line-height:1.35;color:var(--soft)}
 .hist-com>.q-transf{flex:none;margin-left:auto;gap:6px;padding:0 12px 0 10px;min-height:38px;border:1.5px solid color-mix(in srgb,var(--brown) 35%,transparent);border-radius:999px;background:var(--card,transparent);color:var(--brown);font:600 14px Inter,sans-serif;cursor:pointer}
@@ -576,7 +575,7 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 .pac-t{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--brown) 35%,transparent);background:var(--card,transparent);color:var(--brown);cursor:pointer;padding:0}
 .pac-t svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pac-t:focus-visible{outline:2px solid var(--lil);outline-offset:3px}
-.pac-pop{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 10px);z-index:5;display:grid;gap:6px;width:232px;padding:12px;border-radius:18px;background:var(--elev);box-shadow:0 12px 32px rgba(0,0,0,.18),0 0 0 1px color-mix(in srgb,var(--brown) 12%,transparent)}
+.pac-pop{position:absolute;right:0;top:calc(100% + 10px);z-index:5;display:grid;gap:6px;width:232px;padding:12px;border-radius:18px;background:var(--elev);box-shadow:0 12px 32px rgba(0,0,0,.18),0 0 0 1px color-mix(in srgb,var(--brown) 12%,transparent)}
 .pac-pop>p{margin:0 4px 2px;font:600 12px Inter,sans-serif;letter-spacing:.02em;color:var(--soft)}
 .pac-pop>small{margin:4px 4px 0;font-size:12px;color:var(--soft)}
 .pac-n{position:relative;overflow:hidden;isolation:isolate;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--brown) 18%,transparent);background:transparent;color:var(--brown);font:600 15px Inter,sans-serif;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,.7,.2,1)}
