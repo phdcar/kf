@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 84;
+const VERSAO = 85;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -697,19 +697,20 @@ function ligarAbrir(b, url, prepara) {
   };
   const solta = () => {
     if (!pronto) { if (t) { limpa(); dica(); } return; }
-    const abriu = abrirUrl(url()); limpa();
-    if (!abriu) guarda();
-    else {  // o navegador disse que abriu, mas a pessoa continua aqui: deixa o link
-      let saiu = false; const sai = () => { saiu = true; };
-      document.addEventListener('visibilitychange', sai, { once: true }); addEventListener('blur', sai, { once: true });
-      setTimeout(() => { document.removeEventListener('visibilitychange', sai); removeEventListener('blur', sai); if (!saiu && document.visibilityState === 'visible') guarda(); }, 1200);
-    }
+    irPara(url()); limpa();
+    if (noIOS()) return;  // sem janela nova, não há o que bloquear
+    // se a pessoa continua aqui, a abertura não aconteceu: deixa o link
+    let saiu = false; const sai = () => { saiu = true; };
+    document.addEventListener('visibilitychange', sai, { once: true }); addEventListener('blur', sai, { once: true }); addEventListener('pagehide', sai, { once: true });
+    setTimeout(() => { document.removeEventListener('visibilitychange', sai); removeEventListener('blur', sai); removeEventListener('pagehide', sai); if (!saiu && document.visibilityState === 'visible') guarda(); }, 2500);
   };
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
   b.addEventListener('pointermove', e => { if (t && longe(e, x0, y0, t0)) limpa(); });
   b.addEventListener('touchmove', e => { if (e.cancelable && (pronto || (t && Date.now() - t0 >= ROLA_MS))) e.preventDefault(); }, { passive: false });
-  b.addEventListener('pointerup', solta);
-  b.addEventListener('pointerleave', e => { if (!pronto && e.pointerType === 'mouse') limpa(); });
+  // com o mouse, só o clique (que vem logo depois de soltar) vale como gesto da pessoa para abrir outra aba
+  b.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && pronto) return; solta(); });
+  b.addEventListener('click', () => { if (pronto) solta(); });
+  b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') limpa(); });
   b.addEventListener('pointercancel', () => { const vale = pronto; limpa(); if (vale) guarda(); });
   b.addEventListener('contextmenu', e => e.preventDefault());
   b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); comeca(0, 0); } });
@@ -731,7 +732,14 @@ function adiaRedesenho() {
   }, 150);
   return true;
 }
-function abrirUrl(url) { const w = open(url, '_blank'); if (w) { try { w.opener = null; } catch (e) { /* ok */ } return true; } return false; }
+// Nunca por window.open: depois de um toque longo, o iPhone não conta o soltar como toque e pergunta se o site pode abrir
+// uma janela (Carlos, 23/12, v84). No iPhone o endereço abre sem janela nova: pelo ícone da Tela de Início, o Kommo aparece
+// por cima do Tarefas; no Safari comum, abre no lugar dele e o voltar traz de volta. Nos outros aparelhos, em outra aba.
+const noIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function irPara(url) {
+  if (noIOS()) { guardarTela(); location.href = url; return; }
+  const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click();
+}
 function linhaTempo(l) {
   if (!l.length) return '<p class="vazio-p">Nada registrado no plano do dia nos últimos 90 dias.</p>';
   const ev = l.flatMap(t => t.eventos), fe = l.filter(t => t.estado === 'feita').length, ad = ev.filter(e => e.estado === 'adiada').length, de = ev.filter(e => (e.motivo || '').startsWith('desfeito: ')).length, mu = l.reduce((n, t) => n + t.ajustes.length, 0);
