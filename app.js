@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 73;
+const VERSAO = 75;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -30,7 +30,7 @@ const PEDIU_TEMPO = /(pediu|preciso|precisa|quer) (de )?(um )?tempo|vou pensar|v
 const VOLTAS = [[1, 'Amanhã'], [2, 'Em 2 dias'], [7, 'Em 1 semana']];
 const diaVolta = (base, n) => { const d = new Date(base + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const rotVolta = (v, base) => { if (!v) return 'amanhã'; const n = difDias(v, base); return n <= 1 ? 'amanhã' : `${diaSemana(v)}, ${dataCurta(v)}`; };
-const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷'];
+const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} está em dia.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷'];
 
 // ---------- chave pessoal ----------
 let chave = new URLSearchParams(location.search).get('k') || '';
@@ -73,7 +73,7 @@ let mudando = null, mudCampo = 'nivel', mudValor = '', mudPorque = '', mudPedir 
 let desfazendo = null, desPorque = '';
 let mandando = null, mandPara = null, mandPorque = '';
 let vendoAj = null;  // gaveta com a sugestão original e o porquê de cada mudança
-const MOTIVOS_DES = ['Marquei por engano', 'Ainda não fiz', 'Ela não respondeu'];
+const MOTIVOS_DES = ['Marquei por engano', 'Ainda não fiz', 'Não respondeu'];
 let ocupado = 0, ultimaCarga = 0;
 
 // texto escrito pela equipe (porquê, motivo, nota, mensagem) sai com a primeira letra maiúscula e sem espaços sobrando
@@ -310,7 +310,7 @@ function facciaDe(n) {
   for (const p of D?.pessoas || []) for (const t of p.tarefas) if (t.dados?.casa && mesmoNome(t.dados.n, n)) { const l = linhaCasa({ casa: t.dados.casa }); if (l) return h + l; }
   return h;
 }
-// objeção que ela falou: a do plano (dados.obj) ou a que aparece no que ela disse; textos só da base aprovada (objecoes.js)
+// objeção que a pessoa falou: a do plano (dados.obj) ou a que aparece no que foi dito; textos só da base aprovada (objecoes.js)
 function objecaoDe(t) {
   const lista = window.OBJECOES || [];
   if (t.obj) return lista.find(o => o.id === t.obj) || null;
@@ -320,16 +320,47 @@ function objecaoDe(t) {
   for (const o of lista) for (const f of o.falas) { const k = f.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (q.includes(k) && k.length > tam) { melhor = o; tam = k.length; } }
   return melhor;
 }
+// tons da base aprovada, do mais suave ao mais incisivo: Acolher > Valor > Firme (Saída honrosa por último)
+const TOM_OBJ = { Acolher: [0, 'Suave'], Valor: [1, 'Mais amena'], Firme: [2, 'Mais incisiva'], 'Saída honrosa': [3, 'Saída honrosa'] };
+function listaObj(abs, rec, nome) {
+  return abs.map((a, i) => ({ ...a, i })).sort((a, b) => (TOM_OBJ[a.nome]?.[0] ?? a.i) - (TOM_OBJ[b.nome]?.[0] ?? b.i))
+    .map(a => `<li${a.i === rec ? ' class="rec"' : ''}><b>${esc(TOM_OBJ[a.nome] && TOM_OBJ[a.nome][1] !== a.nome ? `${TOM_OBJ[a.nome][1]} (${a.nome.toLowerCase()})` : a.nome)}${a.i === rec ? ' · recomendada' : ''}</b><br><span data-txt>${esc(String(a.mensagem).replace(/\[Nome\]/g, nome))}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('');
+}
+// saída de objeção escrita pela IA para esta paciente (23/12), guardada no aparelho até o fim do dia; sem dado da paciente além do nome
+const OBJK = 'kf-objecoes';
+const chaveObj = (n, id) => chaveG(n) + '|' + id;
+function objecaoGuardada(k) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; return g.data === D?.data ? (g.itens || {})[k] || null : null; } catch (e) { return null; } }
+function guardarObjecao(k, r) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; const it = g.data === D?.data ? (g.itens || {}) : {}; it[k] = r; localStorage.setItem(OBJK, JSON.stringify({ data: D.data, itens: it })); } catch (e) {} }
+// o que vai para a IA sobre a objeção: conduta e fatos aprovados, sem as frases prontas da base (23/12)
+// (proxima_duvida e convite entram quando a base tiver: a IA os usa como gancho, sem mudar a conduta)
+// a IA recebe a conduta sem trechos de relato (conduta_ia) e sem rótulos de prova social: nada de material que a base não traz
+const resumoObj = o => ({ id: o.id, titulo: o.titulo, conduta: o.conduta_ia || o.conduta, abordagens: o.abordagens.map(a => ({ nome: a.nome, base: /prova social/i.test(a.base) ? 'Escolha informada' : a.base })), nao_diga: o.nao_diga, fato_obrigatorio: o.fato_obrigatorio, proxima_duvida: o.proxima_duvida, convite: o.convite });
+let objCarr = null, objErro = null;
 function blocoObjecao(t) {
   const o = objecaoDe(t);
   if (!o) return '';
   const nome = String(t.n || '').trim().split(/\s+/)[0] || '[Nome]';
-  // tons da base aprovada, do mais suave ao mais incisivo: Acolher > Valor > Firme (Saída honrosa por último)
-  const TOM = { Acolher: [0, 'Suave'], Valor: [1, 'Mais amena'], Firme: [2, 'Mais incisiva'], 'Saída honrosa': [3, 'Saída honrosa'] };
-  const rec = o.recomendada || 0;
-  const ab = o.abordagens.map((a, i) => ({ ...a, i })).sort((a, b) => (TOM[a.nome]?.[0] ?? a.i) - (TOM[b.nome]?.[0] ?? b.i))
-    .map(a => `<li${a.i === rec ? ' class="rec"' : ''}><b>${esc(TOM[a.nome] && TOM[a.nome][1] !== a.nome ? `${TOM[a.nome][1]} (${a.nome.toLowerCase()})` : a.nome)}${a.i === rec ? ' · recomendada' : ''}</b><br><span data-txt>${esc(a.mensagem.replace(/\[Nome\]/g, nome))}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('');
-  return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p><p class="obj-c">${esc(o.conduta)}</p><ul class="if">${ab}</ul>${o.nao_diga ? `<p class="warn">Não diga: ${esc(Array.isArray(o.nao_diga) ? o.nao_diga.join(' · ') : o.nao_diga)}</p>` : ''}</div>`;
+  const k = chaveObj(t.n, o.id);
+  const pers = objecaoGuardada(k);
+  const erro = objErro && objErro.k === k ? objErro.m : '';
+  const ab = pers ? listaObj(pers.abordagens, pers.recomendada || 0, nome) : listaObj(o.abordagens, o.recomendada || 0, nome);
+  const botao = objCarr === k ? '<button class="link lil" disabled>Escrevendo…</button>'
+    : `<button class="link lil" data-a="obj-ia">${pers ? 'Escrever de novo' : 'Escrever resposta'}</button>`;
+  const cabeca = pers ? 'Escrita agora pela IA, com a conduta da KF' : 'Texto padrão da KF';
+  return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p><p class="obj-c">${esc(o.conduta)}</p><p class="obj-s">${cabeca} · ${botao}${erro ? `<br><span class="warn">${esc(erro)}</span>` : ''}</p><ul class="if">${ab}</ul>${o.nao_diga ? `<p class="warn">Não diga: ${esc(Array.isArray(o.nao_diga) ? o.nao_diga.join(' · ') : o.nao_diga)}</p>` : ''}</div>`;
+}
+// gera as saídas para esta paciente quando a equipe pede (não para a lista toda); o texto padrão segue na tela se falhar
+async function gerarObjecao(t) {
+  const o = objecaoDe(t); if (!o) return;
+  const k = chaveObj(t.n, o.id);
+  objCarr = k; objErro = null; render();
+  try {
+    const out = await funcao({ acao: 'objecao', objecao: resumoObj(o), contexto: { n: t.n, x: t.x || '', s: t.s || '', i: t.i || '', falado: t.falado || '' }, evitar: angulosUsados() });
+    if (out.erro) objErro = { k, m: out.erro };
+    else if (out.r?.abordagens?.length) guardarObjecao(k, { abordagens: out.r.abordagens, recomendada: out.r.recomendada || 0, em: Date.now() });
+    else objErro = { k, m: 'A IA não trouxe saídas. Use o texto padrão.' };
+  } catch (e) { objErro = { k, m: erroIA(e, 'Não consegui agora.') }; }
+  objCarr = null; render();
 }
 function blocoNota(t) {
   const r = notaDe(t);
@@ -388,7 +419,7 @@ const erroIA = (e, ini) => e && e.message === 'acesso negado' ? 'Este link não 
   : e instanceof TypeError ? `${ini} Confira a internet e tente de novo.`
   : /limite/i.test(e?.message || '') ? e.message
   : souDono() ? `${ini} A IA está fora do ar no servidor; confira a chave da IA no Supabase.` : `${ini} A IA está fora do ar no servidor; tente de novo mais tarde e, se continuar, avise o Carlos.`;
-const GK = 'kf-ganchos';
+const GK = 'kf-ganchos2';  // 23/12: chave nova; sugestões guardadas antes (v71 e antes) não voltam
 let gch = null, gCtl = null, gSeq = 0;
 const chaveG = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 function ganchosGuardados() { try { const g = JSON.parse(localStorage.getItem(GK)) || {}; return g.data === D?.data ? g.itens || {} : {}; } catch (e) { return {}; } }
@@ -409,7 +440,7 @@ function angulosUsados() { try { return JSON.parse(localStorage.getItem(ANG_K)) 
 function lembrarAngulos(nomes) { try { localStorage.setItem(ANG_K, JSON.stringify([...new Set([...nomes, ...angulosUsados()].filter(Boolean))].slice(0, 12))); } catch (e) {} }
 function evitarAngulos() { const a = angulosUsados(); return a.length ? `Evite estes ângulos já usados nas últimas sugestões, mesmo com outras palavras: ${a.join('; ')}.` : ''; }
 function pedidoGanchos(t, n, esp) {
-  const l = esp ? [pedidoEsp(esp, n)] : ['Ela não mandou nada novo para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que ela já disse ou fez, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
+  const l = esp ? [pedidoEsp(esp, n)] : ['Não há mensagem nova para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que já foi dito ou feito, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
   if (!t?.casa) l.push(REGRAS_CAD);
   if (!esp && evitarAngulos()) l.push(evitarAngulos());
   if (t?.m) l.push(`Mensagem que o plano sugeriu (pode melhorar): "${t.m}"`);
@@ -422,14 +453,14 @@ function pedidoGanchos(t, n, esp) {
   return l.join('\n');
 }
 // quem está esperando resposta (Carlos, 11/12): três respostas para mandar agora, cada uma com um objetivo.
-// O servidor só lê os dados do Kommo (etapa, hora), não o texto da mensagem; por isso a IA não inventa o que ela disse.
+// O servidor só lê os dados do Kommo (etapa, hora), não o texto da mensagem; por isso a IA não inventa o que foi dito.
 function pedidoEsp(x, n) {
-  const m = minDesde(x), nome = nomeBonito(String(n || '').trim()).split(/\s+/)[0] || 'Ela';
+  const m = minDesde(x), nome = nomeBonito(String(n || '').trim()).split(/\s+/)[0] || 'A pessoa';
   return [`${nome} escreveu no Kommo às ${hora(x.desde)} e ainda espera resposta (há ${idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) })}).${x.etapa ? ` Etapa no Kommo: ${x.etapa}.` : ''}${x.novo ? ' É um contato novo.' : ''}${x.situacao ? ` ${x.situacao.frase}${x.situacao.falado ? ` A equipe registrou no Kommo: "${x.situacao.falado}".` : ''} ${x.situacao.passo}` : ''}`,
-    (x.situacao?.janela?.aberta === false ? 'Não tenho o texto da mensagem dela; não invente o que ela disse. A janela de 24 h está fechada: a resposta é o modelo aprovado sugerido na situação. Depois, dê 3 ganchos livres para quando ela responder, cada um com um objetivo diferente:' : 'Não tenho o texto da mensagem dela; não invente o que ela disse. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:'),
-    'Escolha 3 ângulos diferentes entre si, pensados para o que ela disse e fez. Não use um trio fixo: valor e convite com horários só entram quando o ângulo pedir, e seguem as regras. Cada mensagem termina com uma pergunta aberta. Não peça desculpas pela demora: a equipe pode já ter conversado com ela fora deste registro.',
+    (x.situacao?.janela?.aberta === false ? 'Não tenho o texto da mensagem recebida; não invente o que foi dito. A janela de 24 h está fechada: a resposta é o modelo aprovado sugerido na situação. Depois, dê 3 ganchos livres para quando a pessoa responder, cada um com um objetivo diferente:' : 'Não tenho o texto da mensagem recebida; não invente o que foi dito. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:'),
+    'Escolha 3 ângulos diferentes entre si, pensados para o que foi dito e feito. Não use um trio fixo: valor e convite com horários só entram quando o ângulo pedir, e seguem as regras. Cada mensagem termina com uma pergunta aberta. Não peça desculpas pela demora: a equipe pode já ter conversado com a pessoa fora deste registro.',
     evitarAngulos(),
-    x.conversou ? 'A equipe já respondeu a ela antes da última mensagem dela: não é primeiro contato. Não repita a queixa nem o valor da consulta, não peça desculpas e continue o que já foi tratado.' : '',
+    x.conversou ? 'A equipe já respondeu antes da última mensagem recebida: não é primeiro contato. Não repita a queixa nem o valor da consulta, não peça desculpas e continue o que já foi tratado.' : '',
     REGRAS_CAD].filter(Boolean).join('\n');
 }
 function abrirGanchos(n, auto, esp) {
@@ -438,20 +469,20 @@ function abrirGanchos(n, auto, esp) {
   // quem já recebeu resposta da equipe sai de "Esperando": a ficha não mostra mais as respostas de espera (nem o pedido de desculpas)
   if (esp && !esperandoIds().includes(chaveEsp(esp))) esp = null;
   const ach = tarefaDe(n);
-  // a resposta de espera vale só para aquela mensagem (hora em que ela escreveu): uma nova mensagem gera outra
+  // a resposta de espera vale só para aquela mensagem (hora em que a pessoa escreveu): uma nova mensagem gera outra
   const k = esp ? 'esp:' + (esp.desde || '') + ':' + chaveG(n) : chaveG(n);
   gch = { k, n, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null };
   if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
   const minha = ach && ach.p.id === D.eu.id && ach.t.estado === 'aberta' && podeMarcar(ach.p);
   if (!gch.r && (auto || minha)) criarGanchos(true); else desenharGanchos();
 }
-// "Já conversamos": a paciente sai de Esperando (volta sozinha se ela escrever de novo). Nada muda no Kommo.
+// "Já conversamos": a paciente sai de Esperando (volta sozinha se a pessoa escrever de novo). Nada muda no Kommo.
 async function marcarJaConversamos() {
   const e = gch?.esp; if (!e?.id) return;
   try {
     await funcao({ acao: 'ja_conversamos', lead: e.id, nota: '' });
     if (F?.sinais) { F.sinais.aguardando = (F.sinais.aguardando || []).filter(x => x.id !== e.id); F.sinais.semRetorno = (F.sinais.semRetorno || []).filter(x => x.id !== e.id); }
-    fecharGanchos(); toast(`${String(e.nome).split(/\s+/)[0]} sai da espera. Se ela escrever de novo, volta.`);
+    fecharGanchos(); toast(`${String(e.nome).split(/\s+/)[0]} sai da espera. Se a pessoa escrever de novo, volta.`);
     desenharGanchos(); carregar(true);
   } catch (err) { if (gch) { gch.erro = erroIA(err, 'Não consegui marcar agora. Tente de novo.'); desenharGanchos(); } }
 }
@@ -484,16 +515,16 @@ function desenharGanchos() {
   const sit = gch.esp?.situacao;
   let h = gch.esp ? (sit?.modelo_texto ? '<h3>Mande este modelo agora</h3>' : '<h3>Respostas para mandar agora</h3>') : '<h3>Ideias de gancho</h3>';
   if (sit?.modelo_texto) h += `<div class="modelo"><div class="modelo-n"><b>${esc(sit.modelo)}</b>${sit.modelo_aprovado ? '<span class="selo" aria-label="Modelo aprovado pela Meta">Modelo Meta ✓</span>' : ''}<button class="mini" type="button" data-a="copiar-nome" data-nome="${esc(sit.modelo)}">Copiar nome</button></div><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
-  if (sit?.modelo_texto) h += '<h3 class="gch-quando">Quando ela responder</h3>';
+  if (sit?.modelo_texto) h += '<h3 class="gch-quando">Quando a pessoa responder</h3>';
   if (gch.carregando) h += `<p class="gch-s">${gch.esp ? `Pensando em três respostas para ${nome}: acolher, explicar a consulta e convidar…` : `Pensando em três jeitos de puxar a conversa com ${nome}…`}</p><div class="ia-load"><i></i><i></i><i></i></div>`;
   else if (ab.length) {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
     h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? ' ★' : ''}</button>`).join('')}</div>
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
       <div class="acoes"><button class="copy" data-a="gch-copiar">Copiar mensagem</button><button class="link lil" data-a="gch-outras">Outras ideias</button></div>
-      <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA não lê as mensagens dela; lê a hora, a etapa no Kommo e as notas "Falado:" da ficha. Para uma resposta sob medida, cole a mensagem em Perguntar à IA.' : ''}</p>`;
-  } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que ela já disse.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
-  if (gch.esp && gch.esp.id) h += `<div class="acoes"><button type="button" class="segurar" id="gchja" aria-label="Falado: já conversamos com ela"><span class="seg-f" aria-hidden="true"></span><span class="seg-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span class="seg-n">Falado</span></span></button></div>`;
+      <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA não lê as mensagens recebidas; lê a hora, a etapa no Kommo e as notas "Falado:" da ficha. Para uma resposta sob medida, cole a mensagem em Perguntar à IA.' : ''}</p>`;
+  } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que já foi dito.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
+  if (gch.esp && gch.esp.id) h += `<div class="acoes"><button type="button" class="segurar" id="gchja" aria-label="Falado: já conversamos com a pessoa"><span class="seg-f" aria-hidden="true"></span><span class="seg-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span class="seg-n">Falado</span></span></button></div>`;
   el.innerHTML = h;
   ligarSegurar($('gchja'), marcarJaConversamos);
 }
@@ -568,7 +599,7 @@ function ligarAbrir(b, abrir) {
 }
 function abrirUrl(url) { const w = open(url, '_blank'); if (w) { try { w.opener = null; } catch (e) { /* ok */ } return true; } return false; }
 function linhaTempo(l) {
-  if (!l.length) return '<p class="vazio-p">Nada registrado no plano do dia para ela nos últimos 90 dias.</p>';
+  if (!l.length) return '<p class="vazio-p">Nada registrado no plano do dia nos últimos 90 dias.</p>';
   const ev = l.flatMap(t => t.eventos), fe = l.filter(t => t.estado === 'feita').length, ad = ev.filter(e => e.estado === 'adiada').length, de = ev.filter(e => (e.motivo || '').startsWith('desfeito: ')).length, mu = l.reduce((n, t) => n + t.ajustes.length, 0);
   let h = `<div class="cn hist-cn"><i class="g">${fe}<small>feitas</small></i><i class="a">${ad}<small>adiadas</small></i><i>${mu}<small>mudanças</small></i>${de ? `<i class="r">${de}<small>desfeitas</small></i>` : ''}</div>`;
   for (const t of l) {
@@ -626,7 +657,7 @@ function formMudar(t) {
   let h = `<form class="mudarf"><label>O que mudar?</label><div class="rapidos">${campos.map(([c, l]) => `<button type="button" class="mq${mudCampo === c ? ' on' : ''}" data-mcampo="${c}">${l}</button>`).join('')}</div>`;
   if (mudCampo === 'nivel') h += `<label>Nova prioridade</label><div class="rapidos">${NIVEIS.map(([v, l]) => `<button type="button" class="mq${mudValor === v ? ' on' : ''}${t.nivel === v ? ' atual' : ''}" data-mnivel="${v}"${t.nivel === v ? ' disabled' : ''}>${l}${t.nivel === v ? ' (agora)' : ''}</button>`).join('')}</div>`;
   else h += `<label for="mudm">Nova mensagem</label><div class="campo"><textarea id="mudm" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" rows="6" maxlength="2000">${esc(mudValor)}</textarea>${MIC('mudm')}</div>`;
-  h += `<label for="mudp">Por quê? (obrigatório)</label><div class="campo"><input id="mudp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela já respondeu e pediu para falar à tarde" value="${esc(mudPorque)}">${MIC('mudp')}</div>`;
+  h += `<label for="mudp">Por quê? (obrigatório)</label><div class="campo"><input id="mudp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: já respondeu e pediu para falar à tarde" value="${esc(mudPorque)}">${MIC('mudp')}</div>`;
   h += regra ? `<p class="pd-aviso">${esc(regra)}: o Carlos recebe para avaliar.</p>` : `<label class="pedir"><input type="checkbox" id="mudpedir"${mudPedir ? ' checked' : ''}> Pedir para o Carlos avaliar</label>`;
   h += `<p class="nota-f">Fica registrado quem mudou, a hora e o porquê. A sugestão original continua visível.</p><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Salvar mudança</button><button class="link" type="button" data-a="mudar-cancelar">Cancelar</button></div></form>`;
   return h;
@@ -844,7 +875,7 @@ function formAdiar(t, p) {
   }
   if (modoAdiar === 'nota') h += `<label for="nota">Nota para o retorno</label><div class="campo"><textarea id="nota" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" rows="3" maxlength="500" placeholder="O que lembrar na hora de retornar">${esc(notaAdiar)}</textarea>${MIC('nota')}</div>`;
   if (modoAdiar !== 'adiar') h += `<label>Gerar pendência para o Carlos?</label><div class="rapidos"><button type="button" class="mq${pendAdiar ? ' on' : ''}" data-pend="1">Sim, para ele avaliar</button><button type="button" class="mq${!pendAdiar ? ' on' : ''}" data-pend="0">Não</button></div>`;
-  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${casa ? 'Ex.: ela pediu para falar depois do dia 15' : 'Ex.: ela pediu para falar amanhã'}" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${mots.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
+  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${casa ? 'Ex.: pediu para falar depois do almoçoa 15' : 'Ex.: pediu para falar amanhã'}" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${mots.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
   return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>${rot}</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
 }
 // combinadas para os próximos dias (adiadas, reagendadas e notas que ainda vão voltar)
@@ -965,7 +996,7 @@ function heroi(p) {
 
 function frase(p) {
   const at = atrasadas(p).length, f = faltam(p).length;
-  if (at) return `${at === 1 ? 'Uma coisa espera' : at + ' coisas esperam'} desde ontem ou antes. Comece por ${at === 1 ? 'ela' : 'elas'}.`;
+  if (at) return `${at === 1 ? 'Uma coisa espera' : at + ' coisas esperam'} desde ontem ou antes. Comece por ${at === 1 ? 'esta pessoa' : 'estas pessoas'}.`;
   if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : !kommoLido() ? 'O plano da manhã está feito. Conferindo o Kommo…' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
   return p.plano?.sub || '';
 }
@@ -1270,7 +1301,7 @@ function blocoCad() {
 <section class="cad"><h2>Ticket alto</h2><p class="d">${esc(CAD.ticket)}</p></section>`;
 }
 // linhas que a IA recebe junto do pedido, para as sugestões seguirem a mesma cadência
-const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que ela disse, valor da consulta cedo junto com o que a consulta entrega, convite com dois horários concretos ([dia A] ou [dia B]), reservar a vaga com o Pix, e toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
+const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que a pessoa disse, valor da consulta cedo junto com o que a consulta entrega, convite com dois horários concretos ([dia A] ou [dia B]), reservar a vaga com o Pix, e toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
 
 function quadrosCarlos(p) {
   const eq = D.pessoas.filter(x => x.papel === 'equipe'), lido = kommoLido();
@@ -1928,7 +1959,7 @@ async function mudar(id, estado, mot, semAviso, volta, nota, modo, pend) {
   try { navigator.vibrate?.(12); } catch (e) {}
   if (antesFalta && !faltam(p).length) { const sr = esperandoDe(p).length, kh = kommoHoje(p).length; return sr || kh ? toast(`Plano de hoje feito. ${sr ? `Ainda ${sr > 1 ? `${sr} pacientes esperam` : '1 paciente espera'} resposta: veja em Responder agora.` : (kh === 1 ? 'Falta 1 tarefa do Kommo que vence hoje.' : `Faltam ${kh} tarefas do Kommo que vencem hoje.`)}`, false, undo) : !kommoLido() ? toast('Plano de hoje feito. Falta conferir o Kommo.', false, undo) : toast(`Dia encerrado, ${p.nome}. Obrigado 🌷`, true, undo); }
   if (antesAt && !atrasadas(p).length) return toast('Nada mais atrasado. Respira 🌷', true, undo);
-  toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'Ela'), false, undo);
+  toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'A pessoa'), false, undo);
 }
 function copiar(btn, alvo) {
   if (!alvo) return;
@@ -1986,28 +2017,33 @@ function mostrarIA(r) {
     ${r.porque ? `<h4>Por que a ★</h4><p>${esc(r.porque)}</p>` : ''}
     ${nd.length ? `<h4>Não diga</h4><ul class="nd">${nd.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${r.proximo_passo ? `<h4>Depois</h4><p>${esc(r.proximo_passo)}</p>` : ''}
-    ${r.pronta ? `<p class="ia-av">Resposta pronta da KF${r.achada ? `, achada pelo que ela escreveu (“${esc(r.titulo)}”)` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
+    ${r.pronta ? `<p class="ia-av">Texto padrão da KF${r.achada ? `, achado pelo que foi escrito (“${esc(r.titulo)}”)` : ''}${r.motivo ? `. A IA não respondeu agora (${esc(r.motivo)})` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>` : r.personalizada ? `<p class="ia-av">Escrita agora pela IA, com a conduta da KF para “${esc(r.objecao)}”. Leia antes de enviar.</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
 }
-function mostrarPronta(o, achada) {
+function mostrarPronta(o, achada, motivo) {
   const nome = primeiroNome();
   iaSel = o.recomendada || 0;
-  mostrarIA({ ...o, pronta: true, achada, abordagens: o.abordagens.map(a => ({ ...a, mensagem: a.mensagem.replace(/\[Nome\]/g, nome) })) });
+  mostrarIA({ ...o, pronta: true, achada, motivo, abordagens: o.abordagens.map(a => ({ ...a, mensagem: a.mensagem.replace(/\[Nome\]/g, nome) })) });
 }
 async function perguntarIA(forcar) {
   const q = $('iaq').value.trim();
   if (q.length < 3) { $('iaq').focus(); return; }
   const o = forcar ? null : acharObjecao(q);
-  if (o) { iaCtl?.abort(); mostrarPronta(o, true); return; }
+  if (o && !iaCtx?.n) { iaCtl?.abort(); mostrarPronta(o, true); return; }
   iaCtl?.abort(); iaCtl = new AbortController();
   $('iago').disabled = true; $('iago').textContent = 'Pensando…';
   $('iares').innerHTML = `<div class="ia-load"><i></i><i></i><i></i></div>`;
   try {
-    const out = await funcao({ acao: 'ia', pergunta: q, contexto: iaCtx }, iaCtl.signal);
+    // objeção conhecida + paciente no contexto: a IA escreve para a pessoa, com a conduta da base (23/12)
+    const out = o ? await funcao({ acao: 'objecao', objecao: resumoObj(o), contexto: iaCtx, evitar: angulosUsados() }, iaCtl.signal)
+      : await funcao({ acao: 'ia', pergunta: q, contexto: iaCtx }, iaCtl.signal);
+    if (o && (out.erro || !out.r?.abordagens?.length)) { mostrarPronta(o, true, out.erro || 'A IA não trouxe saídas.'); return; }
     if (out.erro) $('iares').innerHTML = `<p class="ia-av">${esc(out.erro)}</p>`;
+    else if (o) { iaSel = Math.max(0, Number(out.r.recomendada) || 0); mostrarIA({ ...out.r, conduta: out.r.conduta || o.conduta, personalizada: true, objecao: o.titulo }); }
     else if (out.r && out.r.conduta) { iaSel = Math.max(0, Number(out.r.recomendada) || 0); mostrarIA(out.r); }
     else $('iares').innerHTML = `<div class="ia-r"><p>${esc(out.texto || 'Sem resposta.')}</p></div>`;
   } catch (e) {
     if (e && e.name === 'AbortError') return;
+    if (o) { mostrarPronta(o, true, erroIA(e, 'Não consegui agora.')); return; }
     $('iares').innerHTML = `<p class="ia-av">${esc(erroIA(e, 'Não consegui responder agora.'))}</p>`;
   } finally { $('iago').disabled = false; $('iago').textContent = 'Ver conduta'; }
 }
@@ -2108,6 +2144,7 @@ document.addEventListener('click', e => {
   if (a === 'copiar') { copiar(e.target.closest('button'), tk.querySelector('.msg')); return; }
   if (a === 'copiar-se') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   if (a === 'ia-t') { abrirIA({ n: t.n, x: t.x, s: t.s, i: t.i }); return; }
+  if (a === 'obj-ia') { gerarObjecao(t); return; }
   if (a === 'marcar' || a === 'desfazer') {
     if (t.estado === 'feita' && (podeMarcar(p) || souDono())) { desfazendo = id; desPorque = ''; adiando = null; mudando = null; vendoAj = null; mandando = null; abertos.add(id); render(); setTimeout(() => $('desp')?.focus(), 50); return; }
     if (a === 'marcar' && podeMarcar(p)) { mudar(id, 'feita'); seguirFoco(id); }

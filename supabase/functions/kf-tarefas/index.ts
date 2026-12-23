@@ -636,6 +636,7 @@ JEITO DE ESCREVER A MENSAGEM:
 - Começa com o primeiro nome da paciente e um gancho pessoal (a pré-visualização do WhatsApp mostra uns 70 caracteres). Nunca começar com "Bom dia, aqui é a Renata".
 - Até 3 frases curtas, no máximo uns 220 caracteres; termina com uma pergunta aberta ("o que", "como"), nunca "por quê" e nunca pergunta de sim ou não.
 - Estrutura para objeção: acolher, resposta curta, pergunta aberta. Usar a palavra dela. "A decisão é sua" quando ela hesita.
+- Gênero: não presuma o gênero de quem recebe a mensagem. Use "você" e formas neutras; nunca "querida", "bem-vinda" ou concordância feminina por suposição. O nome próprio não diz o gênero: se o contexto não trouxer o gênero, não escolha pelo nome.
 - Tom caloroso e elegante, português do Brasil, sem gíria, 🌷 no fim de uma frase no máximo uma vez.
 - Palavras proibidas: "cara" (nem "cara de feita"), "se fizer sentido", "taxa", "lead", "a melhor", "fico à disposição", "promoção". Nunca prometer resultado nem prazo de recuperação.
 - Uma pergunta por mensagem, no máximo. Não use "parece que", "é bom senso", "essa frase diz muito" nem outros enfeites repetidos: fale direto.
@@ -719,6 +720,94 @@ async function perguntarIA(eu: any, pergunta: string, ctx: any, refazer = false)
     }
   }
   return { r };
+}
+
+// ---------- objeção personalizada (23/12): a conduta e os limites da base aprovada continuam valendo; a IA só escreve
+// as saídas para esta paciente. Sem IA ou sem limite, o app mostra o texto padrão da base. Só a primeira palavra do
+// nome vai para a IA; o nome completo fica aqui, para achar o tipo de paciente no Faccia.
+const OBJ_EXTRA = `
+SAÍDA DE OBJEÇÃO PERSONALIZADA (23/12): você escreve as saídas prontas de UMA objeção para UMA paciente.
+A conduta e os limites da base aprovada são fixos: muda a redação, o momento e o gancho, nunca a regra (valor só depois de explicar a consulta, em faixa, com a palavra final da Dra. Kamila; nada de valor fechado; sem "taxa"; desconto só o que a base diz).
+Não copie a base. Use o que ela disse e o que a equipe registrou para escrever algo que só faria sentido para esta paciente.
+RESPONDA PRIMEIRO, depois pergunte: se ela fez uma pergunta, a primeira frase responde a pergunta, e só então vem a pergunta aberta.
+SINCERIDADE: em dor, roxo, efeito ou tempo de recuperação, não prometa que não há nada. Diga a verdade: há incômodo, a Dra. aplica anestesia e a sensação é só a da aplicação; pode ficar roxo por alguns dias.
+NÃO REPITA ACOLHIMENTOS PRONTOS: evite "merece cuidado", "merece ser levado a sério", "é mais comum do que se imagina" e "algum incômodo existe". Escolha outras palavras para acolher.
+NUNCA PEÇA DESCULPAS PELA DEMORA (nem "desculpe", "perdão", "demorei"): a equipe pode já ter conversado com ela.
+EXPRESSÃO "A DECISÃO É SUA": use só quando ela hesita ("vou pensar", "preciso falar com alguém", "agora não"), e então com outras palavras. Fora disso, nunca.
+A BASE É UM CONJUNTO DE FATOS E CONDUTA, não um texto para imitar: escreva cada mensagem com suas palavras, a partir do ângulo de partida que o pedido indicar.
+NUNCA INVENTE: não prometa nada que a base não traga. Proibido: relato, depoimento ou história de paciente; oferecer material ou envio que a base não cite; afirmar o que está ou não incluído no valor ou no atendimento; qualquer fato que não esteja na base ou no que ela disse.
+ORIGEM: nunca mencione anúncio, bio, Instagram, tráfego ou de onde ela veio. Isso é contexto interno.
+O NOME: cada mensagem deve trazer o primeiro nome cedo, nos primeiros 70 caracteres (a prévia do WhatsApp conta), mas nem sempre começando pelo nome. Varie a abertura entre as três e entre pacientes.
+A IDEIA CENTRAL (valor, tempo, efeito, orçamento): leve a paciente a perceber que só a consulta presencial define o plano e os honorários, porque a Dra. analisa o rosto dela ao vivo, considera o que ela deseja, as limitações técnicas do caso e o orçamento dela. Diga isso com palavras diferentes em cada resposta; nunca repita a mesma frase.
+Mantenha os tons da base (suave, mais amena, mais incisiva) e o nome de cada um. "recomendada" é o índice (0, 1 ou 2) da que melhor serve a esta paciente.`;
+async function personalizarObjecao(eu: any, ob: any, ctx: any, evitar: any[]): Promise<any> {
+  const key = env('ANTHROPIC_API_KEY');
+  if (!key) return { erro: 'A chave da IA ainda não foi colocada no servidor.' };
+  const usados = await rpc('tarefas_srv_ia', { p_pessoa: eu.id });
+  if (usados >= IA_POR_DIA) return { erro: 'Limite de perguntas de hoje atingido. Amanhã libera de novo.' };
+  const s = (v: unknown, n = 600) => String(v ?? '').slice(0, n);
+  const primeiro = s(ctx?.n, 200).trim().split(/\s+/)[0] || 'Ela';
+  // a base entra como fatos e conduta, nunca como mensagem pronta (23/12): a IA não tem o texto aprovado para copiar
+  const abs = (Array.isArray(ob?.abordagens) ? ob.abordagens : []).slice(0, 4)
+    .map((a: any) => `- ${s(a?.nome, 40)}: ${s(a?.base, 200)}`).join('\n');
+  // ângulo de partida que muda por paciente e por objeção (cada chamada não enxerga as outras)
+  const ANG = ['começar pelo que ela disse, com uma frase curta', 'começar pela consulta como próximo passo concreto',
+    'começar pelo sentimento que a dúvida traz', 'começar por um fato da análise presencial da Dra. Kamila',
+    'começar perguntando o que ela quer ver diferente', 'começar pelo prazo ou ocasião que ela citou'];
+  const hash = [...`${s(ctx?.n, 200)}|${s(ob?.id, 40)}`].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const angulo = ANG[hash % ANG.length];
+  const nd = Array.isArray(ob?.nao_diga) ? ob.nao_diga.map((x: any) => s(x, 200)).join(' · ') : s(ob?.nao_diga, 400);
+  // tipo (contexto interno), com a mesma regra do Pergunte à IA: nome completo único no histórico
+  const b: any = await baseAtual().catch(() => null);
+  const i = b && ctx?.n ? casarNomeUnico(String(ctx.n), (b.pacientes || []).map((x: any) => x.chave)) : -1;
+  const p = i >= 0 ? b.pacientes[i] : null;
+  let c = `Quem pergunta: ${s(eu.nome, 100)}.\nPaciente: ${primeiro}.`;
+  c += p && p.realizados > 0
+    ? `\nTipo: da casa (já teve atendimento realizado). Contexto interno: não afirme procedimento, valor nem nível, e não diga há quanto tempo ela é da casa.`
+    : `\nTipo: ${p ? 'nova' : 'desconhecido'}, sem histórico no Faccia. Não suponha procedimento.`;
+  if (ctx?.x) c += ` Situação: ${s(ctx.x)}.`;
+  if (ctx?.s) c += ` Ela tinha dito: ${s(ctx.s)}.`;
+  if (ctx?.i) c += ` Observação: ${s(ctx.i)}.`;
+  if (ctx?.falado) c += ` A equipe registrou no Kommo: "${s(ctx.falado, 500)}".`;
+  const evit = (Array.isArray(evitar) ? evitar : []).map((x: any) => s(x, 80)).filter(Boolean).slice(0, 12);
+  const pedido = [
+    `Objeção: ${s(ob?.titulo, 200)}.`,
+    `Conduta aprovada (fixa): ${s(ob?.conduta, 1200)}`,
+    `Fatos e tons aprovados (não copie frases; escreva com suas palavras):\n${abs}`,
+    `Ângulo de partida para esta paciente: ${angulo}. Use como ponto de partida; pode adaptar se a situação pedir.`,
+    `Não diga: ${nd}`,
+    ob?.fato_obrigatorio ? `Fato obrigatório (diga com clareza em cada mensagem, sem copiar a frase): ${s(ob.fato_obrigatorio, 300)}` : '',
+    ob?.proxima_duvida ? `Próxima dúvida provável (gancho, se couber): ${s(ob.proxima_duvida, 300)}` : '',
+    ob?.convite ? `Convite aprovado (use só como referência do passo de agendar): ${s(ob.convite, 300)}` : '',
+    c,
+    evit.length ? `Ângulos já usados em outras pacientes (evite): ${evit.join('; ')}.` : '',
+    'Escreva as 3 abordagens só para esta paciente, no formato JSON do sistema, com "conduta" curta e "recomendada".',
+  ].filter(Boolean).join('\n');
+  const client = new Anthropic({ apiKey: key });
+  const msg: any = await (client.beta.messages as any).create({
+    model: 'claude-opus-5-5',
+    max_tokens: 3000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low' },
+    system: REGRAS + '\n' + OBJ_EXTRA,
+    messages: [{ role: 'user', content: pedido }],
+  });
+  if (msg.stop_reason === 'refusal') return { erro: 'A IA não respondeu este caso. Use o texto padrão.' };
+  const txt = (msg.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
+  const a = txt.indexOf('{'), z = txt.lastIndexOf('}');
+  let r: any;
+  try { r = JSON.parse(txt.slice(a, z + 1)); } catch { return { erro: 'A IA não trouxe saídas para este caso. Use o texto padrão.' }; }
+  const hesita = ['pensar', 'alguem', 'depois'].includes(String(ob?.id || ''));
+  r.abordagens = (Array.isArray(r?.abordagens) ? r.abordagens : []).filter((x: any) => x && typeof x.mensagem === 'string'
+    && (x.mensagem.match(/\?/g) || []).length <= 1
+    && !/desculp|perdão|perdao|demorei|demora/i.test(x.mensagem)
+    && (hesita || !/decis[ãa]o [ée] sua/i.test(x.mensagem))
+    && !/merece (cuidado|ser levado)|algum inc[ôo]modo existe|mais comum do que se imagina/i.test(x.mensagem)
+    && (!ob?.fato_obrigatorio || !/anestesia/i.test(ob.fato_obrigatorio) || /anestesia/i.test(x.mensagem)));
+  if (!r.abordagens.length) return { erro: 'A IA não trouxe saídas para este caso. Use o texto padrão.' };
+  r.recomendada = Math.min(Math.max(Number(r.recomendada) || 0, 0), r.abordagens.length - 1);
+  return { r: { ...r, conduta: r.conduta || ob?.conduta || '' } };
 }
 
 // ---------- lembretes no celular (pg_cron às 9h e às 15h chama com o segredo guardado no banco) ----------
@@ -837,6 +926,11 @@ Deno.serve(async (req: Request) => {
       return json({ url: null });
     }
 
+    if (q.acao === 'objecao') {
+      const ob = q.objecao && typeof q.objecao === 'object' ? q.objecao : null;
+      if (!ob || !String(ob.titulo || '').trim()) return json({ erro: 'Objeção inválida.' }, 400);
+      return json(await personalizarObjecao(eu, ob, q.contexto || {}, Array.isArray(q.evitar) ? q.evitar : []));
+    }
     if (q.acao === 'ia') {
       const p = String(q.pergunta || '').trim();
       if (p.length < 3) return json({ erro: 'Escreva o que ela respondeu.' }, 400);
