@@ -441,7 +441,8 @@ function lembrarAngulos(nomes) { try { localStorage.setItem(ANG_K, JSON.stringif
 function evitarAngulos() { const a = angulosUsados(); return a.length ? `Evite estes ângulos já usados nas últimas sugestões, mesmo com outras palavras: ${a.join('; ')}.` : ''; }
 function pedidoGanchos(t, n, esp) {
   const l = esp ? [pedidoEsp(esp, n)] : ['Não há mensagem nova para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que já foi dito ou feito, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
-  if (!t?.casa) l.push(REGRAS_CAD);
+  // 23/12: com esp, pedidoEsp já traz a regra certa (REGRAS_PRIMEIRO ou REGRAS_CAD); não repetir a cadência fixa aqui
+  if (!t?.casa && !esp) l.push(REGRAS_CAD);
   if (!esp && evitarAngulos()) l.push(evitarAngulos());
   if (t?.m) l.push(`Mensagem que o plano sugeriu (pode melhorar): "${t.m}"`);
   if (t?.nt) l.push(`Nota do plano: ${t.nt}`);
@@ -467,13 +468,13 @@ function anguloEsp(n, desde) {
   return ANG_ESP[h % ANG_ESP.length];
 }
 // contato novo, sem nota "Falado": o pedido não traz o roteiro fixo de valor e convite (23/12)
-const REGRAS_PRIMEIRO = 'Primeiro contato: uma pergunta aberta por mensagem, responder primeiro ao que foi dito e sem valor da consulta nesta mensagem. O convite só entra se o ângulo pedir. Não comece com "Obrigada por procurar" nem com fórmula de boas-vindas.';
+const REGRAS_PRIMEIRO = 'Sem registro da equipe: uma pergunta aberta por mensagem, responder primeiro ao que foi dito e sem valor da consulta nesta mensagem. O convite só entra se o ângulo pedir. Não comece com "Obrigada por procurar" nem com fórmula de boas-vindas.';
 function pedidoEsp(x, n) {
   const m = minDesde(x), nome = nomeBonito(String(n || '').trim()).split(/\s+/)[0] || 'A pessoa';
-  const primeiro = !!x.novo && !x.conversou && !x.situacao?.falado;
+  const primeiro = !x.conversou && !x.situacao?.falado;  // sem registro da equipe: a cadência fixa não entra
   return [`${nome} escreveu no Kommo às ${hora(x.desde)} e ainda espera resposta (há ${idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) })}).${x.etapa ? ` Etapa no Kommo: ${x.etapa}.` : ''}${x.novo ? ' É um contato novo.' : ''}${x.situacao ? ` ${x.situacao.frase}${x.situacao.falado ? ` A equipe registrou no Kommo: "${x.situacao.falado}".` : ''} ${x.situacao.passo}` : ''}`,
     (x.situacao?.janela?.aberta === false ? 'Não tenho o texto da mensagem recebida; não invente o que foi dito. A janela de 24 h está fechada: a resposta é o modelo aprovado sugerido na situação. Depois, dê 3 ganchos livres para quando a pessoa responder, cada um com um objetivo diferente:' : 'Não tenho o texto da mensagem recebida; não invente o que foi dito. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:'),
-    'Escolha 3 ângulos diferentes entre si, pensados para o que foi dito e feito. Não use um trio fixo: valor e convite com horários só entram quando o ângulo pedir, e seguem as regras. Cada mensagem termina com uma pergunta aberta. Não peça desculpas pela demora: a equipe pode já ter conversado com a pessoa fora deste registro.',
+    'Escolha 3 ângulos diferentes entre si, pensados para o que foi dito e feito. Não use um trio fixo: valor e convite com horários só entram quando o ângulo pedir, e seguem as regras. Cada mensagem termina com uma pergunta aberta. Não peça desculpas pela demora: a equipe pode já ter conversado com a pessoa fora deste registro. Diversidade: as três mensagens têm aberturas diferentes, e no máximo uma delas fala da consulta, do valor ou de horários.',
     evitarAngulos(),
     `Ângulo de partida para esta pessoa: ${anguloEsp(n, x.desde)}. Use como ponto de partida, com as suas palavras.`,
     x.conversou ? 'A equipe já respondeu antes da última mensagem recebida: não é primeiro contato. Não repita a queixa nem o valor da consulta, não peça desculpas e continue o que já foi tratado.' : '',
