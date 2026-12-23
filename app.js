@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 75;
+const VERSAO = 76;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -393,7 +393,7 @@ const veuFora = () => { if (!quadro) $('veu').classList.remove('on'); };
 function abrirHist(lead, n, auto, esp) {
   histAtual = { lead, n };
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
-  $('hh').textContent = n || 'Histórico';
+  $('hh').innerHTML = `${esc(n || 'Histórico')}${iconesTipo(esp?.tp || null)}`;  // 23/12: ícones de tipo também no cabeçalho da ficha
   const espL = esp ? (() => { const m = minDesde(esp), j = esp.situacao?.janela; const txtJ = j ? (j.aberta ? `Restam ${fmtRestam(j.restaMin)} para responder` : 'Janela de 24 h fechada · use o modelo') : ''; return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>${j ? `<p class="jan-l ${j.aberta ? (j.restaMin <= 120 ? 'jan-urg' : 'jan-a') : 'jan-f'}">${txtJ}</p>` : ''}`; })() : '';
   $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   ligarSegurarTodos();
@@ -454,14 +454,30 @@ function pedidoGanchos(t, n, esp) {
 }
 // quem está esperando resposta (Carlos, 11/12): três respostas para mandar agora, cada uma com um objetivo.
 // O servidor só lê os dados do Kommo (etapa, hora), não o texto da mensagem; por isso a IA não inventa o que foi dito.
+// 23/12: ângulo de partida por pessoa e por mensagem (antes, todas recebiam o mesmo trio e a mesma abertura).
+const ANG_ESP = ['uma pergunta curiosa sobre o que trouxe a pessoa agora',
+  'um próximo passo pequeno, sem falar de valor',
+  'perguntar o que a pessoa imagina para o resultado',
+  'um convite com dois horários ([dia A] ou [dia B])',
+  'tranquilizar a dúvida mais provável, sem prometer resultado',
+  'perguntar o que a pessoa já tentou ou pesquisou antes',
+  'perguntar qual é a melhor hora para a conversa continuar'];
+function anguloEsp(n, desde) {
+  const h = [...`${String(n || '')}|${String(desde || '')}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return ANG_ESP[h % ANG_ESP.length];
+}
+// contato novo, sem nota "Falado": o pedido não traz o roteiro fixo de valor e convite (23/12)
+const REGRAS_PRIMEIRO = 'Primeiro contato: uma pergunta aberta por mensagem, responder primeiro ao que foi dito e sem valor da consulta nesta mensagem. O convite só entra se o ângulo pedir. Não comece com "Obrigada por procurar" nem com fórmula de boas-vindas.';
 function pedidoEsp(x, n) {
   const m = minDesde(x), nome = nomeBonito(String(n || '').trim()).split(/\s+/)[0] || 'A pessoa';
+  const primeiro = !!x.novo && !x.conversou && !x.situacao?.falado;
   return [`${nome} escreveu no Kommo às ${hora(x.desde)} e ainda espera resposta (há ${idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) })}).${x.etapa ? ` Etapa no Kommo: ${x.etapa}.` : ''}${x.novo ? ' É um contato novo.' : ''}${x.situacao ? ` ${x.situacao.frase}${x.situacao.falado ? ` A equipe registrou no Kommo: "${x.situacao.falado}".` : ''} ${x.situacao.passo}` : ''}`,
     (x.situacao?.janela?.aberta === false ? 'Não tenho o texto da mensagem recebida; não invente o que foi dito. A janela de 24 h está fechada: a resposta é o modelo aprovado sugerido na situação. Depois, dê 3 ganchos livres para quando a pessoa responder, cada um com um objetivo diferente:' : 'Não tenho o texto da mensagem recebida; não invente o que foi dito. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:'),
     'Escolha 3 ângulos diferentes entre si, pensados para o que foi dito e feito. Não use um trio fixo: valor e convite com horários só entram quando o ângulo pedir, e seguem as regras. Cada mensagem termina com uma pergunta aberta. Não peça desculpas pela demora: a equipe pode já ter conversado com a pessoa fora deste registro.',
     evitarAngulos(),
+    `Ângulo de partida para esta pessoa: ${anguloEsp(n, x.desde)}. Use como ponto de partida, com as suas palavras.`,
     x.conversou ? 'A equipe já respondeu antes da última mensagem recebida: não é primeiro contato. Não repita a queixa nem o valor da consulta, não peça desculpas e continue o que já foi tratado.' : '',
-    REGRAS_CAD].filter(Boolean).join('\n');
+    primeiro ? REGRAS_PRIMEIRO : REGRAS_CAD].filter(Boolean).join('\n');
 }
 function abrirGanchos(n, auto, esp) {
   gCtl?.abort(); gSeq++;
@@ -497,7 +513,7 @@ async function criarGanchos(forcar) {
   try {
     const out = await funcao({ acao: 'ia', pergunta: pedidoGanchos(t, g.n, g.esp), contexto: ctx }, gCtl.signal);
     if (eu !== gSeq) return;
-    const ab = (out.r?.abordagens || []).filter(a => a && a.mensagem);
+    const ab = (out.r?.abordagens || []).filter(a => a && a.mensagem && !/obrigad[ao] por (nos )?procurar|obrigad[ao] por entrar em contato/i.test(a.mensagem));
     if (out.erro) g.erro = out.erro;
     else if (ab.length) { g.r = { ...out.r, abordagens: ab }; g.sel = Math.min(Math.max(Number(out.r.recomendada) || 0, 0), ab.length - 1); guardarGanchos(g.k, g.r); lembrarAngulos(ab.map(a => a.nome)); }
     else g.erro = out.r?.conduta || 'A IA não trouxe ganchos para este caso. Tente de novo.';
