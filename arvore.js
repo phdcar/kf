@@ -83,7 +83,7 @@ function arvPasso() {
     ${n.al ? `<div class="arv-q amb"><b>Antes de responder</b>${esc(n.al)}</div>` : ''}${texto}
     ${n.g ? `<div class="arv-q lil"><b>O que fazer</b>${esc(n.g)}${p.k === 'modelo' && arv.modelo ? ` O sugerido para este caso é <strong>${esc(arv.modelo)}</strong>.` : ''}</div>` : ''}
     ${n.p ? `<div class="arv-b"><button type="button" data-v="det" data-d="p" aria-expanded="${arv.det === 'p'}">Por que funciona ${ARV_BAIXO}</button><button type="button" data-v="det" data-d="n" aria-expanded="${arv.det === 'n'}">Não dizer ${ARV_BAIXO}</button></div>${arv.det === 'p' ? `<p class="arv-t">${esc(n.p)}</p>` : arv.det === 'n' ? `<ul class="arv-t arv-n">${n.n.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}` : ''}
-    ${n.a ? `<div class="arv-q grn"><b>Depois de enviar</b>${esc(n.a)}</div>` : ''}</li>
+    ${n.a ? `<div class="arv-q grn"><b>${p.m ? 'Depois de enviar' : 'Para concluir'}</b>${esc(n.a)}</div>` : ''}</li>
     ${its.length ? `<li class="arv-d vem" style="--d:${Math.min(d + 1, 4)}"><p class="arv-k">${n.t ? esc(n.t) : 'O que pode vir agora'}</p>${arvLista(its, true)}</li>` : ''}</ol>`;
 }
 function arvForm(cs) {

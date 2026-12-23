@@ -36,6 +36,9 @@
       ['Preciso falar com alguém antes', 'falar'],
       ['Agora não dá', 'momento']
     ]],
+    ['Depois de pagar', [
+      ['Quero meu dinheiro de volta', 'devolve']
+    ]],
     ['Silenciou ou decidiu', [
       ['Parou de responder', 'silencio'],
       ['Quero marcar', 'marcar'],
@@ -121,7 +124,7 @@
       r: 'Você mostrou que a consulta vale por si',
       m: '{nome}, a decisão de tratar é sempre sua, e a consulta vale por si: você faz as suas perguntas, ouve a Dra. sobre o seu rosto e decide depois, sem pressa. Que pergunta você levaria para ela?',
       p: 'Tira o medo de se comprometer. A pessoa entende que está reservando uma conversa com a Dra., e não comprando um tratamento.',
-      n: ['“Todo mundo acaba fazendo”', 'Prometer devolução: se perguntarem, confirme antes de responder'],
+      n: ['“Todo mundo acaba fazendo”', 'Prometer ou negar devolução: se pedirem, vá em “Quero meu dinheiro de volta”'],
       o: [['Disse a pergunta', 'entender'], ['É uma dúvida clínica', 'clinica'], ['Continuo achando alto', 'alto'], ['Quero marcar', 'marcar']] },
 
     outra: { f: 'Em outro lugar não cobram',
@@ -274,6 +277,22 @@
       p: 'A última pergunta não é formalidade: a resposta vai para a Dra., e a pessoa sente que a consulta já começou.',
       n: ['Só “ok, recebido”'],
       a: 'Marque no Faccia e no Kommo. Passe à Dra. Kamila o que incomoda, o que a pessoa quer entender e o que ela respondeu agora.',
+      o: [['Quero meu dinheiro de volta', 'devolve']] },
+
+    devolve: { f: 'Quero meu dinheiro de volta',
+      r: 'Você acolheu e perguntou o que aconteceu',
+      m: '{nome}, obrigada por me avisar. Quero entender direitinho para cuidar disso da melhor forma. O que aconteceu? Vou ver o seu caso com a equipe e te respondo ainda hoje.',
+      p: 'A pessoa quer ser ouvida antes de ouvir uma regra. Você acolhe, entende o motivo e assume o retorno, sem prometer nem negar.',
+      n: ['“Não devolvemos”', '“Pode deixar que devolvemos”, antes de ver o caso', 'Qualquer cobrança pela falta ou pelo aviso em cima da hora'],
+      a: 'Veja no Faccia e no Kommo se a pessoa avisou e com que antecedência.',
+      o: [['Explicou o que aconteceu', 'analise'], ['Prefere remarcar', 'analise']] },
+
+    analise: { f: 'O caso da devolução',
+      r: 'Você levou o caso à equipe',
+      g: 'Cada caso é visto com bom senso. Junte o que a pessoa contou, se houve aviso e com que antecedência. Na dúvida, leve ao Carlos ou à Dra. Kamila antes de responder.',
+      p: 'Uma resposta clara, no dia combinado, vale mais do que uma resposta apressada.',
+      n: ['Decidir na dúvida, sem consultar', 'Passar do dia sem dar retorno'],
+      a: 'Responda ainda hoje, como combinado, e registre no Kommo o motivo e o que ficou decidido.',
       o: [] },
 
     silencio: { f: 'Parou de responder', t: 'Quanto tempo faz desde a última mensagem que a pessoa mandou?',
@@ -340,7 +359,7 @@
   // Ninguém recebe a mesma explicação duas vezes: se a resposta já saiu nesta conversa, vai a seguinte.
   const JA_FOI = { valor: 'caro', valorq: 'caro', caro: 'alto', alto: 'alto2', alto2: 'livre', gratis: 'outra', pensar: 'semdata', momento: 'semdata', semdata: 'livre' };
   // Assunto já respondido nesta conversa sai da lista de reações.
-  const UMA_VEZ = ['contou', 'abate', 'senao', 'antecipado', 'receio', 'lembrete', 'silqueixa', 'silvalor', 'silhora'];
+  const UMA_VEZ = ['devolve', 'contou', 'abate', 'senao', 'antecipado', 'receio', 'lembrete', 'silqueixa', 'silvalor', 'silhora'];
   // Dados que deixam de valer ao entrar no passo: horário recusado não volta para a mensagem.
   const LIMPA = { outros: ['diaA', 'diaB', 'dia'], novos: ['diaC', 'diaD', 'dia'], momento: ['quando'], semdata: ['quando'], entender: ['entender'], clinica: ['duvida'] };
   const OFERTA = /Tenho \{diaA\} e \{diaB\}/;

@@ -58,6 +58,11 @@ test('a mesma mensagem só se repete quando a pergunta mudou de assunto', () => 
 
 test('toda conversa tem saída: nenhum passo fica sem reação antes do fim', () => {
   let n = 0;
-  percorre(tr => { n++; const k = tr[tr.length - 1].k; assert.ok(reacoes(tr).length || ['confirmado', 'recusa'].includes(k), tr.map(x => x.k).join(' > ')); });
+  percorre(tr => { n++; const k = tr[tr.length - 1].k; assert.ok(reacoes(tr).length || ['confirmado', 'recusa', 'analise'].includes(k), tr.map(x => x.k).join(' > ')); });
   assert.ok(n > 10000, `só ${n} conversas percorridas`);
+});
+
+test('pedido de devolução: a mensagem não promete nem nega', () => {
+  assert.ok(!/devolv|reembols/i.test(NOS.devolve.m));
+  assert.ok(!NOS.analise.m);
 });
