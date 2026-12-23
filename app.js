@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 80;
+const VERSAO = 81;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -391,6 +391,17 @@ let histCtl = 0, histAtual = null;
 // Vale também sem tarefa no plano do dia (Esperando, pendências do Kommo). Com tarefa hoje, ela vai junto. A gaveta fica
 // só para a tarefa sem número de lead.
 let pacAberto = false;
+// a flor da responsável (Carlos, 23/12): cada uma tem cor e número de pétalas próprios, para reconhecer de relance;
+// a inicial e o nome dizem o mesmo por escrito. Cores longe das de alerta (vermelho, amarelo) e do lilás da IA.
+const PETALAS = { renata: 8, deise: 5, isis: 6 };
+const contorno = petalas => {
+  const pt = [];
+  for (let i = 0; i < 240; i++) { const g = i / 240 * 2 * Math.PI, d = 18.5 + 5 * Math.sqrt(Math.abs(Math.cos(petalas * g / 2))); pt.push(`${(24 + d * Math.sin(g)).toFixed(1)} ${(24 - d * Math.cos(g)).toFixed(1)}`); }
+  return `M${pt.join('L')}Z`;
+};
+const FLOR = Object.fromEntries(Object.entries(PETALAS).map(([p, n]) => [p, contorno(n)]));
+const flor = p => `<svg class="flor" viewBox="0 0 48 48" aria-hidden="true"><path d="${FLOR[p] || contorno(12)}"/>${FLOR[p] ? `<text x="24" y="24" dy=".355em">${esc((QUEM[p] || p)[0])}</text>` : '<circle cx="24" cy="24" r="3"/>'}</svg>`;
+let florVista = '';
 const chaveNome = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 function itemDaFicha(lead, n) {
   if (!F) return null;
@@ -406,11 +417,13 @@ function renderHistT() {
   const troca = tt ? (tt[0].recebida ? { de: tt[0].recebida.de, quem: tt[0].recebida.quem, porque: tt[0].recebida.porque } : null) : (it?.transferida || null);
   const pode = D.eu.papel === 'dono' || D.eu.papel === 'equipe';
   // a troca feita direto no Kommo também aparece, sem nome: o Kommo não diz qual colega mudou
-  const quem = !troca ? '' : troca.quem === 'Kommo' ? `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, t` : 'T'}rocada no Kommo</small>` : `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, ` : ''}transferida por ${esc(troca.quem)}${troca.porque ? `: ${esc(troca.porque)}` : ''}</small>`;
+  const quem = !troca ? '' : troca.quem === 'Kommo' ? `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, t` : 'T'}rocada no Kommo</small>` : `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, ` : ''}transferida por ${esc(troca.quem)}${troca.porque && troca.porque !== 'Transferida pela equipe' ? `: ${esc(troca.porque)}` : ''}</small>`;
   const gaveta = tt && !lead;
   // setinhas discretas ao lado do nome da dona; o pop-up com as três nomes abre logo acima
-  const seta = pode && !gaveta ? `<div class="pac-wrap"><button type="button" class="pac-t" data-a="pac-abrir" aria-expanded="${pacAberto}" aria-label="Transferir a paciente para outra colega">${TROCA}</button>${pacAberto ? `<div class="pac-pop" role="group" aria-label="Transferir para"><p>Transferir para</p>${EQUIPE.map(x => `<button type="button" class="pac-n${x === dono ? ' atual' : ''}" data-seg="pac" data-para="${x}"${x === dono ? ' disabled' : ''}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">${esc(QUEM[x])}${x === dono ? ' · atual' : ''}</span></button>`).join('')}<small>Segure o nome por um instante para transferir.</small></div>` : ''}</div>` : '';
-  el.innerHTML = `<div class="hist-com"><div class="hc-t"><span>${dono ? `Com a ${esc(QUEM[dono] || dono)}` : 'Fora das listas de hoje'}</span>${quem}</div>${gaveta && pode ? `<button type="button" class="pac-t" data-a="ficha-transf" data-id="${tt[0].id}" aria-label="Transferir a paciente para outra colega">${TROCA}</button>` : seta}</div>`;
+  const seta = pode && !gaveta ? `<div class="pac-wrap"><button type="button" class="pac-t" data-a="pac-abrir" aria-expanded="${pacAberto}" aria-label="Transferir para outra colega">${TROCA}</button>${pacAberto ? `<div class="pac-pop" role="group" aria-label="Transferir para"><p>Transferir para</p>${EQUIPE.map(x => `<button type="button" class="pac-n${x === dono ? ' atual' : ''}" data-resp="${x}" data-seg="pac" data-para="${x}"${x === dono ? ' disabled' : ''}><span class="seg-f" aria-hidden="true"></span>${flor(x)}<span class="seg-n">${esc(QUEM[x])}</span>${x === dono ? '<span class="pac-at">atual</span>' : ''}</button>`).join('')}<small>Segure o nome por um instante para transferir.</small></div>` : ''}</div>` : '';
+  // a flor abre só quando a ficha abre ou a responsável muda, não a cada atualização da página
+  const vez = `${lead || chaveNome(n)}|${dono}`, abre = vez !== florVista; florVista = vez;
+  el.innerHTML = `<div class="hist-com${abre ? ' abre' : ''}" data-resp="${FLOR[dono] ? dono : ''}">${flor(dono || '')}<div class="hc-t"><small>Responsável</small><strong>${dono ? esc(QUEM[dono] || dono) : 'Fora das listas de hoje'}</strong>${quem}</div>${gaveta && pode ? `<button type="button" class="pac-t" data-a="ficha-transf" data-id="${tt[0].id}" aria-label="Transferir para outra colega">${TROCA}</button>` : seta}</div>`;
   el.querySelectorAll('[data-seg="pac"]:not([disabled])').forEach(b => ligarSegurar(b, () => confirmarPac(b.dataset.para), () => toast('Segure o nome por um instante para transferir.'), true));
 }
 // o responsável do lead muda também no Kommo; se o Kommo não aceitar, a troca do aplicativo continua valendo
@@ -460,6 +473,7 @@ function abrirHist(lead, n, auto, esp) {
     .catch(e => { if (eu === histCtl) $('histl').innerHTML = `<p class="ia-av">${e.code === 'PGRST202' ? 'O histórico aparece quando o banco for atualizado.' : e.negado ? 'Este link não vale mais.' : 'Não consegui ler o histórico agora. Confira a internet e tente de novo.'}</p>`; });
 }
 function fecharHist() {
+  florVista = '';
   histCtl++; histAtual = null; fecharGanchos();
   veuFora(); $('hist').classList.remove('on');
   setTimeout(() => { $('hist').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250);
