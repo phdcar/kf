@@ -291,6 +291,17 @@ async function agenda() {
 }
 
 // ---------- Kommo (só GET) ----------
+// Cada transferência também grava o "Responsável Atendimento" do lead no Kommo (Carlos, 23/12).
+// Desligável só com KF_GRAVAR_RESPONSAVEL_KOMMO = 'nao' no ambiente. Campo 1251444; opções conferidas em 23/12 (list_custom_fields).
+const CAMPO_RESPONSAVEL = 1251444;
+const OPCAO_RESPONSAVEL: Record<string, number> = { renata: 1011000, deise: 1011002, isis: 1406398 };
+async function kommoPatch(path: string, corpo: unknown) {
+  const tk = env('KOMMO_TOKEN').trim().replace(/^bearer\s+/i, '').replace(/^["']|["']$/g, '');
+  if (!tk) throw new Error('sem KOMMO_TOKEN');
+  const r = await fetch(KOMMO + path, { method: 'PATCH', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(corpo) });
+  if (!r.ok) throw new Error(`Kommo PATCH ${path.split('?')[0]}: ${r.status}`);
+  return r.json();
+}
 async function kommo(path: string) {
   const tk = env('KOMMO_TOKEN').trim().replace(/^bearer\s+/i, '').replace(/^["']|["']$/g, '');
   if (!tk) throw new Error('sem KOMMO_TOKEN');
@@ -873,6 +884,18 @@ Deno.serve(async (req: Request) => {
     if (q.acao === 'lembrete') return json(await lembrete(req.headers.get('x-kf-cron') || '', String(q.quando || '')));
     const eu = typeof q.chave === 'string' && q.chave.length >= 12 ? await rpc('tarefas_srv_quem', { p_chave: q.chave }) : null;
     if (!eu) return json({ erro: 'acesso negado' }, 403);
+    if (q.acao === 'responsavel_kommo') {  // a equipe transferiu pelo nome: grava o responsável no lead do Kommo (se ligado)
+      if (env('KF_GRAVAR_RESPONSAVEL_KOMMO') === 'nao') return json({ gravado: false, motivo: 'desligado' });
+      const lead = Number(q.lead), para = String(q.para || '');
+      if (!(lead > 0) || !OPCAO_RESPONSAVEL[para]) return json({ gravado: false, motivo: 'invalido' }, 400);
+      try {
+        await kommoPatch('/api/v4/leads', [{ id: lead, custom_fields_values: [{ field_id: CAMPO_RESPONSAVEL, values: [{ enum_id: OPCAO_RESPONSAVEL[para] }] }] }]);
+        return json({ gravado: true });
+      } catch (e) {
+        console.error('kf-tarefas responsavel kommo', String((e as Error)?.message || e));
+        return json({ gravado: false, motivo: 'falhou' });
+      }
+    }
     if (q.acao === 'ja_conversamos') {  // "Já conversamos": só grava a marcação no Tarefas; nada muda no Kommo
       const lead = Number(q.lead);
       if (!(lead > 0)) return json({ erro: 'Lead inválido.' }, 400);

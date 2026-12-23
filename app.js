@@ -424,6 +424,8 @@ async function confirmarPac(para) {
   } finally { ocupado--; }
   pacAberto = false;
   toast(`Transferida para a ${QUEM[para]}. Ela vê de quem veio.`);
+  // se a gravação no Kommo estiver ligada, o responsável do lead também muda (sem desfazer a troca no Tarefas se falhar)
+  if (lead) funcao({ acao: 'responsavel_kommo', lead: Number(lead), para }).then(r => { if (r && r.motivo === 'falhou') toast('A troca ficou no Tarefas. O Kommo não foi atualizado.'); }).catch(() => toast('A troca ficou no Tarefas. O Kommo não foi atualizado.'));
   renderHistT();
   carregarFontes().then(() => { renderHistT(); redesenhar(); }).catch(() => {});
 }
