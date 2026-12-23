@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 77;
+const VERSAO = 78;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -388,7 +388,8 @@ function abrirKommo(nome) {
 // ---------- histórico por paciente (item 4): o que foi feito, adiado, desfeito e mudado, por quem e por quê ----------
 let histCtl = 0, histAtual = null;
 // ---------- transferir de qualquer ficha (Carlos, 23/12): com quem está hoje, para quem vai, motivo de um toque ----------
-// Vale também sem tarefa no plano do dia (Esperando, pendências do Kommo). Se houver tarefa hoje, a troca segue pela gaveta.
+// Vale também sem tarefa no plano do dia (Esperando, pendências do Kommo). Com tarefa hoje, ela vai junto. A gaveta fica
+// só para a tarefa sem número de lead.
 let pacAberto = false;
 const chaveNome = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 function itemDaFicha(lead, n) {
@@ -404,17 +405,25 @@ function renderHistT() {
   const dono = tt ? tt[1].id : (it?.dono || null);
   const troca = tt ? (tt[0].recebida ? { de: tt[0].recebida.de, quem: tt[0].recebida.quem, porque: tt[0].recebida.porque } : null) : (it?.transferida || null);
   const pode = D.eu.papel === 'dono' || D.eu.papel === 'equipe';
-  const quem = troca ? `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, ` : ''}transferida por ${esc(troca.quem)}${troca.porque ? `: ${esc(troca.porque)}` : ''}</small>` : '';
+  // a troca feita direto no Kommo também aparece, sem nome: o Kommo não diz qual colega mudou
+  const quem = !troca ? '' : troca.quem === 'Kommo' ? `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, t` : 'T'}rocada no Kommo</small>` : `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, ` : ''}transferida por ${esc(troca.quem)}${troca.porque ? `: ${esc(troca.porque)}` : ''}</small>`;
+  const gaveta = tt && !lead;
   // setinhas discretas ao lado do nome da dona; o pop-up com as três nomes abre logo acima
-  const seta = pode && !tt ? `<div class="pac-wrap"><button type="button" class="pac-t" data-a="pac-abrir" aria-expanded="${pacAberto}" aria-label="Transferir a paciente para outra colega">${TROCA}</button>${pacAberto ? `<div class="pac-pop" role="group" aria-label="Transferir para"><p>Transferir para</p>${EQUIPE.map(x => `<button type="button" class="pac-n${x === dono ? ' atual' : ''}" data-seg="pac" data-para="${x}"${x === dono ? ' disabled' : ''}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">${esc(QUEM[x])}${x === dono ? ' · atual' : ''}</span></button>`).join('')}<small>Segure o nome por um instante para transferir.</small></div>` : ''}</div>` : '';
-  el.innerHTML = `<div class="hist-com"><div class="hc-t"><span>${dono ? `Com a ${esc(QUEM[dono] || dono)}` : 'Fora das listas de hoje'}</span>${quem}</div>${tt && pode ? `<button type="button" class="pac-t" data-a="ficha-transf" data-id="${tt[0].id}" aria-label="Transferir a paciente para outra colega">${TROCA}</button>` : seta}</div>`;
+  const seta = pode && !gaveta ? `<div class="pac-wrap"><button type="button" class="pac-t" data-a="pac-abrir" aria-expanded="${pacAberto}" aria-label="Transferir a paciente para outra colega">${TROCA}</button>${pacAberto ? `<div class="pac-pop" role="group" aria-label="Transferir para"><p>Transferir para</p>${EQUIPE.map(x => `<button type="button" class="pac-n${x === dono ? ' atual' : ''}" data-seg="pac" data-para="${x}"${x === dono ? ' disabled' : ''}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">${esc(QUEM[x])}${x === dono ? ' · atual' : ''}</span></button>`).join('')}<small>Segure o nome por um instante para transferir.</small></div>` : ''}</div>` : '';
+  el.innerHTML = `<div class="hist-com"><div class="hc-t"><span>${dono ? `Com a ${esc(QUEM[dono] || dono)}` : 'Fora das listas de hoje'}</span>${quem}</div>${gaveta && pode ? `<button type="button" class="pac-t" data-a="ficha-transf" data-id="${tt[0].id}" aria-label="Transferir a paciente para outra colega">${TROCA}</button>` : seta}</div>`;
   el.querySelectorAll('[data-seg="pac"]:not([disabled])').forEach(b => ligarSegurar(b, () => confirmarPac(b.dataset.para), () => toast('Segure o nome por um instante para transferir.'), true));
+}
+// o responsável do lead muda também no Kommo; se o Kommo não aceitar, a troca do aplicativo continua valendo
+function responsavelNoKommo(lead, para) {
+  const falhou = () => toast('A troca ficou no Tarefas. O Kommo não foi atualizado.');
+  if (Number(lead) > 0) funcao({ acao: 'responsavel_kommo', lead: Number(lead), para }).then(r => { if (r && r.motivo === 'falhou') falhou(); }).catch(falhou);
 }
 // a troca de lista: quem recebe vê de quem veio; o motivo fica com a troca (sem tela de motivo: o Carlos pediu o gesto de segurar)
 async function confirmarPac(para) {
   if (!histAtual || !para) return;
   const { lead, n } = histAtual;
-  const dono = itemDaFicha(lead, n)?.dono || null;
+  const tt = tarefaDeHoje(lead, n);
+  const dono = tt ? tt[1].id : itemDaFicha(lead, n)?.dono || null;
   if (dono === para) return;
   ocupado++;
   try { await rpc('transferir_paciente', { p_chave: chave, p_lead: lead ? String(lead) : null, p_chave_nome: chaveNome(n), p_para: para, p_de: dono, p_porque: 'Transferida pela equipe' }); }
@@ -424,8 +433,8 @@ async function confirmarPac(para) {
   } finally { ocupado--; }
   pacAberto = false;
   toast(`Transferida para a ${QUEM[para]}. Ela vê de quem veio.`);
-  // se a gravação no Kommo estiver ligada, o responsável do lead também muda (sem desfazer a troca no Tarefas se falhar)
-  if (lead) funcao({ acao: 'responsavel_kommo', lead: Number(lead), para }).then(r => { if (r && r.motivo === 'falhou') toast('A troca ficou no Tarefas. O Kommo não foi atualizado.'); }).catch(() => toast('A troca ficou no Tarefas. O Kommo não foi atualizado.'));
+  responsavelNoKommo(lead, para);
+  if (tt) await carregar(true);  // a tarefa de hoje foi junto para a lista de quem recebeu
   renderHistT();
   carregarFontes().then(() => { renderHistT(); redesenhar(); }).catch(() => {});
 }
@@ -627,7 +636,11 @@ function ligarSegurar(b, fazer, aoTocar, peso = false) {
 }
 // botões de envio que pedem segurar (data-seg="sub"): o segurar envia o formulário
 function ligarSegurarTodos() {
-  document.querySelectorAll('button.segurar[data-seg="sub"]').forEach(b => ligarSegurar(b, () => b.form?.requestSubmit(b)));
+  // o segurar completo desativa o botão, e o envio ignora botão desativado: reativa antes de enviar. Toque rápido ou Enter não envia
+  document.querySelectorAll('button.segurar[data-seg="sub"]').forEach(b => {
+    if (!b._lig) b.addEventListener('click', e => e.preventDefault());
+    ligarSegurar(b, () => { b.disabled = false; b.form?.requestSubmit(b); });
+  });
   document.querySelectorAll('button.hold[data-abrir]').forEach(b => ligarAbrir(b, () => abrirUrl(b.dataset.abrir)));
   document.querySelectorAll('button.hold[data-kommo]').forEach(b => ligarAbrir(b, () => { abrirKommo(b.dataset.kommo); return true; }));
 }
@@ -788,7 +801,7 @@ function formMandar(t, p) {
   h += `<p class="nota-f">${esc(PAPEL_EQUIPE[para] || '')}</p>`;
   h += `<label for="mandp">Por quê? (obrigatório)</label><div class="campo"><input id="mandp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="${para === 'deise' ? 'Ex.: já é paciente, quer marcar o retorno' : 'Ex.: é lead novo, nunca veio à clínica'}" value="${esc(mandPorque)}">${MIC('mandp')}</div>`;
   h += `<div class="rapidos">${(MOTIVOS_MANDAR[para] || []).map(m => `<button type="button" class="mq${mandPorque === m ? ' on' : ''}" data-mandmot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
-  h += `<p class="nota-f">Sai da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(QUEM[p.id] || p.nome)} e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o porquê. Fica no histórico da paciente. A agenda do Faccia e o Kommo não mudam.</p>`;
+  h += `<p class="nota-f">Sai da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(QUEM[p.id] || p.nome)} e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o porquê. Fica no histórico da paciente. ${t.lead ? 'A responsável no Kommo também muda; a agenda do Faccia, não.' : 'A agenda do Faccia e o Kommo não mudam.'}</p>`;
   return h + `<div class="acoes"><button class="copy segurar" data-seg="sub" type="submit"${ok ? '' : ' disabled'}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Transferir para a ${esc(QUEM[para])}</span></button><button class="link" type="button" data-a="mandar-cancelar">Cancelar</button></div></form>`;
 }
 async function mandarItem(id) {
@@ -801,6 +814,7 @@ async function mandarItem(id) {
   try { r = await rpc('tarefas_mandar', { p_chave: chave, p_id: id, p_para: para, p_porque: q }); }
   catch (e) {
     toast(e.negado ? 'Este link não vale mais.' : e.code === 'PGRST202' ? 'A transferência ainda não foi liberada no banco.' : /aberta/.test(e.message) ? 'Só dá para transferir o que ainda está aberto.' : /lista dela/.test(e.message) ? `Já está na lista da ${QUEM[para]}.` : 'Não transferiu: confira a internet e toque de novo.');
+    render();  // o botão volta a aceitar o segurar
     return;
   } finally { ocupado--; }
   // sai da lista de quem mandou; o Carlos vê a tarefa na lista de quem recebeu
@@ -811,6 +825,7 @@ async function mandarItem(id) {
   mandando = null; mandPara = null; mandPorque = ''; abertos.delete(id);
   redesenhar();
   toast(`Transferida para a ${QUEM[para]}. Ela vê quem transferiu e o porquê.`);
+  responsavelNoKommo(t.lead, para);
 }
 // o que esta pessoa mandou hoje (saiu da lista dela): para onde foi e se já foi feito
 function blocoMandadas(p) {
@@ -885,7 +900,7 @@ function tarefa(t, c, p) {
   else if (t.combinado) selo = `<span class="prazo">combinado para hoje</span>`;
   else if (t.atraso) selo = `<span class="atr${t.atraso > 1 ? ' forte' : ''}">${quando(t.atraso)}</span>`;
   else if (t.h) selo = `<span class="prazo">${esc(t.h)}</span>`;
-  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (t.recebida ? `<span class="mot mand">Veio da ${esc(QUEM[t.recebida.de] || t.recebida.de)}${t.recebida.quem !== (QUEM[t.recebida.de] || '') ? ` (transferida por ${esc(t.recebida.quem)})` : ''}, ${t.recebida.em && dia(t.recebida.em) !== D.data ? esc(dataCurta(dia(t.recebida.em))) + ' ' : ''}${hora(t.recebida.em)}: ${esc(t.recebida.porque)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
+  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (t.recebida ? `<span class="mot mand">Veio da ${esc(QUEM[t.recebida.de] || t.recebida.de)}${t.recebida.quem === 'Kommo' ? '' : t.recebida.quem !== (QUEM[t.recebida.de] || '') ? ` (transferida por ${esc(t.recebida.quem)})` : ''}, ${t.recebida.em && dia(t.recebida.em) !== D.data ? esc(dataCurta(dia(t.recebida.em))) + ' ' : ''}${hora(t.recebida.em)}: ${esc(t.recebida.porque)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
   let b = '';
   const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
   const nl = notaLead(t), nc = nl ? null : notaCasa(t);
@@ -1063,7 +1078,7 @@ function heroi(p) {
   if (!pr && semPlano(p)) return `<article class="hero"><span class="hero-k">Plano de hoje</span><h3>O plano de hoje ainda não chegou.</h3><p class="hero-x">Quando o plano for gravado, as tarefas aparecem aqui. ${esc(p.nome)}, veja com o Carlos se ele não aparecer até o início do dia.</p></article>`;
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
   const [t, g] = pr, m = t.m || '';
-  const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
+  const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? t.recebida?.quem === 'Kommo' ? 'trocada no Kommo' : `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
   const marca = podeMarcar(p);
   return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>' : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
 }

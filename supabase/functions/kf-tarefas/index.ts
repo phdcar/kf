@@ -328,10 +328,60 @@ async function kommo(path: string) {
 const DONO_FUNIL = (nome: string) => /qualifica|resgate/i.test(nome) ? 'renata' : /atendimento|p[óo]s/i.test(nome) ? 'deise' : 'carlos';
 // Fila de leads (Renata e Isis): todo lead que entra aparece para as duas, além do responsável do Kommo (Carlos, 17/12).
 const FILA_LEADS = ['renata', 'isis'];
-const e_meu = (t: any, eu: any) => eu.papel === 'dono' || t.dono === eu.id || (FILA_LEADS.includes(t.dono) && FILA_LEADS.includes(eu.id));
+const e_meu = (t: any, eu: any) => eu.papel === 'dono' || t.dono === eu.id || (!t.transferida && FILA_LEADS.includes(t.dono) && FILA_LEADS.includes(eu.id));
 
 // Transferência manual de paciente (23/12): a escolha da equipe vale sobre o dono do Kommo. Chave: 'L'+lead ou 'N'+nome.
 async function donosManuais(): Promise<Record<string, any>> { return ((await rpc('tarefas_srv_donos', {}).catch(() => null)) as any) || {}; }
+
+// BEGIN responsavel-bilateral (23/12)
+// A responsável muda no aplicativo ou no Kommo, e vale a última mudança (Carlos). A comparação das horas fica no banco
+// (tarefas_srv_responsavel_kommo); aqui só se lê o evento e se escolhe quem aparece. Trecho sem tipos: tests/bilateral.test.js.
+const PESSOA_DA_OPCAO = { 1011000: 'renata', 1011002: 'deise', 1406398: 'isis' };
+// o número da opção vem primeiro: o nome da opção já mudou no Kommo (Renata já foi "Comercial")
+function pessoaDoValor(v) {
+  const c = (v || [])[0]?.custom_field_value;
+  if (!c) return null;
+  const t = String(c.text || '');
+  return PESSOA_DA_OPCAO[c.enum_id] || (/deise/i.test(t) ? 'deise' : /renata/i.test(t) ? 'renata' : /isis/i.test(t) ? 'isis' : null);
+}
+// a mudança mais recente de cada lead, pela hora do evento (o Kommo devolve do mais novo para o mais antigo)
+function ultimasMudancas(eventos) {
+  const m = new Map();
+  for (const e of eventos || []) {
+    const lead = Number(e.entity_id), em = Number(e.created_at);
+    if (!(lead > 0) || !(em > 0) || (e.entity_type && e.entity_type !== 'lead') || (m.has(lead) && m.get(lead).em >= em)) continue;
+    m.set(lead, { lead, de: pessoaDoValor(e.value_before), para: pessoaDoValor(e.value_after), em });
+  }
+  return [...m.values()];
+}
+// troca guardada > mudança do Kommo mais nova que a leitura em cache > o que o cache diz
+function comResponsavel(x, troca, mudanca, lidoEm) {
+  if (troca) return { ...x, dono: troca.para, transferida: { de: troca.de, quem: troca.quem, porque: troca.porque, em: troca.em } };
+  if (mudanca && mudanca.em * 1000 >= (lidoEm || 0) - 60e3) return { ...x, dono: mudanca.para || x.donoFunil || x.dono, transferida: null };
+  return { ...x, transferida: null };
+}
+// END responsavel-bilateral
+
+// Lê as mudanças do campo no Kommo desde a última leitura que deu certo e guarda as que são mais novas que a troca do aplicativo.
+const TTL_RESPONSAVEL = 45, SOBRA_RESPONSAVEL = 15 * 60;  // s; a sobra cobre evento que demora a aparecer e o cache das listas
+async function mudancasResponsavel() {
+  const seg = Math.floor(Date.now() / 1000);
+  const ult = Number((await rpc('tarefas_srv_cache', { p_k: 'kommo-responsavel-ate', p_dados: null }))?.dados?.ate) || 0;
+  // primeira vez: desde a troca mais antiga do aplicativo. Nunca mais que 30 dias.
+  const antiga = ult ? 0 : Math.min(seg, ...Object.values(await donosManuais()).map((d: any) => Math.floor(Date.parse(d.em) / 1000)).filter(Boolean));
+  const desde = Math.max((ult || antiga) - SOBRA_RESPONSAVEL, seg - 30 * 86400);
+  const eventos: any[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const j: any = await kommo(`/api/v4/events?filter[type][]=custom_field_${CAMPO_RESPONSAVEL}_value_changed&filter[entity][]=lead&filter[created_at][from]=${desde}&limit=100&page=${page}`);
+    const a = j?._embedded?.events || [];
+    eventos.push(...a);
+    if (a.length < 100) break;
+  }
+  const lista = ultimasMudancas(eventos);
+  if (lista.length) await rpc('tarefas_srv_responsavel_kommo', { p: lista.map((m: any) => ({ ...m, lead: String(m.lead) })) });
+  await rpc('tarefas_srv_cache', { p_k: 'kommo-responsavel-ate', p_dados: { ate: seg } });
+  return { lista };
+}
 async function pendencias() {
   const agora = Date.now();
   const tasks: any[] = [];
@@ -376,7 +426,7 @@ async function pendencias() {
       prazo: prazo ? new Date(prazo).toISOString() : null, dia: prazo ? ymd(prazo) : null, atraso,
       lead: l ? { id: l.id, nome: nomeBonito(nomeLead(l)) || `Lead ${l.id}`, funil: f?.nome || '', etapa: f?.etapas.get(l.status_id) || '' } : null,
       url: l ? `${KOMMO}/leads/detail/${l.id}` : null,
-      dono, fechado: l ? (l.status_id === 142 || l.status_id === 143) : false,
+      dono, donoFunil: f ? DONO_FUNIL(f.nome) : 'carlos', fechado: l ? (l.status_id === 142 || l.status_id === 143) : false,
       origem: origemDeLead(l),
     };
   });
@@ -512,7 +562,7 @@ async function sinais() {
     const n = String(l.name || '').trim(), cn = nomeContato.get(contatoDe(l));
     const nome = nomeBonito((!n || /^(autolead: )?lead #/i.test(n) || /^#\d+$/.test(n)) && cn ? cn : n) || `Lead ${l.id}`;
     const origem = origemDeLead(l);
-    return { id: l.id, nome, etapa: f?.etapas.get(l.status_id) || '', dono, fechado: l.status_id === 142 || l.status_id === 143, origem };
+    return { id: l.id, nome, etapa: f?.etapas.get(l.status_id) || '', dono, donoFunil: f ? DONO_FUNIL(f.nome) : 'carlos', fechado: l.status_id === 142 || l.status_id === 143, origem };
   };
   // "Já conversamos" (22/12): a equipe marcou que já falou com a paciente. A paciente sai da espera, a menos que tenha
   // escrito de novo depois da marcação. conversou = a equipe já tinha respondido antes da última mensagem recebida.
@@ -914,21 +964,24 @@ Deno.serve(async (req: Request) => {
       const [ag, pe, si] = await Promise.allSettled([comCache('faccia-agenda-v3', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias), comCache('kommo-sinais-v1', TTL_SINAIS, sinais)]);
       const base: any = await baseAtual().catch(() => null);  // sem base pronta, a página segue sem ícone
       const out: any = {};
-      // Transferência manual (23/12): vale sobre o dono do Kommo, lida a cada resposta (fora do cache)
+      // Responsável nos dois sentidos (23/12): primeiro as mudanças do Kommo, depois as trocas guardadas (fora do cache).
+      // Sem resposta do Kommo aqui, as trocas guardadas continuam valendo.
+      const mud: any = await comCache('kommo-responsavel-v1', TTL_RESPONSAVEL, mudancasResponsavel).catch(() => null);
+      const mudou = new Map<string, any>((mud?.lista || []).map((m: any) => ['L' + m.lead, m]));
       const donos = await donosManuais();
-      const comDono = (x: any, k: string | null) => { const m = k ? donos[k] : null; return m ? { ...x, dono: m.para, transferida: { de: m.de, quem: m.quem, porque: m.porque, em: m.em } } : { ...x, transferida: null }; };
+      const comDono = (x: any, k: string | null, lidoEm: number) => comResponsavel(x, k ? donos[k] : null, k ? mudou.get(k) : null, lidoEm);
       const chaveSin = (x: any) => x.id ? 'L' + x.id : 'N' + chaveNome(x.nome);
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
       if (pe.status === 'fulfilled') {
         const v = pe.value as any;
-        out.pendencias = { ...v, itens: v.itens.map((t: any) => comDono(t, t.lead ? 'L' + t.lead.id : null)).filter((t: any) => e_meu(t, eu)).map((t: any) => ({ ...t, tp: marcarTipo(t, base) })) };
+        out.pendencias = { ...v, itens: v.itens.map((t: any) => comDono(t, t.lead ? 'L' + t.lead.id : null, v.em)).filter((t: any) => e_meu(t, eu)).map((t: any) => ({ ...t, tp: marcarTipo(t, base) })) };
       } else out.pendenciasErro = 'Não consegui ler as pendências do Kommo agora.';
       if (si.status === 'fulfilled') {
         const v = si.value as any, meu = (t: any) => e_meu(t, eu);
-        const aplicaDono = (arr: any[]) => (arr || []).map((x: any) => comDono(x, chaveSin(x)));
+        const aplicaDono = (arr: any[]) => (arr || []).map((x: any) => comDono(x, chaveSin(x), v.em));
         // tipo e nível de cada paciente da lista de espera (mesmo critério do card de pendência)
         const comTipo = (arr: any[]) => (arr || []).filter(meu).map((x: any) => ({ ...x, tp: marcarTipo({ lead: { nome: x.nome }, origem: x.origem }, base) }));
-        out.sinais = { semRetorno: comTipo(aplicaDono(v.semRetorno)), aguardando: comTipo(aplicaDono(v.aguardando)), semPasso: comTipo(v.semPasso), feitos: v.idade ? 0 : Number(v.feitos) || 0, em: v.em };
+        out.sinais = { semRetorno: comTipo(aplicaDono(v.semRetorno)), aguardando: comTipo(aplicaDono(v.aguardando)), semPasso: comTipo(aplicaDono(v.semPasso)), feitos: v.idade ? 0 : Number(v.feitos) || 0, em: v.em };
       } else console.error('kf-tarefas sinais', String((si.reason as Error)?.message || si.reason));
       return json(out);
     }
