@@ -152,7 +152,7 @@ window.OBJECOES = [
     abordagens: [
       { nome: 'Valor', base: 'Dixon e Toman: poupar esforço', mensagem: '[Nome], muitas pacientes vêm de fora, e a gente organiza consulta e tratamento numa viagem só. Quando você costuma vir a Salvador?' },
       { nome: 'Acolher', base: 'Voss: rotular a emoção', mensagem: '[Nome], parece que o deslocamento pesa na sua rotina. A consulta dura 1h30 e, dependendo do plano, dá para sair tratada no mesmo dia. Qual dia da semana fica mais fácil para você vir?' },
-      { nome: 'Firme', base: 'Pergunta de escolha', mensagem: '[Nome], a clínica fica no Horto Florestal, na Rua Waldemar Falcão, 979, Edifício Horto Offices. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
+      { nome: 'Firme', base: 'Pergunta de escolha', mensagem: '[Nome], a clínica fica no Horto Florestal, na Rua Waldemar Falcão, 979, Edifício Horto Office. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
     ],
     recomendada: 0,
     porque: 'Quem mora longe quer saber se vale a viagem. Saber que tudo cabe numa ida só tira esse peso.',
