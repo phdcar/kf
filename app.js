@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 83;
+const VERSAO = 84;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -381,13 +381,12 @@ const ehPaciente = n => n && !NAO_PACIENTE.test(n) && !/ e /.test(n);
 // tocar no nome abre o histórico da paciente (item 4, 10/12); de lá, um toque abre o Kommo
 const nomeK = (n, lead) => lead || ehPaciente(n) ? `<button type="button" class="nk" data-hist="${esc(lead || '')}" data-hn="${esc(n)}" aria-label="Histórico de ${esc(n)}">${esc(n)}</button>` : esc(n);
 const kommoCache = new Map();
-function abrirKommo(nome) {
-  const q = nome.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+\p{L}\.$/u, '').trim();
-  const busca = `${KOMMO_URL}/leads/list/?term=${encodeURIComponent(q)}`;
-  if (kommoCache.has(q)) { open(kommoCache.get(q), '_blank', 'noopener'); return; }
-  const w = open('about:blank', '_blank');
-  funcao({ acao: 'kommo', q }).then(j => { const u = j?.url || busca; kommoCache.set(q, u); if (w) w.location.href = u; else location.href = u; })
-    .catch(() => { if (w) w.location.href = busca; else location.href = busca; });
+const nomeKommo = nome => nome.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+\p{L}\.$/u, '').trim();
+// só com o nome: o lead é procurado enquanto a pessoa segura. Ao soltar, abre o lead achado ou, se ainda não veio, a busca do Kommo
+const urlKommo = nome => kommoCache.get(nomeKommo(nome)) || `${KOMMO_URL}/leads/list/?term=${encodeURIComponent(nomeKommo(nome))}`;
+function procurarKommo(nome) {
+  const q = nomeKommo(nome); if (kommoCache.has(q)) return;
+  funcao({ acao: 'kommo', q }).then(j => { if (j?.url) kommoCache.set(q, j.url); }).catch(() => {});
 }
 
 // ---------- histórico por paciente (item 4): o que foi feito, adiado, desfeito e mudado, por quem e por quê ----------
@@ -415,7 +414,7 @@ function itemDaFicha(lead, n) {
   return todos.find(x => lead ? String(x.id) === String(lead) : chaveNome(x.nome) === k) || null;
 }
 function renderHistT() {
-  const el = $('histT'); if (!el || !histAtual || !D) return;
+  const el = $('histT'); if (!el || !histAtual || !D || (el.querySelector('.segurando') && adiaRedesenho())) return;
   const { lead, n } = histAtual;
   const tt = tarefaDeHoje(lead, n), it = tt ? null : itemDaFicha(lead, n);
   const dono = tt ? tt[1].id : (it?.dono || null);
@@ -624,18 +623,20 @@ function desenharGanchos() {
 // só vale se a pessoa segurar até o fim. Soltar antes cancela; no toque rápido o botão mostra "Segure" (ou avisa, se houver
 // aoTocar). Mexer o dedo (rolagem) cancela. Teclado: Espaço ou Enter, segurados. O tempo fica só aqui.
 const SEGURAR_MS = 1600;
+// no começo do toque o dedo ainda pode estar rolando a página; passado isso, tremer ou escorregar um pouco não cancela (23/12)
+const ROLA_MS = 250, longe = (e, x, y, desde) => Math.hypot(e.clientX - x, e.clientY - y) > (Date.now() - desde < ROLA_MS ? 10 : 48);
 function ligarSegurar(b, fazer, aoTocar, peso = false) {
   if (!b || b._lig) return; b._lig = true;
-  const DUR = SEGURAR_MS, MOVE = 10;
+  const DUR = SEGURAR_MS;
   const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n'), rot = n ? n.textContent : '';
-  let t = null, feito = false, x0 = 0, y0 = 0;
+  let t = null, feito = false, x0 = 0, y0 = 0, t0 = 0;
   // peso (Carlos, 23/12): começa resistente, acelera e, se soltar antes, o preenchimento volta devagar
   const pronto = () => { clearTimeout(t); t = null; b.classList.remove('segurando'); if (peso && !feito && !pausa) { f.style.transition = 'transform 320ms cubic-bezier(.2,.8,.2,1)'; } else f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; };
   const dica = () => { if (aoTocar) return aoTocar(); n.textContent = 'Segure'; clearTimeout(b._dica); b._dica = setTimeout(() => { n.textContent = rot; }, 1300); };
   const comeca = (x, y) => {
     if (feito || t) return;
-    x0 = x; y0 = y;
+    x0 = x; y0 = y; t0 = Date.now();
     b.classList.add('segurando');
     f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; void f.offsetWidth;
     f.style.transition = pausa ? 'none' : peso ? `transform ${DUR}ms cubic-bezier(.62,0,.8,.36)` : `transform ${DUR}ms linear`;
@@ -646,7 +647,8 @@ function ligarSegurar(b, fazer, aoTocar, peso = false) {
   // iPhone: o toque longo abriria a seleção de texto e cancelaria o segurar. Só nos nomes do pop-up, onde não se rola a página
   if (peso) b.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
-  b.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > MOVE) pronto(); });
+  b.addEventListener('pointermove', e => { if (t && longe(e, x0, y0, t0)) pronto(); });
+  b.addEventListener('touchmove', e => { if (e.cancelable && t && Date.now() - t0 >= ROLA_MS) e.preventDefault(); }, { passive: false });
   b.addEventListener('pointerup', solta);
   b.addEventListener('pointerleave', () => { if (!feito) pronto(); });
   b.addEventListener('pointercancel', () => { if (!feito) pronto(); });
@@ -662,39 +664,72 @@ function ligarSegurarTodos() {
     if (!b._lig) b.addEventListener('click', e => e.preventDefault());
     ligarSegurar(b, () => { b.disabled = false; b.form?.requestSubmit(b); });
   });
-  document.querySelectorAll('button.hold[data-abrir]').forEach(b => ligarAbrir(b, () => abrirUrl(b.dataset.abrir)));
-  document.querySelectorAll('button.hold[data-kommo]').forEach(b => ligarAbrir(b, () => { abrirKommo(b.dataset.kommo); return true; }));
+  document.querySelectorAll('button.hold[data-abrir]').forEach(b => ligarAbrir(b, () => b.dataset.abrir));
+  document.querySelectorAll('button.hold[data-kommo]').forEach(b => ligarAbrir(b, () => urlKommo(b.dataset.kommo), () => procurarKommo(b.dataset.kommo)));
 }
 // "Abrir no Kommo" (Carlos, 22/12): segurar 1,6 s; ao completar mostra "Solte para abrir". A abertura acontece no soltar
-// o dedo (gesto da pessoa, o iPhone deixa). Soltar antes cancela. Se mesmo assim não abrir, aparece um link pronto para tocar.
-function ligarAbrir(b, abrir) {
+// o dedo (gesto da pessoa, o iPhone deixa). Soltar antes cancela.
+// Refeito em 23/12: depois de completar, escorregar o dedo virava rolagem e perdia a abertura. Agora, passado o começo do
+// toque, o dedo não rola mais a página, e depois de completar nada se perde: se a janela não abrir, o botão vira um link.
+let reserva = null;  // { k, url, ate }: link no lugar do botão, mantido quando a tela se redesenha
+function ligarAbrir(b, url, prepara) {
   if (!b || b._lig) return; b._lig = true;
-  const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n'), rot = n.textContent;
+  const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n'), rot = n.textContent, k = b.dataset.abrir || b.dataset.kommo;
   const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let t = null, pronto = false, x0 = 0, y0 = 0;
+  let t = null, pronto = false, x0 = 0, y0 = 0, t0 = 0;
   const limpa = () => { clearTimeout(t); t = null; pronto = false; b.classList.remove('segurando', 'solte'); f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; n.textContent = rot; };
   const dica = () => { n.textContent = 'Segure'; clearTimeout(b._dica); b._dica = setTimeout(() => { n.textContent = rot; }, 1300); };
+  const poeLink = () => {
+    if (!b.isConnected || b.hidden) return;
+    const a = document.createElement('a');
+    a.className = `${b.className} seg-link`; a.href = reserva.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Toque para abrir'; a.style.minWidth = b.style.minWidth;
+    b.hidden = true; b.after(a);
+    setTimeout(() => { a.remove(); b.hidden = false; }, Math.max(0, reserva.ate - Date.now()));
+  };
+  const guarda = () => { reserva = { k, url: url(), ate: Date.now() + 20e3 }; document.querySelectorAll('button.hold').forEach(x => { if ((x.dataset.abrir || x.dataset.kommo) === k) x._link?.(); }); };
+  b._link = poeLink;
   const comeca = (x, y) => {
     if (t || pronto) return;
-    x0 = x; y0 = y; b.classList.add('segurando');
+    x0 = x; y0 = y; t0 = Date.now(); b.style.minWidth = `${b.offsetWidth}px`; b.classList.add('segurando'); prepara?.();  // a largura não muda com o texto
     f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; void f.offsetWidth;
     f.style.transition = pausa ? 'none' : `transform ${SEGURAR_MS}ms linear`; f.style.transform = 'scaleX(1)';
     t = setTimeout(() => { t = null; pronto = true; b.classList.remove('segurando'); b.classList.add('solte'); n.textContent = 'Solte para abrir'; }, SEGURAR_MS);
   };
   const solta = () => {
     if (!pronto) { if (t) { limpa(); dica(); } return; }
-    const ok = abrir(); limpa();
-    if (!ok && !b.nextElementSibling?.classList.contains('seg-link')) b.insertAdjacentHTML('afterend', `<a class="seg-link" href="${esc(b.dataset.abrir || '#')}" target="_blank" rel="noopener">Abrir no Kommo ›</a>`);
+    const abriu = abrirUrl(url()); limpa();
+    if (!abriu) guarda();
+    else {  // o navegador disse que abriu, mas a pessoa continua aqui: deixa o link
+      let saiu = false; const sai = () => { saiu = true; };
+      document.addEventListener('visibilitychange', sai, { once: true }); addEventListener('blur', sai, { once: true });
+      setTimeout(() => { document.removeEventListener('visibilitychange', sai); removeEventListener('blur', sai); if (!saiu && document.visibilityState === 'visible') guarda(); }, 1200);
+    }
   };
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
-  b.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) limpa(); });
+  b.addEventListener('pointermove', e => { if (t && longe(e, x0, y0, t0)) limpa(); });
+  b.addEventListener('touchmove', e => { if (e.cancelable && (pronto || (t && Date.now() - t0 >= ROLA_MS))) e.preventDefault(); }, { passive: false });
   b.addEventListener('pointerup', solta);
-  b.addEventListener('pointerleave', () => { if (!pronto) limpa(); });
-  b.addEventListener('pointercancel', limpa);
+  b.addEventListener('pointerleave', e => { if (!pronto && e.pointerType === 'mouse') limpa(); });
+  b.addEventListener('pointercancel', () => { const vale = pronto; limpa(); if (vale) guarda(); });
   b.addEventListener('contextmenu', e => e.preventDefault());
   b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); comeca(0, 0); } });
   b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); solta(); } });
   b.addEventListener('blur', () => { if (!pronto) limpa(); });
+  if (reserva && reserva.k === k && reserva.ate > Date.now()) poeLink();
+}
+// enquanto alguém segura um botão, a tela não se redesenha: trocar o botão no meio perderia o gesto. Redesenha ao soltar
+let esperaSoltar = null;
+const segurando = () => !!document.querySelector('.segurando,.solte');
+function adiaRedesenho() {
+  if (!segurando()) return false;
+  const ate = Date.now() + 15e3;
+  esperaSoltar ??= setInterval(() => {
+    if (segurando() && Date.now() < ate) return;
+    clearInterval(esperaSoltar); esperaSoltar = null;
+    document.querySelectorAll('.segurando,.solte').forEach(x => x.classList.remove('segurando', 'solte'));
+    if (D) redesenhar(); if (histAtual) renderHistT();
+  }, 150);
+  return true;
 }
 function abrirUrl(url) { const w = open(url, '_blank'); if (w) { try { w.opener = null; } catch (e) { /* ok */ } return true; } return false; }
 function linhaTempo(l) {
@@ -1727,6 +1762,7 @@ function pacbVerificar() {
 setInterval(pacbVerificar, 15 * 1000);
 
 function render() {
+  if (adiaRedesenho()) return;
   const p = pessoa(aba);
   if (!p) return;
   $('app').innerHTML = p.papel === 'dono' ? telaCarlos(p) : telaEquipe(p);
@@ -1899,7 +1935,7 @@ async function conferirVersao() {
     const j = await r.json();
     if (Number(j.v) > VERSAO) versaoNova = true;
   } catch (e) { return; }
-  if (!versaoNova || formAberto() || ocupado || algumaFolha() || reco) return;
+  if (!versaoNova || segurando() || formAberto() || ocupado || algumaFolha() || reco) return;
   guardarTela();
   const u = new URL(location.href); u.searchParams.set('r', Date.now());
   location.replace(u.href);
@@ -2211,7 +2247,7 @@ document.addEventListener('click', e => {
   const gb = e.target.closest('[data-gab]'); if (gb && gch) { gch.sel = Number(gb.dataset.gab); desenharGanchos(); return; }
   if (a === 'copiar-nome') { const b = e.target.closest('button'); Promise.resolve().then(() => navigator.clipboard.writeText(b.dataset.nome)).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar nome'; }, 1600); }).catch(() => {}); return; }
   if (a === 'hist-ia') { const h = histAtual; fecharHist(); if (h) setTimeout(() => abrirIA({ n: h.n, x: '' }), 260); return; }
-  const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); if (!kk.classList.contains('hold')) abrirKommo(kk.dataset.kommo); return; }
+  const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); return; }
   if (e.target.closest('a.nk')) return;
   const mb = e.target.closest('[data-mic]'); if (mb) { e.preventDefault(); ditar(mb); return; }
   if (e.target.closest('#tdes')) { const f = desfazer; desfazer = null; $('toast').classList.remove('on'); f?.(); return; }
