@@ -581,7 +581,8 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 .pac-pop>small{margin:4px 4px 0;font-size:12px;color:var(--soft)}
 .pac-n{position:relative;overflow:hidden;isolation:isolate;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--brown) 18%,transparent);background:transparent;color:var(--brown);font:600 15px Inter,sans-serif;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,.7,.2,1)}
 .pac-n .seg-f{position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--lil) 30%,transparent);transform:scaleX(0);transform-origin:left center;pointer-events:none}
-.pac-n.segurando{transform:scale(.97)}
+.pac-n.segurando{transform:scale(.985)}
+.pac-n.confirmado{transform:scale(.94);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
 .pac-n:disabled{opacity:.4;cursor:default}
 .pac-n:focus-visible{outline:2px solid var(--lil);outline-offset:2px}
 .hist-com>.q-transf svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

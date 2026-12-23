@@ -408,7 +408,7 @@ function renderHistT() {
   // setinhas discretas ao lado do nome da dona; o pop-up com as três nomes abre logo acima
   const seta = pode && !tt ? `<div class="pac-wrap"><button type="button" class="pac-t" data-a="pac-abrir" aria-expanded="${pacAberto}" aria-label="Transferir a paciente para outra colega">${TROCA}</button>${pacAberto ? `<div class="pac-pop" role="group" aria-label="Transferir para"><p>Transferir para</p>${EQUIPE.map(x => `<button type="button" class="pac-n${x === dono ? ' atual' : ''}" data-seg="pac" data-para="${x}"${x === dono ? ' disabled' : ''}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">${esc(QUEM[x])}${x === dono ? ' · atual' : ''}</span></button>`).join('')}<small>Segure o nome por um instante para transferir.</small></div>` : ''}</div>` : '';
   el.innerHTML = `<div class="hist-com"><div class="hc-t"><span>${dono ? `Com a ${esc(QUEM[dono] || dono)}` : 'Fora das listas de hoje'}</span>${quem}</div>${tt && pode ? `<button type="button" class="pac-t" data-a="ficha-transf" data-id="${tt[0].id}" aria-label="Transferir a paciente para outra colega">${TROCA}</button>` : seta}</div>`;
-  el.querySelectorAll('[data-seg="pac"]:not([disabled])').forEach(b => ligarSegurar(b, () => confirmarPac(b.dataset.para), () => toast('Segure o nome por um instante para transferir.')));
+  el.querySelectorAll('[data-seg="pac"]:not([disabled])').forEach(b => ligarSegurar(b, () => confirmarPac(b.dataset.para), () => toast('Segure o nome por um instante para transferir.'), true));
 }
 // a troca de lista: quem recebe vê de quem veio; o motivo fica com a troca (sem tela de motivo: o Carlos pediu o gesto de segurar)
 async function confirmarPac(para) {
@@ -575,22 +575,23 @@ function desenharGanchos() {
 // só vale se a pessoa segurar até o fim. Soltar antes cancela; no toque rápido o botão mostra "Segure" (ou avisa, se houver
 // aoTocar). Mexer o dedo (rolagem) cancela. Teclado: Espaço ou Enter, segurados. O tempo fica só aqui.
 const SEGURAR_MS = 1600;
-function ligarSegurar(b, fazer, aoTocar) {
+function ligarSegurar(b, fazer, aoTocar, peso = false) {
   if (!b || b._lig) return; b._lig = true;
   const DUR = SEGURAR_MS, MOVE = 10;
   const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n'), rot = n ? n.textContent : '';
   let t = null, feito = false, x0 = 0, y0 = 0;
-  const pronto = () => { clearTimeout(t); t = null; b.classList.remove('segurando'); f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; };
+  // peso (Carlos, 23/12): começa resistente, acelera e, se soltar antes, o preenchimento volta devagar
+  const pronto = () => { clearTimeout(t); t = null; b.classList.remove('segurando'); if (peso && !feito && !pausa) { f.style.transition = 'transform 320ms cubic-bezier(.2,.8,.2,1)'; } else f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; };
   const dica = () => { if (aoTocar) return aoTocar(); n.textContent = 'Segure'; clearTimeout(b._dica); b._dica = setTimeout(() => { n.textContent = rot; }, 1300); };
   const comeca = (x, y) => {
     if (feito || t) return;
     x0 = x; y0 = y;
     b.classList.add('segurando');
     f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; void f.offsetWidth;
-    f.style.transition = pausa ? 'none' : `transform ${DUR}ms linear`;
+    f.style.transition = pausa ? 'none' : peso ? `transform ${DUR}ms cubic-bezier(.62,0,.8,.36)` : `transform ${DUR}ms linear`;
     f.style.transform = 'scaleX(1)';
-    t = setTimeout(() => { t = null; feito = true; b.classList.remove('segurando'); b.disabled = true; fazer(); }, DUR);
+    t = setTimeout(() => { t = null; feito = true; b.classList.remove('segurando'); if (peso) b.classList.add('confirmado'); b.disabled = true; fazer(); }, DUR);
   };
   const solta = () => { if (feito || !t) return; pronto(); dica(); };
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
