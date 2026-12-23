@@ -468,15 +468,17 @@ function anguloEsp(n, desde) {
   return ANG_ESP[h % ANG_ESP.length];
 }
 // contato novo, sem nota "Falado": o pedido não traz o roteiro fixo de valor e convite (23/12)
+const ORIGEM_TXT = { trafego: 'tráfego pago (anúncio)', bio: 'bio da Dra. Kamila no Instagram', casa: 'paciente da casa (já fez atendimento)' };
 const REGRAS_PRIMEIRO = 'Sem registro da equipe: uma pergunta aberta por mensagem, responder primeiro ao que foi dito e sem valor da consulta nesta mensagem. O convite só entra se o ângulo pedir. Não comece com "Obrigada por procurar" nem com fórmula de boas-vindas.';
 function pedidoEsp(x, n) {
   const m = minDesde(x), nome = nomeBonito(String(n || '').trim()).split(/\s+/)[0] || 'A pessoa';
   const primeiro = !x.conversou && !x.situacao?.falado;  // sem registro da equipe: a cadência fixa não entra
   return [`${nome} escreveu no Kommo às ${hora(x.desde)} e ainda espera resposta (há ${idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) })}).${x.etapa ? ` Etapa no Kommo: ${x.etapa}.` : ''}${x.novo ? ' É um contato novo.' : ''}${x.situacao ? ` ${x.situacao.frase}${x.situacao.falado ? ` A equipe registrou no Kommo: "${x.situacao.falado}".` : ''} ${x.situacao.passo}` : ''}`,
     (x.situacao?.janela?.aberta === false ? 'Não tenho o texto da mensagem recebida; não invente o que foi dito. A janela de 24 h está fechada: a resposta é o modelo aprovado sugerido na situação. Depois, dê 3 ganchos livres para quando a pessoa responder, cada um com um objetivo diferente:' : 'Não tenho o texto da mensagem recebida; não invente o que foi dito. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:'),
-    'Escolha 3 ângulos diferentes entre si, pensados para o que foi dito e feito. Não use um trio fixo: valor e convite com horários só entram quando o ângulo pedir, e seguem as regras. Cada mensagem termina com uma pergunta aberta. Não peça desculpas pela demora: a equipe pode já ter conversado com a pessoa fora deste registro. Diversidade: as três mensagens têm aberturas diferentes, e no máximo uma delas fala da consulta, do valor ou de horários.',
+    'Escolha 3 ângulos diferentes entre si, pensados para o que foi dito e feito. Não use um trio fixo: valor e convite com horários só entram quando o ângulo pedir, e seguem as regras. Cada mensagem termina com uma pergunta aberta. Não peça desculpas pela demora: a equipe pode já ter conversado com a pessoa fora deste registro. Diversidade: as três mensagens têm aberturas diferentes, e no máximo uma delas fala de data, horário ou da consulta. Não comente o horário em que a pessoa escreveu. Se ela ainda não respondeu à equipe, não diga que a resposta chegou: ela escreveu primeiro.',
     evitarAngulos(),
     `Ângulo de partida para esta pessoa: ${anguloEsp(n, x.desde)}. Use como ponto de partida, com as suas palavras.`,
+    `Origem: ${ORIGEM_TXT[x.origem] || 'não informada'}. Personalize o ângulo por isso, sem dizer à paciente de onde ela veio.`,
     x.conversou ? 'A equipe já respondeu antes da última mensagem recebida: não é primeiro contato. Não repita a queixa nem o valor da consulta, não peça desculpas e continue o que já foi tratado.' : '',
     primeiro ? REGRAS_PRIMEIRO : REGRAS_CAD].filter(Boolean).join('\n');
 }
@@ -1318,7 +1320,7 @@ function blocoCad() {
 <section class="cad"><h2>Ticket alto</h2><p class="d">${esc(CAD.ticket)}</p></section>`;
 }
 // linhas que a IA recebe junto do pedido, para as sugestões seguirem a mesma cadência
-const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que a pessoa disse, valor da consulta cedo junto com o que a consulta entrega, convite com dois horários concretos ([dia A] ou [dia B]), reservar a vaga com o Pix, e toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
+const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que a pessoa disse, valor da consulta cedo junto com o que a consulta entrega, um passo para marcar, quando couber, reservar a vaga com o Pix, e toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
 
 function quadrosCarlos(p) {
   const eq = D.pessoas.filter(x => x.papel === 'equipe'), lido = kommoLido();
