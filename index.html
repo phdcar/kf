@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=81">
+<link rel="stylesheet" href="app.css?v=82">
 <script>try{var p=JSON.parse(localStorage.getItem('kf-plano-prefs')||'{}');if(p.tema==='light'||p.tema==='dark')document.documentElement.dataset.aparencia=p.tema;if(p.texto)document.documentElement.style.setProperty('--z',p.texto)}catch(e){}</script>
 </head>
 <body>
@@ -56,6 +56,10 @@
   <div class="fh"><h2 id="hh">Histórico</h2><button class="link" data-a="hist-fechar">Fechar</button></div>
   <div id="histc"></div>
 </aside>
+<aside class="gaveta" id="arv" role="dialog" aria-modal="true" aria-labelledby="arvn" hidden>
+  <div class="arv-topo" id="arvtopo"><div class="fh"><h2 id="arvn">Caminho até a consulta</h2><button type="button" class="link" data-v="fechar">Fechar</button></div><div class="arv-nav" id="arvt" hidden></div></div>
+  <div id="arvc"></div>
+</aside>
 <div class="folha" id="folha" role="dialog" aria-modal="true" aria-labelledby="fh" hidden>
   <div class="alca" aria-hidden="true"></div>
   <div class="fh"><h2 id="fh">Ajustes</h2><button class="link" data-a="fechar">Pronto</button></div>
@@ -70,9 +74,11 @@
 </div>
 <noscript>Ative o JavaScript para ver o plano do dia.</noscript>
 <script src="config.js?v=14"></script>
-<script src="objecoes.js?v=46"></script>
+<script src="objecoes.js?v=82"></script>
 <script src="cadencia.js?v=46"></script>
 <script src="tipo-paciente.js?v=73"></script>
-<script src="app.js?v=81"></script>
+<script src="arvore-textos.js?v=82"></script>
+<script src="arvore.js?v=82"></script>
+<script src="app.js?v=82"></script>
 </body>
 </html>

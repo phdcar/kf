@@ -2,11 +2,13 @@
 // Mesmo formato da resposta do "Pergunte à IA": conduta, abordagens (nome, base, mensagem), recomendada, porque, nao_diga, proximo_passo.
 // [Nome] vira o primeiro nome da paciente quando há uma paciente no contexto. [dia A], [dia B] e [hora] são horários livres reais do Faccia.
 // Base: regras do manual (valor por mensagem só depois de explicar a consulta, em faixa variável, palavra final da Dra. Kamila; consulta de R$ 300 paga antes, que entra no tratamento completo e não abate de procedimento avulso (Carlos, 04/12), sem "taxa"; desconto a equipe passa sozinha: 8% à vista ou até 12x no cartão, nunca "vou ver com a doutora" (Carlos, 01/12)),
+// Fala sobre a consulta de R$ 300 tem uma resposta só, no Caminho até a consulta (arvore-textos.js, 23/12): arvore = passo de lá;
+// so_consulta = os textos ficam só lá, e aqui restam a conduta e os limites que a IA usa; os_dois = pode ser a consulta ou o tratamento.
 // arquivo 03-objecoes-respostas-kf (29/11) e as referências do Pergunte à IA. Textos revisados com a Humanizer.
 window.OBJECOES = [
   // ---------- Valor ----------
   {
-    id: 'preco', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Quanto custa?',
+    id: 'preco', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Quanto custa?', titulo_lista: 'Quanto custa o tratamento?', arvore: 'valor', os_dois: true,
     falas: ['quanto custa', 'quanto fica', 'qual o valor', 'qual valor', 'preco', 'preço', 'quanto e o', 'quanto é o', 'valor do', 'valor aproximado', 'media de valor', 'média de valor'],
     conduta: 'O valor vai por mensagem, em três passos. Primeiro explique com clareza tudo o que a consulta com a Dra. Kamila entrega. Depois passe uma faixa de investimento, dizendo que ela varia muito de um rosto para outro. Por fim, deixe claro que só a Dra. Kamila dá a palavra final. A ideia é que a própria paciente conclua que sem a consulta não adianta.',
     abordagens: [
@@ -20,14 +22,14 @@ window.OBJECOES = [
     proximo_passo: 'Use só as faixas aprovadas pelo Carlos. Registre no Kommo o que a pessoa respondeu em cada passo.',
   },
   {
-    id: 'caro', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Achei caro',
+    id: 'caro', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Achei caro', titulo_lista: 'Achei o tratamento caro', arvore: 'caro', os_dois: true,
     falas: ['caro', 'orcamento', 'orçamento', 'sem dinheiro', 'nao tenho condic', 'não tenho condic', 'apertad', 'puxado'],
-    conduta: 'Descubra se o que pesa é o momento ou o valor. Se for o valor, passe você mesma as condições: 8% à vista ou até 12x no cartão. Se for o momento, combine uma data.',
+    conduta: 'Descubra se o que pesa é o momento ou o valor. Se for o valor, passe você mesma as condições do tratamento: 8% à vista ou até 12x no cartão. A consulta não tem desconto. Se for o momento, combine uma data.',
     abordagens: [
       { nome: 'Acolher', base: 'Entrevista motivacional: pergunta aberta', mensagem: '[Nome], obrigada por me falar com sinceridade. O que pesa mais para você agora, o momento ou o valor?' },
       { nome: 'Valor', base: 'SPIN: implicação', mensagem: '[Nome], você me contou que [a queixa] te incomoda há um tempo. Quero entender o que é prioridade para você agora: como isso pesa no seu dia a dia?' },
       { nome: 'Condições', base: 'Regra do Carlos (01/12): a equipe passa as condições', mensagem: '[Nome], para facilitar, à vista você tem 8% de desconto, ou pode dividir em até 12x no cartão. Qual das duas formas fica melhor para você?' },
-      { nome: 'Firme', base: 'Plano se-então (Gollwitzer)', mensagem: '[Nome], tudo bem, cada uma tem o seu momento. Qual dia fica bom para eu te chamar de novo e a gente ver isso com calma?' },
+      { nome: 'Firme', base: 'Plano se-então (Gollwitzer)', mensagem: '[Nome], tudo bem, o momento certo é o seu. Qual dia fica bom para eu te chamar de novo e a gente ver isso com calma?' },
     ],
     recomendada: 0,
     porque: '"Achei caro" muitas vezes esconde uma dúvida sobre o resultado. A pergunta com duas opções mostra o que pesa, sem pressionar.',
@@ -35,13 +37,13 @@ window.OBJECOES = [
     proximo_passo: 'Se for o momento, crie a tarefa no Kommo com a data combinada. Se for o valor, as condições (8% à vista, até 12x no cartão) você mesma passa, sem levar para a Dra.',
   },
   {
-    id: 'consulta-paga', tema: 'Valor', quem: 'Renata', titulo: 'Pensei que a avaliação fosse grátis',
+    id: 'consulta-paga', tema: 'Valor', quem: 'Renata', titulo: 'Pensei que a avaliação fosse grátis', arvore: 'gratis', so_consulta: true,
     falas: ['gratis', 'grátis', 'gratuit', 'pagar a consulta', 'pagar consulta', 'avaliacao', 'avaliação', 'cobra a consulta', 'consulta paga'],
     conduta: 'Mostre o que a consulta entrega antes de repetir o valor. Se a pessoa recusar com clareza, agradeça e registre o motivo.',
     abordagens: [
-      { nome: 'Valor', base: 'Dixon e Toman: mostrar o que a pessoa recebe', mensagem: '[Nome], aqui a Dra. reserva 1h30 só para você, com análise completa do rosto, fotos e um plano feito para o que você quer mudar. O que te fez procurar a Dra. agora?' },
-      { nome: 'Acolher', base: 'Voss: antecipar o que a pessoa pensa', mensagem: '[Nome], talvez pareça estranho pagar antes de conhecer a Dra. O horário fica exclusivo seu, por isso a reserva é antecipada. O que você gostaria de saber sobre a consulta para se sentir segura?' },
-      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], o valor da consulta é R$ 300. Se você fizer o tratamento completo que a Dra. montar, esse valor entra nele. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
+      { nome: 'Valor', base: 'Dixon e Toman: mostrar o que a pessoa recebe' },
+      { nome: 'Acolher', base: 'Voss: antecipar o que a pessoa pensa' },
+      { nome: 'Firme', base: 'Regra KF' },
     ],
     recomendada: 0,
     porque: 'Quem esperava avaliação grátis ainda não sabe o que a consulta entrega. Falar das 1h30, das fotos e do plano antes do valor muda a comparação. Se ainda houver hesitação, diga que os R$ 300 entram no tratamento completo.',
@@ -49,12 +51,12 @@ window.OBJECOES = [
     proximo_passo: 'Se a pessoa recusar o valor, registre o motivo "Não quis pagar a consulta" e deixe a porta aberta.',
   },
   {
-    id: 'abate', tema: 'Valor', quem: 'Renata e Deise', titulo: 'A consulta abate do procedimento?',
+    id: 'abate', tema: 'Valor', quem: 'Renata e Deise', titulo: 'A consulta abate do procedimento?', arvore: 'abate', so_consulta: true,
     falas: ['abate', 'desconta', 'credito', 'crédito', 'abatid'],
-    conduta: 'Resposta curta: os R$ 300 entram se a pessoa fizer o tratamento completo que a Dra. montar; em procedimento avulso, não. Em seguida, ofereça dois horários.',
+    conduta: 'Resposta curta: os R$ 300 entram se a pessoa fizer o tratamento completo que a Dra. montar; em procedimento avulso, não.',
     abordagens: [
-      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], se você fizer o tratamento completo que a Dra. montar, o valor da consulta entra nele. Em procedimento avulso, ela é um atendimento à parte. Qual horário fica melhor, [dia A] ou [dia B]?' },
-      { nome: 'Valor', base: 'Dixon e Toman: mostrar o que a pessoa recebe', mensagem: '[Nome], a consulta é o momento em que a Dra. estuda o seu rosto com calma e monta o plano com você. Se você seguir o plano completo, o valor dela entra no tratamento. O que você mais quer entender nesse dia?' },
+      { nome: 'Firme', base: 'Regra KF' },
+      { nome: 'Valor', base: 'Dixon e Toman: mostrar o que a pessoa recebe' },
     ],
     recomendada: 0,
     porque: 'Uma resposta curta e sem rodeio passa segurança. Emendar com dois horários leva a conversa para a decisão.',
@@ -77,7 +79,7 @@ window.OBJECOES = [
 
   // ---------- Decisão ----------
   {
-    id: 'pensar', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Vou pensar',
+    id: 'pensar', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Vou pensar', titulo_lista: 'Vou pensar no tratamento', arvore: 'pensar',
     falas: ['vou pensar', 'pensar', 'vou ver', 'te falo', 'te aviso', 'depois te respondo'],
     conduta: 'Não rebata. Pergunte o que a pessoa quer pensar. Se a pessoa não disser, combine o dia de retorno.',
     abordagens: [
@@ -91,7 +93,7 @@ window.OBJECOES = [
     proximo_passo: 'Sem resposta, crie a tarefa no Kommo com a data combinada. Nas conversas da Renata, quem combinou data agendou (5 de 5).',
   },
   {
-    id: 'alguem', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Preciso falar com alguém',
+    id: 'alguem', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Preciso falar com alguém', titulo_lista: 'Falar com alguém sobre o tratamento', arvore: 'falar',
     falas: ['marido', 'esposo', 'namorad', 'minha mae', 'minha mãe', 'minha filha', 'meu filho', 'falar com', 'conversar com', 'nao quer', 'não quer'],
     conduta: 'Respeite a outra pessoa e ajude a paciente a chegar preparada nessa conversa. Combine o dia do retorno.',
     abordagens: [
@@ -105,11 +107,11 @@ window.OBJECOES = [
     proximo_passo: 'Combine a data de retorno e crie a tarefa no Kommo.',
   },
   {
-    id: 'depois', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Agora não, mês que vem',
+    id: 'depois', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Agora não, mês que vem', titulo_lista: 'Tratamento, só mês que vem', arvore: 'momento',
     falas: ['mes que vem', 'mês que vem', 'agora nao', 'agora não', 'quando receber', 'ano que vem', 'mais pra frente', 'outro momento'],
     conduta: 'Respeite o tempo da pessoa e saia da conversa com uma data marcada.',
     abordagens: [
-      { nome: 'Acolher', base: 'Entrevista motivacional: afirmação', mensagem: '[Nome], tudo bem, cada uma tem o seu momento. Qual dia fica bom para eu te chamar de novo?' },
+      { nome: 'Acolher', base: 'Entrevista motivacional: afirmação', mensagem: '[Nome], tudo bem, o momento certo é o seu. Qual dia fica bom para eu te chamar de novo?' },
       { nome: 'Firme', base: 'Plano se-então (Gollwitzer)', mensagem: '[Nome], combinado. Já deixo anotado para te chamar quando você me disser. Qual dia fica melhor para você?' },
     ],
     recomendada: 0,
@@ -118,12 +120,12 @@ window.OBJECOES = [
     proximo_passo: 'Não marque como perdido antes do retorno combinado. Crie a tarefa com data no Kommo.',
   },
   {
-    id: 'reserva', tema: 'Decisão', quem: 'Renata', titulo: 'Reservou e não pagou',
+    id: 'reserva', tema: 'Decisão', quem: 'Renata', titulo: 'Reservou e não pagou', arvore: 'lembrete', so_consulta: true,
     falas: ['reservei', 'nao paguei', 'não paguei', 'pix', 'comprovante'],
-    conduta: 'Três horas depois, uma mensagem leve com o Pix. No dia seguinte, fale de outra paciente querendo o horário só se for verdade.',
+    conduta: 'Um lembrete gentil no mesmo dia. O horário só é reservado com o pagamento: confira no Faccia se ainda está livre e pergunte o que falta.',
     abordagens: [
-      { nome: 'Acolher', base: 'Dixon e Toman: poupar esforço', mensagem: '[Nome], ficou alguma dúvida sobre a consulta ou o pagamento? Te deixo o Pix logo abaixo para facilitar. Como você prefere seguir?' },
-      { nome: 'Firme', base: 'Cialdini: escassez, só se for real', mensagem: '[Nome], estou guardando a sua vaga com carinho, e tenho outra paciente interessada nesse horário. Como você prefere seguir?' },
+      { nome: 'Acolher', base: 'Dixon e Toman: poupar esforço' },
+      { nome: 'Firme', base: 'Cialdini: escassez, só se for real' },
     ],
     recomendada: 0,
     porque: 'Muitas vezes a pessoa só esqueceu ou travou no pagamento. Deixar o Pix pronto resolve sem cobrança.',
@@ -131,17 +133,17 @@ window.OBJECOES = [
     proximo_passo: 'Quando a pessoa pagar, mande "Parabéns pela decisão". Quem lança no Faccia é a Deise.',
   },
   {
-    id: 'sem-interesse', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Não tenho interesse',
+    id: 'sem-interesse', tema: 'Decisão', quem: 'Renata e Deise', titulo: 'Não tenho interesse', arvore: 'recusa', so_consulta: true,
     falas: ['nao tenho interesse', 'não tenho interesse', 'nao quero mais', 'não quero mais', 'desisti', 'pode tirar'],
-    conduta: 'Agradeça, pergunte o motivo uma vez e deixe a porta aberta.',
+    conduta: 'Agradeça, respeite a decisão e deixe a porta aberta, sem perguntar o motivo de novo.',
     abordagens: [
-      { nome: 'Acolher', base: 'Pergunta de escolha', mensagem: '[Nome], tudo bem, obrigada por me responder. Para eu entender e melhorar, o que pesou mais: o momento, o valor da consulta ou algo que não ficou claro?' },
-      { nome: 'Saída honrosa', base: 'Porta aberta', mensagem: '[Nome], vou deixar seu atendimento em pausa para não te incomodar. Quando quiser, é só me chamar que eu retomo de onde paramos 🌷' },
+      { nome: 'Acolher', base: 'Pergunta de escolha' },
+      { nome: 'Saída honrosa', base: 'Porta aberta' },
     ],
     recomendada: 0,
     porque: 'O motivo ajuda a clínica a melhorar. Um "não" claro encerra a conversa com educação.',
     nao_diga: ['"Tem certeza?"', 'Insistir depois de um "não" claro'],
-    proximo_passo: 'Registre o motivo no Kommo antes de encerrar.',
+    proximo_passo: 'Registre no Kommo o motivo que a pessoa deu, com as palavras dela, e encerre.',
   },
 
   // ---------- Agenda e distância ----------

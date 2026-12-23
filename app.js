@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 81;
+const VERSAO = 82;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -335,10 +335,15 @@ function guardarObjecao(k, r) { try { const g = JSON.parse(localStorage.getItem(
 // (proxima_duvida e convite entram quando a base tiver: a IA os usa como gancho, sem mudar a conduta)
 // a IA recebe a conduta sem trechos de relato (conduta_ia) e sem rótulos de prova social: nada de material que a base não traz
 const resumoObj = o => ({ id: o.id, titulo: o.titulo, conduta: o.conduta_ia || o.conduta, abordagens: o.abordagens.map(a => ({ nome: a.nome, base: /prova social/i.test(a.base) ? 'Escolha informada' : a.base })), nao_diga: o.nao_diga, fato_obrigatorio: o.fato_obrigatorio, proxima_duvida: o.proxima_duvida, convite: o.convite });
+const soCaminho = (o, dono) => !!o.arvore && (!!o.so_consulta || (!o.os_dois && (dono === 'renata' || dono === 'isis')));
 let objCarr = null, objErro = null;
 function blocoObjecao(t) {
   const o = objecaoDe(t);
   if (!o) return '';
+  // fala sobre a consulta: a resposta é uma só, a do Caminho até a consulta (Carlos, 23/12). Na lista da Deise, "vou pensar",
+  // "achei caro" e parecidas costumam ser sobre o tratamento: fica o texto padrão, com o caminho a um toque.
+  const caminho = o.arvore ? `<button type="button" class="arv-ob" data-arv-no="${o.arvore}" data-arv-n="${esc(t.n || '')}">${ICONE_ARVORE}<span>${soCaminho(o, acharV(t.id)[1]?.id) ? 'Ver a resposta no caminho' : 'É sobre a consulta? Abrir o caminho'}</span></button>` : '';
+  if (soCaminho(o, acharV(t.id)[1]?.id)) return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p>${caminho}</div>`;
   const nome = String(t.n || '').trim().split(/\s+/)[0] || '[Nome]';
   const k = chaveObj(t.n, o.id);
   const pers = objecaoGuardada(k);
@@ -347,7 +352,7 @@ function blocoObjecao(t) {
   const botao = objCarr === k ? '<button class="link lil" disabled>Escrevendo…</button>'
     : `<button class="link lil" data-a="obj-ia">${pers ? 'Escrever de novo' : 'Escrever resposta'}</button>`;
   const cabeca = pers ? 'Escrita agora pela IA, com a conduta da KF' : 'Texto padrão da KF';
-  return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p><p class="obj-c">${esc(o.conduta)}</p><p class="obj-s">${cabeca} · ${botao}${erro ? `<br><span class="warn">${esc(erro)}</span>` : ''}</p><ul class="if">${ab}</ul>${o.nao_diga ? `<p class="warn">Não diga: ${esc(Array.isArray(o.nao_diga) ? o.nao_diga.join(' · ') : o.nao_diga)}</p>` : ''}</div>`;
+  return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p><p class="obj-c">${esc(o.conduta)}</p><p class="obj-s">${cabeca} · ${botao}${erro ? `<br><span class="warn">${esc(erro)}</span>` : ''}</p><ul class="if">${ab}</ul>${o.nao_diga ? `<p class="warn">Não diga: ${esc(Array.isArray(o.nao_diga) ? o.nao_diga.join(' · ') : o.nao_diga)}</p>` : ''}${caminho}</div>`;
 }
 // gera as saídas para esta paciente quando a equipe pede (não para a lista toda); o texto padrão segue na tela se falhar
 async function gerarObjecao(t) {
@@ -451,7 +456,7 @@ async function confirmarPac(para) {
   renderHistT();
   carregarFontes().then(() => { renderHistT(); redesenhar(); }).catch(() => {});
 }
-const algumaFolha = semQd => !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden || !$('gav').hidden || (!semQd && !$('qd').hidden);
+const algumaFolha = semQd => !$('arv').hidden || !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden || !$('gav').hidden || (!semQd && !$('qd').hidden);
 // o véu só apaga quando nenhuma folha fica aberta (a do quadro costuma ficar por baixo da gaveta, da ficha e da IA)
 const veuFora = () => { if (!quadro) $('veu').classList.remove('on'); };
 function abrirHist(lead, n, auto, esp) {
@@ -461,9 +466,9 @@ function abrirHist(lead, n, auto, esp) {
   $('hh').innerHTML = `${esc(n || 'Histórico')}${iconesTipo(esp?.tp || null)}`;  // 23/12: ícones de tipo também no cabeçalho da ficha
   const espL = esp ? (() => { const m = minDesde(esp), j = esp.situacao?.janela; const txtJ = j ? (j.aberta ? `Restam ${fmtRestam(j.restaMin)} para responder` : 'Janela de 24 h fechada · use o modelo') : ''; return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>${j ? `<p class="jan-l ${j.aberta ? (j.restaMin <= 120 ? 'jan-urg' : 'jan-a') : 'jan-f'}">${txtJ}</p>` : ''}`; })() : '';
   // Transferir (Carlos, 23/12): a ficha mostra com quem está a paciente hoje e, de lá, leva à troca de lista
-  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div id="histT"></div><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
+  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div id="histT"></div><div id="arvac"></div><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   ligarSegurarTodos();
-  renderHistT();
+  renderHistT(); renderAcesso();
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
   abrirGanchos(n, auto, esp);
@@ -1774,7 +1779,7 @@ function renderGaveta() {
     else { g.classList.add('on'); $('veu').classList.add('on'); }
   } else if (!g.hidden) {
     g.classList.remove('on');
-    if ($('iaf').hidden && $('folha').hidden && $('hist').hidden) veuFora();
+    if ($('iaf').hidden && $('folha').hidden && $('hist').hidden && $('arv').hidden) veuFora();
     setTimeout(() => { if (gavetaHTML()) return; g.hidden = true; g.innerHTML = ''; if (!algumaFolha()) $('veu').hidden = true; }, 260);
   }
 }
@@ -2091,8 +2096,9 @@ function acharObjecao(q) {
 }
 function prontasHTML() {
   if (!OBJ.length) return '';
-  const temas = [...new Set(OBJ.map(o => o.tema))];
-  return `<details class="ia-pr"><summary>Respostas prontas para objeções <span>${OBJ.length}</span></summary>${temas.map(t => `<h5>${esc(t)}</h5><div class="ia-pr-l">${OBJ.filter(o => o.tema === t).map(o => `<button data-obj="${esc(o.id)}">${esc(o.titulo)}</button>`).join('')}</div>`).join('')}</details>`;
+  // o que é só sobre a consulta está no caminho; aqui ficam o tratamento e as dúvidas, sem duas respostas para a mesma fala
+  const prontas = OBJ.filter(o => !o.so_consulta), temas = [...new Set(prontas.map(o => o.tema))];
+  return `<button type="button" class="arv-ac" data-arv-no=""><span class="arv-ic">${ICONE_ARVORE}</span><span class="arv-ac-t"><b>Caminho até a consulta</b><small>Valor da consulta, “vou pensar”, silêncio e reserva</small></span>${ARV_SETA}</button><details class="ia-pr"><summary>Respostas prontas para objeções <span>${prontas.length}</span></summary>${temas.map(t => `<h5>${esc(t)}</h5><div class="ia-pr-l">${prontas.filter(o => o.tema === t).map(o => `<button data-obj="${esc(o.id)}">${esc(o.titulo_lista || o.titulo)}</button>`).join('')}</div>`).join('')}</details>`;
 }
 function abrirIA(ctx) {
   iaCtx = ctx && ctx.n ? ctx : null; iaR = null;
@@ -2122,9 +2128,10 @@ function mostrarIA(r) {
     ${r.porque ? `<h4>Por que a ★</h4><p>${esc(r.porque)}</p>` : ''}
     ${nd.length ? `<h4>Não diga</h4><ul class="nd">${nd.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${r.proximo_passo ? `<h4>Depois</h4><p>${esc(r.proximo_passo)}</p>` : ''}
-    ${r.pronta ? `<p class="ia-av">Texto padrão da KF${r.achada ? `, achado pelo que foi escrito (“${esc(r.titulo)}”)` : ''}${r.motivo ? `. A IA não respondeu agora (${esc(r.motivo)})` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>` : r.personalizada ? `<p class="ia-av">Escrita agora pela IA, com a conduta da KF para “${esc(r.objecao)}”. Leia antes de enviar.</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
+    ${r.caminho ? `<button type="button" class="arv-ob" data-arv-no="${r.arvore}">${ICONE_ARVORE}<span>Ver a resposta no Caminho até a consulta</span></button>${r.achada ? '<p class="ia-av">Não era isso? <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button></p>' : ''}` : r.pronta ? `<p class="ia-av">Texto padrão da KF${r.achada ? `, achado pelo que foi escrito (“${esc(r.titulo)}”)` : ''}${r.motivo ? `. A IA não respondeu agora (${esc(r.motivo)})` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>${r.arvore ? `<button type="button" class="arv-ob" data-arv-no="${r.arvore}">${ICONE_ARVORE}<span>É sobre a consulta? Abrir o caminho</span></button>` : ''}` : r.personalizada ? `<p class="ia-av">Escrita agora pela IA, com a conduta da KF para “${esc(r.objecao)}”. Leia antes de enviar.</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
 }
 function mostrarPronta(o, achada, motivo) {
+  if (o.so_consulta) { mostrarIA({ ...o, abordagens: [], porque: '', caminho: true, achada }); return; }
   const nome = primeiroNome();
   iaSel = o.recomendada || 0;
   mostrarIA({ ...o, pronta: true, achada, motivo, abordagens: o.abordagens.map(a => ({ ...a, mensagem: a.mensagem.replace(/\[Nome\]/g, nome) })) });
@@ -2133,7 +2140,7 @@ async function perguntarIA(forcar) {
   const q = $('iaq').value.trim();
   if (q.length < 3) { $('iaq').focus(); return; }
   const o = forcar ? null : acharObjecao(q);
-  if (o && !iaCtx?.n) { iaCtl?.abort(); mostrarPronta(o, true); return; }
+  if (o && (!iaCtx?.n || o.so_consulta)) { iaCtl?.abort(); mostrarPronta(o, true); return; }
   iaCtl?.abort(); iaCtl = new AbortController();
   $('iago').disabled = true; $('iago').textContent = 'Pensando…';
   $('iares').innerHTML = `<div class="ia-load"><i></i><i></i><i></i></div>`;
@@ -2212,7 +2219,7 @@ document.addEventListener('click', e => {
   if (a === 'fechar') { fecharFolha(); return; }
   const tu = e.target.closest('[data-tema-ui]'); if (tu) { P.tema = tu.dataset.temaUi; salvarPrefs(); return; }
   const tx = e.target.closest('[data-texto]'); if (tx) { P.texto = Number(tx.dataset.texto); salvarPrefs(); return; }
-  if (e.target.id === 'veu') { if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else fecharQuadro(); return; }
+  if (e.target.id === 'veu') { if (!$('arv').hidden) fecharArvore(); else if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else fecharQuadro(); return; }
   if (a === 'ia') { abrirIA(null); return; }
   if (a === 'ia-fechar') { fecharIA(); return; }
   if (a === 'ia-ir') { perguntarIA(false); return; }
@@ -2288,7 +2295,7 @@ document.addEventListener('toggle', e => {
   if (d.open) abertos.add(d.dataset.det); else abertos.delete(d.dataset.det);
 }, true);
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else if (!$('qd').hidden) fecharQuadro(); }
+  if (e.key === 'Escape') { if (!$('arv').hidden) fecharArvore(); else if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else if (!$('qd').hidden) fecharQuadro(); }
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'iaq') perguntarIA(false);
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.al[data-vista]')) { e.preventDefault(); e.target.click(); }
 });
@@ -2369,6 +2376,12 @@ document.addEventListener('click', async e => {
     }
   } catch (x) { await estadoLembrete('Não consegui ligar agora. Tente de novo mais tarde.'); }
   finally { bt.disabled = false; }
+});
+
+// Caminho até a consulta (arvore.js): recebe daqui o que usa da página; o que muda com o tempo é lido na hora
+const { ICONE_ARVORE, ARV_SETA, renderAcesso, fecharArvore } = window.criarArvore({
+  $, esc, toast, copiar, nomeBonito, chaveG, ehPaciente, tarefaDe, itemDaFicha, algumaFolha, veuFora, fecharIA,
+  get D() { return D; }, get histAtual() { return histAtual; }, get gch() { return gch; }, get iaCtx() { return iaCtx; },
 });
 
 aplicarPrefs();
