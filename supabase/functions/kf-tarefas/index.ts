@@ -331,7 +331,6 @@ const FILA_LEADS = ['renata', 'isis'];
 const e_meu = (t: any, eu: any) => eu.papel === 'dono' || t.dono === eu.id || (FILA_LEADS.includes(t.dono) && FILA_LEADS.includes(eu.id));
 
 // Transferência manual de paciente (23/12): a escolha da equipe vale sobre o dono do Kommo. Chave: 'L'+lead ou 'N'+nome.
-const chaveNome = (x: string) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 async function donosManuais(): Promise<Record<string, any>> { return ((await rpc('tarefas_srv_donos', {}).catch(() => null)) as any) || {}; }
 async function pendencias() {
   const agora = Date.now();
