@@ -4,7 +4,9 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { CAMPOS, INICIO, NOS, anda, reacoes, camposDe } = require('../arvore-textos.js');
 
-const inicios = INICIO.flatMap(g => g[1]);
+global.window = {}; require('../objecoes.js');
+// começos: a lista da tela e os passos abertos a partir de uma objeção
+const inicios = [...INICIO.flatMap(g => g[1]), ...[...new Set(window.OBJECOES.map(o => o.arvore).filter(Boolean))].map(k => [NOS[k].f, k])];
 const mensagens = Object.entries(NOS).flatMap(([k, n]) => [n.m, n.m2, n.m3].filter(Boolean).map(m => [k, m]));
 
 // passeio por todos os caminhos de até 6 passos
@@ -24,7 +26,8 @@ test('cada mensagem tem no máximo uma pergunta, tamanho de WhatsApp e só termo
   for (const [k, m] of mensagens) {
     assert.ok((m.match(/\?/g) || []).length <= 1, `${k}: mais de uma pergunta`);
     assert.ok(m.length <= 330, `${k}: ${m.length} caracteres`);
-    assert.ok(!/\btaxa\b|cr[ée]dito|desconto|promoç|—|\bquerida\b|bem-vinda|\bgarant/i.test(m), `${k}: termo proibido`);
+    assert.ok(k === 'tcond' || !/desconto/i.test(m), `${k}: desconto`);
+    assert.ok(!/\btaxa\b|cr[ée]dito|promoç|—|\bquerida\b|bem-vinda|\bgarant/i.test(m), `${k}: termo proibido`);
     for (const c of camposDe(m)) assert.ok(CAMPOS[c], `${k}: campo ${c}`);
   }
 });
@@ -65,4 +68,29 @@ test('toda conversa tem saída: nenhum passo fica sem reação antes do fim', ()
 test('pedido de devolução: a mensagem não promete nem nega', () => {
   assert.ok(!/devolv|reembols/i.test(NOS.devolve.m));
   assert.ok(!NOS.analise.m);
+});
+
+test('nos caminhos do tratamento, do medo e das dúvidas, o valor da consulta vem antes da escolha do horário', () => {
+  const antigos = ['valor', 'valorq', 'caro', 'gratis', 'outra', 'abate', 'senao', 'antecipado', 'pensar', 'falar', 'momento', 'silencio', 'marcar', 'recusa', 'devolve', 'lembrete', 'qualcaro'];
+  let n = 0;
+  percorre(tr => {
+    if (antigos.includes(tr[0].k) || tr[tr.length - 1].k !== 'fecha') return;
+    n++; assert.ok(tr.slice(0, -1).some(p => /R\$/.test(p.m)), tr.map(p => p.k).join(' > '));
+  });
+  assert.ok(n > 100, `só ${n}`);
+});
+
+test('dúvida clínica nunca é respondida pela equipe', () => {
+  for (const k of ['dor', 'roxo', 'saude', 'evento', 'rotina', 'clinica', 'antes']) assert.ok(!/anestesia|não dói|\d+ (dias|meses|horas)|pode fazer|é normal/i.test(NOS[k].m), k);
+});
+
+test('a mesma pergunta não volta logo em seguida, nem com outra explicação', () => {
+  const livres = ['outros', 'novos', 'procura', 'retorno', 'fecha', 'marcar', 'silhora'];
+  const rep = new Set();
+  percorre(tr => {
+    const p = tr[tr.length - 1], q = p.m.match(/[^.!?:]*\?$/)?.[0].trim();
+    if (!q || /hor[aá]rio|\bQual (fica|combina|você prefere|dos dois)|confirmar \{dia\}/.test(q) || livres.includes(p.k)) return;
+    if (tr.slice(0, -1).some(x => x.m.endsWith(q))) rep.add(`${p.k}: ${q}`);
+  });
+  assert.deepStrictEqual([...rep], []);
 });

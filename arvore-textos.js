@@ -1,5 +1,5 @@
 // Caminho até a consulta (Carlos, 23/12): o que a pessoa disse, a resposta e o que pode vir depois, até a consulta marcada.
-// Textos aprovados pelo Carlos em 23/12. Lógica pura, sem rede, sem tela e sem dado de paciente; a tela fica em arvore.js.
+// Textos da consulta aprovados pelo Carlos em 23/12; os do tratamento, do medo, das dúvidas e da agenda aguardam a aprovação dele. Lógica pura, sem rede, sem tela e sem dado de paciente; a tela fica em arvore.js.
 // Cada passo: f fala; r o que a equipe fez (degrau); m mensagem; m2 quando a consulta já foi explicada nesta conversa;
 // m3 quando o passo se repete; p por quê; n não dizer; a depois de enviar; al aviso; g orientação sem mensagem; t pergunta; o reações.
 // Terceiro item da reação: 'fim' = encerra com elegância.
@@ -17,36 +17,298 @@
     diaB:    { r: 'horário 2', l: 'Segundo horário', d: 'Livre de verdade no Faccia', ex: 'quinta às 10h' },
     diaC:    { r: 'novo horário 1', l: 'Novo horário 1', d: 'Dentro do período que a pessoa disse', ex: 'sexta às 17h' },
     diaD:    { r: 'novo horário 2', l: 'Novo horário 2', d: 'Dentro do período que a pessoa disse', ex: 'sábado às 9h' },
+    de:      { r: 'menor valor', l: 'Menor valor da faixa', d: 'Só a faixa aprovada pelo Carlos' },
+    ate:     { r: 'maior valor', l: 'Maior valor da faixa', d: 'Só a faixa aprovada pelo Carlos' },
+    preserva:{ r: 'o que preservar', l: 'O que quer preservar', d: 'Com as palavras que a pessoa usou', ex: 'o meu sorriso' },
+    compromisso: { r: 'o compromisso', l: 'O compromisso e a data', d: 'Com as palavras que a pessoa usou', ex: 'um casamento no dia 20' },
     dia:     { r: 'horário escolhido', l: 'Horário escolhido', d: 'O que a pessoa escolheu', ex: 'terça, dia 5, às 15h' }
   };
 
+  // assunto, falas, resumo do assunto; terceiro item da fala = detalhe que ajuda a escolher
   const INICIO = [
-    ['Perguntou', [
+    ['Valor da consulta', [
       ['Quanto custa a consulta?', 'valor', 'Ainda não contou o que incomoda'],
       ['Quanto custa a consulta?', 'valorq', 'Já contou o que incomoda'],
+      ['Achei caro', 'caro'],
       ['A avaliação não é gratuita?', 'gratis'],
+      ['Em outro lugar não cobram', 'outra'],
       ['Esse valor abate do tratamento?', 'abate'],
       ['E se eu não fizer o tratamento?', 'senao'],
       ['Por que pagar antes?', 'antecipado']
-    ]],
-    ['Hesitou', [
-      ['Achei caro', 'caro'],
-      ['Em outro lugar não cobram', 'outra'],
+    ], 'Preço, abatimento e pagamento antes'],
+    ['Valor do tratamento', [
+      ['Quanto custa o tratamento?', 'tvalor', 'Ou um procedimento específico'],
+      ['Achei o tratamento caro', 'tcaro'],
+      ['Tem desconto? Dá para parcelar?', 'tcond'],
+      ['Outra clínica cobra menos', 'tmenos']
+    ], 'Preço, desconto e comparação'],
+    ['Medo e insegurança', [
+      ['Tenho medo de ficar artificial', 'artificial'],
+      ['Dói? Tenho medo de agulha', 'dor'],
+      ['Vou ficar com inchaço ou roxo?', 'roxo'],
+      ['Já fiz e não gostei', 'jafez'],
+      ['Não sei o que fazer no meu rosto', 'escolha'],
+      ['Tenho medo de fazer', 'medo', 'Ainda não disse de quê']
+    ], 'Artificial, dor, inchaço, má experiência'],
+    ['Dúvida sobre o procedimento', [
+      ['Quanto dura? Quantas sessões?', 'clinica', 'Também sol, treino e cuidados depois'],
+      ['Dá para fazer no dia da consulta?', 'mesmodia'],
+      ['Dá para avaliar por foto?', 'foto'],
+      ['É cirurgia?', 'cirurgia'],
+      ['Falou de sintoma, gravidez, alergia ou remédio', 'saude']
+    ], 'Duração, foto, cirurgia, sintoma'],
+    ['Escolha do profissional', [
+      ['Estou pesquisando profissionais', 'pesquisa'],
+      ['Ela é médica ou dentista?', 'credencial'],
+      ['Posso ver resultados?', 'casos']
+    ], 'Pesquisa, formação e resultados'],
+    ['Agenda e distância', [
+      ['Moro longe', 'longe'],
+      ['Onde fica a clínica?', 'onde'],
+      ['Não tenho tempo', 'tempo'],
+      ['Tenho um evento chegando', 'evento'],
+      ['Só depois das festas ou das férias', 'momento']
+    ], 'Longe, sem tempo, evento, festas'],
+    ['Decisão', [
+      ['Quero marcar', 'marcar'],
       ['Vou pensar', 'pensar'],
       ['Preciso falar com alguém antes', 'falar'],
-      ['Agora não dá', 'momento']
-    ]],
-    ['Depois de pagar', [
-      ['Quero meu dinheiro de volta', 'devolve']
-    ]],
-    ['Silenciou ou decidiu', [
-      ['Parou de responder', 'silencio'],
-      ['Quero marcar', 'marcar'],
+      ['É para outra pessoa', 'paraoutra'],
+      ['Agora não dá', 'momento'],
       ['Não quero seguir', 'recusa']
-    ]]
+    ], 'Marcar, pensar, falar com alguém'],
+    ['Parou de responder', [['Parou de responder', 'silencio']]],
+    ['Depois de pagar', [['Quero meu dinheiro de volta', 'devolve']]]
   ];
 
   const NOS = {
+    qualvalor: { f: 'Quanto custa?', t: 'A pergunta é sobre a consulta ou sobre o tratamento?',
+      r: 'Você viu de que valor se tratava',
+      o: [['A consulta', 'valor'], ['A consulta, e já contou o que incomoda', 'valorq'], ['O tratamento ou um procedimento', 'tvalor']] },
+
+    qualcaro: { f: 'Achei caro', t: 'O que pareceu caro foi a consulta ou o tratamento?',
+      r: 'Você viu o que pareceu caro',
+      o: [['A consulta', 'caro'], ['O tratamento', 'tcaro']] },
+
+    convite: { f: 'Quer vir à consulta',
+      r: 'Você apresentou a consulta e ofereceu horários',
+      m2: '{nome}, então o próximo passo é a consulta com a Dra. Kamila. O valor é R$ 300, e o horário fica só seu depois do pagamento. Tenho {diaA} e {diaB}. Qual fica melhor para você?',
+      m: '{nome}, então o próximo passo é a consulta: 1h30 com a Dra. Kamila, para ela estudar o seu rosto, ouvir o que você espera e planejar o seu caso. O valor é R$ 300, e o horário fica só seu depois do pagamento. Tenho {diaA} e {diaB}. Qual fica melhor para você?',
+      p: 'Diz de uma vez o que é, quanto custa e quando pode ser. Quem escolhe o horário já sabe o valor e não se surpreende na hora do Pix.',
+      n: ['Oferecer o horário e só depois falar do valor', 'Horário que não está livre no Faccia'],
+      o: [['Escolheu um horário', 'fecha'], ['Nenhum dos dois serve', 'outros'], ['Achei caro', 'caro'], ['Esse valor abate do tratamento?', 'abate'], ['Por que pagar antes?', 'antecipado'], ['Vou pensar', 'pensar']] },
+
+    tvalor: { f: 'Quanto custa o tratamento?',
+      r: 'Você explicou como se chega ao valor',
+      m2: '{nome}, te passo uma noção, sim. O valor acompanha o plano que a Dra. Kamila monta para cada rosto, e por isso ela examina e ouve antes de propor. O que você gostaria de mudar primeiro?',
+      m: '{nome}, te passo uma noção, sim. Antes, vale saber como se chega ao seu valor: em 1h30 de consulta, a Dra. Kamila estuda o seu rosto, ouve o que você deseja e planeja o que faz sentido para você. O que você gostaria de mudar primeiro?',
+      p: 'Promete a resposta e explica de onde vem o valor. Assim a faixa, na próxima mensagem, é lida como noção, e não como preço de tabela.',
+      n: ['“Não passamos valor por mensagem”', 'A faixa antes de explicar a consulta', '“Depende”, sem mais nada'],
+      o: [['Contou o que gostaria de mudar', 'tfaixa'], ['Só quer o número', 'tfaixa'], ['Quero só um procedimento', 'avulso'], ['Parou de responder', 'silencio']] },
+
+    tfaixa: { f: 'Quer uma noção de valor',
+      r: 'Você passou a faixa como noção',
+      m: '{nome}, para você ter uma noção, os tratamentos costumam ficar entre {de} e {ate}. Varia bastante: há quem imagine precisar de muito e precise de pouco, e o contrário também acontece. A palavra final é da Dra. Kamila, depois de te avaliar. Como isso conversa com o que você tinha em mente?',
+      p: 'Responde o que foi perguntado e mostra por que o número ainda não é o da pessoa. A pergunta final revela se o valor assustou, sem perguntar “achou caro?”.',
+      n: ['Um valor fechado', 'O preço de cada procedimento, como em uma tabela'],
+      al: 'Use só a faixa que o Carlos aprovou. Se ainda não houver uma, toque em “Quer o valor exato”.',
+      o: [['Está dentro do que imaginava', 'convite'], ['Quer o valor exato', 'texato'], ['Achei o tratamento caro', 'tcaro'], ['Dá para parcelar?', 'tcond'], ['Vou pensar', 'pensar'], ['Parou de responder', 'silencio']] },
+
+    texato: { f: 'Quer o valor exato',
+      r: 'Você explicou quem define o valor',
+      m: '{nome}, é justo querer o número certo. Ele vem do que o seu rosto precisa e do que você deseja, e a Dra. Kamila só consegue definir isso olhando de perto. Você sai da consulta com o plano e o valor dele. Tenho {diaA} e {diaB}. Qual fica melhor?',
+      p: 'Concorda com o pedido e mostra onde ele é atendido. A consulta passa a ser o lugar da resposta, e não um obstáculo.',
+      n: ['“Só na consulta”, sem explicar o motivo', 'Arriscar um número para não perder a conversa'],
+      o: [['Escolheu um horário', 'fecha'], ['Nenhum dos dois serve', 'outros'], ['Achei a consulta cara', 'caro'], ['Esse valor abate do tratamento?', 'abate'], ['Vou pensar', 'pensar']] },
+
+    tcaro: { f: 'Achei o tratamento caro',
+      r: 'Você mostrou que dá para ir por etapas',
+      m: '{nome}, obrigada por me dizer com franqueza. O plano da Dra. Kamila pode ser feito por etapas, no seu ritmo, começando pelo que mais importa para você. Se fosse para cuidar de uma coisa só agora, qual seria?',
+      p: 'Sai do valor total e chega à prioridade da pessoa. Uma escolha menor é mais fácil de fazer.',
+      n: ['“Vou ver com a doutora”', '“Está barato pelo resultado”', 'Comparar com o preço de outra clínica'],
+      o: [['Disse por onde começaria', 'contou'], ['Tem desconto? Dá para parcelar?', 'tcond'], ['Continuo achando caro', 'tcaro2'], ['Agora não dá', 'momento']] },
+
+    tcaro2: { f: 'O tratamento continua caro',
+      r: 'Você separou a consulta da decisão de tratar',
+      m: '{nome}, respeito isso, e você não precisa decidir nenhum tratamento agora. Dá para vir só entender, com a Dra. Kamila, o que faz diferença no seu rosto e o que pode esperar. Depois você decide se quer começar e quando. O que você gostaria de ter claro ao sair de lá?',
+      p: 'Separa duas decisões que estavam juntas: conhecer o próprio caso e fazer o tratamento. A primeira é bem menor.',
+      n: ['Repetir a faixa', 'Desconto acima do combinado'],
+      o: [['Disse o que quer ter claro', 'entender'], ['Agora não dá', 'momento'], ['Quero marcar', 'marcar'], ['Não quero seguir', 'recusa', 'fim']] },
+
+    tcond: { f: 'Tem desconto? Dá para parcelar?',
+      r: 'Você passou as condições do tratamento',
+      m: '{nome}, dá, sim. No tratamento, à vista você tem 8% de desconto, ou pode dividir em até 12 vezes no cartão. Essas condições são só do tratamento; a consulta fica à parte. Qual das duas formas combina mais com o seu planejamento?',
+      p: 'Resposta direta, com as condições reais, sem “vou verificar”. Já deixa claro que a consulta não entra nelas.',
+      n: ['“12x sem juros”', '“Vou ver com a doutora”', '“Só esta semana”, se não for verdade'],
+      o: [['Disse a forma que prefere', 'convite'], ['Quanto custa o tratamento?', 'tvalor'], ['Achei o tratamento caro', 'tcaro'], ['Vou pensar', 'pensar'], ['Parou de responder', 'silencio']] },
+
+    tmenos: { f: 'Outra clínica cobra menos',
+      r: 'Você mostrou o que comparar',
+      m: '{nome}, vale comparar com calma. Só veja se as duas propostas falam da mesma coisa: quem avaliou o seu rosto, o que está incluído e como é o acompanhamento depois. O que mais pesa para você na hora de escolher?',
+      p: 'Preços só se comparam quando a proposta é a mesma. A resposta dá esse critério sem falar mal de ninguém.',
+      n: ['“Lá é mais barato porque é pior”', '“A gente cobre o preço”', 'Qualquer comentário sobre o outro profissional'],
+      o: [['Disse o que pesa', 'pesa'], ['É o valor mesmo', 'tcaro'], ['Quero marcar', 'marcar'], ['Vou pensar', 'pensar']] },
+
+    medo: { f: 'Tenho medo de fazer',
+      r: 'Você acolheu e perguntou qual é o medo',
+      m: '{nome}, faz sentido: é o seu rosto, e ter cuidado com ele é uma qualidade. Quando você pensa em fazer, o que mais te preocupa?',
+      p: '“Medo” pode ser dor, exagero, arrependimento ou uma experiência ruim. Cada um pede uma resposta, então primeiro descubra qual é.',
+      n: ['“Não precisa ter medo”', 'Adivinhar o medo e já responder'],
+      o: [['Ficar artificial', 'artificial'], ['A dor ou a agulha', 'dor'], ['Inchaço ou roxo', 'roxo'], ['Escolher errado', 'escolha'], ['Já fiz e não gostei', 'jafez'], ['Uma pergunta sobre segurança', 'clinica']] },
+
+    artificial: { f: 'Tenho medo de ficar artificial',
+      r: 'Você perguntou o que a pessoa quer preservar',
+      m: '{nome}, entendo bem: você quer se olhar no espelho e continuar se reconhecendo. A Dra. Kamila precisa ouvir isso antes de planejar qualquer coisa. O que você não gostaria que mudasse no seu rosto?',
+      p: 'Dá nome ao medo com as palavras certas. Falar do que quer preservar devolve à pessoa o controle sobre o próprio rosto.',
+      n: ['“Ninguém vai perceber”', '“Fica natural, pode confiar”', 'Qualquer promessa de resultado'],
+      o: [['Disse o que quer preservar', 'preservar'], ['Posso ver resultados?', 'casos'], ['Já fiz e não gostei', 'jafez'], ['Parou de responder', 'silencio']] },
+
+    preservar: { f: 'Disse o que quer preservar',
+      r: 'Você anotou o que não deve mudar',
+      m: '{nome}, já anotei para a Dra. Kamila o que você quer preservar: {preserva}. Na consulta, ela te mostra o que vê e o que propõe, e nada é feito sem você concordar. E o que você gostaria de mudar?',
+      p: 'Primeiro o limite, depois o desejo. Com o limite respeitado, a pessoa se sente à vontade para dizer o que quer.',
+      n: ['Dizer que anotou sem anotar no Kommo', 'Sugerir um procedimento'],
+      o: [['Contou o que incomoda', 'contou'], ['Quero marcar', 'marcar'], ['Vou pensar', 'pensar']] },
+
+    dor: { f: 'Dói? Tenho medo de agulha',
+      r: 'Você acolheu e perguntou o que preocupa',
+      m: '{nome}, que bom que você me contou. Quem pode falar disso com segurança é a Dra. Kamila, e ela explica cada passo antes de começar qualquer coisa. O que mais te preocupa: a agulha, a hora do procedimento ou os dias seguintes?',
+      p: 'Não minimiza nem promete. Separar o medo em partes ajuda a pessoa a dizer qual é e dá à Dra. algo concreto para responder.',
+      n: ['“Não dói nada”', '“É só uma picadinha”', 'Explicar anestesia'],
+      o: [['Disse o que preocupa', 'clinica'], ['Quer a resposta antes de marcar', 'antes'], ['Tem alergia ou toma remédio', 'saude'], ['Quero marcar', 'marcar']] },
+
+    roxo: { f: 'Vou ficar com inchaço ou roxo?',
+      r: 'Você perguntou pelos compromissos',
+      m: '{nome}, isso muda com o procedimento e com cada pessoa, e quem te diz o que esperar no seu caso é a Dra. Kamila. Para ela já considerar a sua rotina: que compromissos você tem nas próximas semanas?',
+      p: 'Por trás da pergunta costuma haver uma data: trabalho, festa, viagem. Saber qual é ajuda mais do que um prazo inventado.',
+      n: ['“Não fica roxo”', '“Dá para trabalhar no dia seguinte”', 'Qualquer prazo de recuperação'],
+      o: [['Contou os compromissos', 'rotina'], ['Não tem nada marcado', 'convite'], ['Quer a resposta antes de marcar', 'antes'], ['Parou de responder', 'silencio']] },
+
+    escolha: { f: 'Não sei o que fazer no meu rosto',
+      r: 'Você tirou o peso da escolha',
+      m: '{nome}, você não precisa chegar sabendo o nome de nenhum procedimento. Essa parte é da Dra. Kamila; a sua é contar o que vê no espelho. O que mais te incomoda quando você se olha?',
+      p: 'O medo de escolher errado some quando a escolha técnica deixa de ser da pessoa. Contar o que vê, ela sabe.',
+      n: ['Mandar a lista de procedimentos', '“Pelo que você falou, seria um preenchimento”'],
+      o: [['Contou o que incomoda', 'contou'], ['Dá para avaliar por foto?', 'foto'], ['Tenho medo de ficar artificial', 'artificial'], ['Parou de responder', 'silencio']] },
+
+    jafez: { f: 'Já fiz e não gostei',
+      r: 'Você ouviu a frustração primeiro',
+      m: '{nome}, obrigada por confiar isso a mim. Investir e não ver o que esperava deixa qualquer pessoa mais cautelosa, e com razão. O que você gostaria que fosse diferente desta vez?',
+      p: 'A frustração precisa ser ouvida antes de a confiança voltar. A pergunta leva a conversa do que passou para o que a pessoa quer agora.',
+      n: ['“Quem fez isso em você?”', '“Aqui isso não acontece”', 'Qualquer comentário sobre o outro profissional'],
+      o: [['Disse o que quer diferente', 'entender'], ['Sente algum incômodo hoje', 'saude'], ['Tenho medo de ficar artificial', 'artificial'], ['Posso ver resultados?', 'casos']] },
+
+    saude: { f: 'Falou de sintoma, gravidez, alergia ou remédio',
+      r: 'Você levou à Dra. antes de tudo',
+      m: '{nome}, obrigada por me contar. Quem orienta sobre isso é a Dra. Kamila, e eu vou levar para ela agora. Te respondo ainda hoje. Tem mais alguma coisa que ela precise saber?',
+      p: 'Aqui a conversa deixa de ser sobre agendar. A pessoa precisa saber que alguém cuidou disso e quando terá resposta.',
+      n: ['“Pode fazer, sim” ou “não pode”', '“É normal”', 'Falar de valor ou de horário agora'],
+      al: 'Leve à Dra. Kamila antes de qualquer outra mensagem. Se a pessoa descrever algo forte ou que está piorando, ligue para a Dra. na hora.',
+      a: 'Registre no Kommo o que a pessoa contou e responda ainda hoje, com as palavras da Dra.',
+      o: [['A Dra. orientou, e a pessoa quer vir', 'convite'], ['A Dra. pediu para esperar', 'semdata']] },
+
+    foto: { f: 'Dá para avaliar por foto?',
+      r: 'Você explicou o que a foto não mostra',
+      m: '{nome}, a foto ajuda a começar, mas não mostra a pele de perto nem o rosto em movimento, e é nisso que a Dra. Kamila se baseia para planejar. O que você gostaria que ela olhasse primeiro?',
+      p: 'Explica o motivo em uma frase, sem parecer regra. A pergunta aproveita a vontade de mostrar o rosto para falar da queixa.',
+      n: ['“Pela foto, parece que você precisa de…”', 'Comentar a foto que a pessoa mandou'],
+      o: [['Contou o que incomoda', 'contou'], ['Mora longe', 'longe'], ['Quero marcar', 'marcar'], ['Vou pensar', 'pensar']] },
+
+    cirurgia: { f: 'É cirurgia?',
+      r: 'Você disse que a clínica não faz cirurgia',
+      m: '{nome}, não, a clínica não faz cirurgia. A Dra. Kamila trabalha com harmonização facial, sem cortes, e na consulta ela te diz com franqueza até onde dá para chegar assim no seu caso. O que você gostaria de mudar?',
+      p: 'A resposta vem na primeira frase. Quem tinha receio de cirurgia respira, e quem queria uma descobre logo.',
+      n: ['Responder “depende”', '“Fica igual a uma cirurgia”'],
+      o: [['Contou o que incomoda', 'contou'], ['Quero mesmo uma cirurgia', 'cirurgia2'], ['Quero marcar', 'marcar']] },
+
+    cirurgia2: { f: 'Quero mesmo uma cirurgia',
+      r: 'Você foi franca e deixou a escolha livre',
+      m: '{nome}, então prefiro te dizer com franqueza: cirurgia a gente não faz, e um cirurgião plástico é quem pode te orientar. Se quiser entender antes o que é possível sem cortes, a Dra. Kamila te recebe. O que faz mais sentido para você agora?',
+      p: 'A franqueza vale mais do que uma consulta marcada por engano. Nas conversas lidas, quem queria cirurgia não mudou de ideia.',
+      n: ['Insistir', '“Você não precisa de cirurgia”', 'Indicar um nome sem combinar com a Dra.'],
+      a: 'Se a escolha for a cirurgia, registre no Kommo “Procedimento cirúrgico”.',
+      o: [['Quer entender sem cirurgia', 'convite'], ['Prefere a cirurgia', 'recusa', 'fim']] },
+
+    mesmodia: { f: 'Dá para fazer no dia da consulta?',
+      r: 'Você explicou que a Dra. decide no dia',
+      m: '{nome}, pode acontecer, sim. Depois de te avaliar, a Dra. Kamila diz se o seu caso permite, e você decide se quer começar ali ou voltar outro dia. O que você gostaria de cuidar primeiro?',
+      p: 'Mostra que é possível sem prometer. Em uma das conversas lidas, foi isso que destravou a marcação.',
+      n: ['“Você já sai com tudo feito”', 'Prometer antes de a Dra. avaliar'],
+      o: [['Contou o que incomoda', 'contou'], ['Quanto custa o tratamento?', 'tvalor'], ['Quero marcar', 'marcar']] },
+
+    pesquisa: { f: 'Estou pesquisando profissionais',
+      r: 'Você perguntou o critério da escolha',
+      m: '{nome}, faz muito bem, é o seu rosto. Enquanto pesquisa, repare em quem vai te avaliar e se essa pessoa explica tudo antes de propor qualquer coisa. O que é mais importante para você nessa escolha?',
+      p: 'Trata a pesquisa como sinal de cuidado. O critério que a pessoa disser vira o motivo para ela vir conferir.',
+      n: ['“Você já segue a nossa página?”', '“A Dra. é a melhor de Salvador”'],
+      o: [['Disse o que pesa', 'pesa'], ['Ela é médica ou dentista?', 'credencial'], ['Posso ver resultados?', 'casos'], ['Outra clínica cobra menos', 'tmenos'], ['Parou de responder', 'silencio']] },
+
+    credencial: { f: 'Ela é médica ou dentista?',
+      r: 'Você apresentou a Dra. Kamila',
+      m: '{nome}, a Dra. Kamila é cirurgiã-dentista, com título de especialista em harmonização facial, e se dedica ao rejuvenescimento do rosto. É ela mesma quem te avalia e planeja o seu caso. O que mais você gostaria de saber sobre ela?',
+      p: 'Resposta exata, na primeira frase. Quem responde sem rodeio sobre a formação transmite segurança.',
+      n: ['Mudar de assunto', '“Ela é médica”', 'Inventar cursos ou tempo de formação'],
+      o: [['Posso ver resultados?', 'casos'], ['Disse o que pesa na escolha', 'pesa'], ['Tem uma dúvida clínica', 'clinica'], ['Quero marcar', 'marcar']] },
+
+    casos: { f: 'Posso ver resultados?',
+      r: 'Você mostrou casos autorizados',
+      m: '{nome}, posso te mostrar casos de pacientes que autorizaram a imagem. Cada rosto responde de um jeito, então eles servem como referência, e não como promessa. Olhando para eles, o que mais chama a sua atenção?',
+      p: 'A pessoa vê o trabalho sem ouvir promessa. O que ela notar nas fotos costuma ser o que quer mudar em si.',
+      n: ['“O seu vai ficar assim”', 'Foto sem autorização de imagem', 'Contar a história de outra paciente'],
+      al: 'Envie só casos com autorização de imagem e liberados pela Dra. Kamila. Se não houver um da mesma queixa, não envie outro no lugar: convide para a consulta.',
+      o: [['Contou o que incomoda', 'contou'], ['Tenho medo de ficar artificial', 'artificial'], ['Quero marcar', 'marcar'], ['Parou de responder', 'silencio']] },
+
+    onde: { f: 'Onde fica a clínica?',
+      r: 'Você deu o endereço e perguntou de onde vem',
+      m: '{nome}, ficamos no Horto Florestal, em Salvador: Rua Waldemar Falcão, 979, Edifício Horto Office. De onde você viria?',
+      p: 'O endereço sozinho encerra a conversa. A pergunta mantém o assunto vivo e mostra se a distância pesa.',
+      n: ['Mandar só o endereço', '“É pertinho”'],
+      o: [['Mora em Salvador', 'convite'], ['Mora longe', 'longe'], ['Parou de responder', 'silencio']] },
+
+    longe: { f: 'Moro longe',
+      r: 'Você perguntou quando a pessoa vem a Salvador',
+      m: '{nome}, então vamos fazer a viagem valer a pena: a gente combina a consulta com um dia em que você já venha a Salvador. Se a Dra. Kamila avaliar que é possível, dá até para começar o tratamento na mesma vinda. Quando você costuma vir?',
+      p: 'Para quem mora longe, a viagem pesa mais do que o valor. A resposta tira esse peso e usa uma vinda que já ia acontecer.',
+      n: ['Encerrar porque é longe', 'Garantir que sai com o tratamento feito'],
+      o: [['Disse quando vem', 'convite'], ['Não sabe quando vem', 'semdata'], ['Dá para avaliar por foto?', 'foto'], ['Parou de responder', 'silencio']] },
+
+    tempo: { f: 'Não tenho tempo',
+      r: 'Você perguntou pelo dia mais leve',
+      m: '{nome}, imagino a correria. A consulta tem hora marcada e cabe em uma vinda só, então a gente procura o dia que menos atrapalha a sua rotina. Que dia da semana costuma ser mais leve para você?',
+      p: 'Reconhece a rotina e pede uma resposta fácil. O dia que a pessoa disser já orienta os horários.',
+      n: ['“É rapidinho”', '“Todo mundo arruma tempo para o que quer”'],
+      o: [['Disse o melhor dia', 'convite'], ['Só mais para a frente', 'momento'], ['Parou de responder', 'silencio']] },
+
+    evento: { f: 'Tenho um evento chegando',
+      r: 'Você perguntou a data do evento',
+      m: '{nome}, que bom que você já me contou. Quem diz o que dá para fazer até lá, e o que é melhor deixar para depois, é a Dra. Kamila. Que data é essa?',
+      p: 'A data orienta tudo e cria uma urgência verdadeira, que é da pessoa, e não da clínica.',
+      n: ['“Dá tempo, sim”', 'Qualquer prazo de recuperação'],
+      o: [['Disse a data', 'rotina'], ['Ainda não tem data certa', 'convite'], ['Parou de responder', 'silencio']] },
+
+    rotina: { f: 'Contou os compromissos',
+      r: 'Você anotou as datas para a Dra.',
+      m: '{nome}, já anotei para a Dra. Kamila: {compromisso}. Ela considera isso antes de sugerir qualquer data para o tratamento. O que você gostaria de cuidar primeiro?',
+      p: 'A pessoa percebe que a agenda dela será respeitada, e a conversa volta ao que ela quer cuidar.',
+      n: ['Dizer se dá tempo ou não', 'Dizer que anotou sem anotar no Kommo'],
+      a: 'Registre a data no Kommo. Se ela estiver próxima, ofereça os primeiros horários livres da agenda.',
+      o: [['Contou o que incomoda', 'contou'], ['Quer saber se dá tempo', 'clinica'], ['Quero marcar', 'marcar']] },
+
+    paraoutra: { f: 'É para outra pessoa',
+      r: 'Você perguntou o que essa pessoa deseja',
+      m: '{nome}, que bonito esse cuidado. Na consulta, a Dra. Kamila ouve essa pessoa com calma e olha o rosto de perto, sem compromisso de tratar. O que ela costuma dizer que gostaria de mudar?',
+      p: 'Quem escreve é quem vai levar a notícia. A pergunta mostra se o desejo é mesmo da outra pessoa.',
+      n: ['Pedir foto e sugerir um procedimento', 'Tratar como se a decisão fosse de quem escreve'],
+      o: [['Contou o que a pessoa deseja', 'levar'], ['Quer fazer uma surpresa', 'levar'], ['Parou de responder', 'silencio']] },
+
+    levar: { f: 'Contou o que a pessoa deseja',
+      r: 'Você entregou a explicação para levar',
+      m2: '{nome}, para você levar a resposta pronta: é uma consulta com a própria Dra. Kamila, por R$ 300, para entender o caso antes de escolher qualquer tratamento. Quando vocês vão conversar sobre isso?',
+      m: '{nome}, para você levar a resposta pronta: é uma consulta de 1h30 com a própria Dra. Kamila, por R$ 300, para entender o caso antes de escolher qualquer tratamento. Quando vocês vão conversar sobre isso?',
+      p: 'Entrega tudo em uma mensagem que pode ser encaminhada. A pergunta combina o retorno, para a conversa não depender de alguém se lembrar.',
+      n: ['Esperar que a pessoa procure de novo', 'Deixar sem data'],
+      o: [['Disse quando vão conversar', 'retorno'], ['A pessoa já quer marcar', 'marcar'], ['Não sabe quando', 'semdata'], ['Parou de responder', 'silencio']] },
+
     valor: { f: 'Quanto custa a consulta?',
       r: 'Você passou o valor e o que está nele',
       m: '{nome}, a consulta com a Dra. Kamila é R$ 300. São 1h30 só para você: ela estuda o seu rosto de perto, ouve o que você deseja e planeja o que faz sentido para o seu caso. O que te fez procurar a Dra. agora?',
@@ -56,6 +318,7 @@
 
     valorq: { f: 'Quanto custa a consulta?',
       r: 'Você ligou o valor ao que incomoda',
+      m2: '{nome}, é por aí que a Dra. Kamila começa: ela olha {queixa} de perto, ouve o que você deseja e planeja o seu caso. O valor da consulta é R$ 300. O que você mais quer entender nesse dia?',
       m: '{nome}, você me contou sobre {queixa}, e é por aí que a Dra. Kamila começa: são 1h30 só para você, para ela olhar isso de perto, ouvir o que você deseja e planejar o seu caso. O valor da consulta é R$ 300. O que você mais quer entender nesse dia?',
       p: 'O valor chega ligado ao que a pessoa já contou. Nas conversas lidas em que o valor apareceu e a consulta foi marcada, a equipe tinha falado da queixa antes.',
       n: ['O valor sozinho, sem retomar o que a pessoa contou', 'Um procedimento, antes de a Dra. avaliar'],
@@ -357,9 +620,12 @@
   };
 
   // Ninguém recebe a mesma explicação duas vezes: se a resposta já saiu nesta conversa, vai a seguinte.
-  const JA_FOI = { valor: 'caro', valorq: 'caro', caro: 'alto', alto: 'alto2', alto2: 'livre', gratis: 'outra', pensar: 'semdata', momento: 'semdata', semdata: 'livre' };
+  const JA_FOI = { valor: 'caro', valorq: 'caro', caro: 'alto', alto: 'alto2', alto2: 'livre', gratis: 'outra', pensar: 'semdata', momento: 'semdata', semdata: 'livre', tcaro: 'tcaro2', tcaro2: 'alto2' };
+  // Assuntos em que a conversa pode chegar ao horário sem o valor da consulta ter sido dito. Até lá, o caminho passa por ele.
+  const ANTES_DO_VALOR = ['tvalor', 'tfaixa', 'tcaro', 'tcond', 'tmenos', 'medo', 'artificial', 'dor', 'roxo', 'escolha', 'jafez', 'saude', 'foto', 'cirurgia', 'mesmodia', 'pesquisa', 'credencial', 'casos', 'onde', 'longe', 'tempo', 'evento', 'paraoutra'];
+  const SEM_VALOR = { marcar: 'convite', contou: 'valorq', caro: 'tcaro', alto: 'tcaro', outra: 'tmenos' };
   // Assunto já respondido nesta conversa sai da lista de reações.
-  const UMA_VEZ = ['devolve', 'contou', 'abate', 'senao', 'antecipado', 'receio', 'lembrete', 'silqueixa', 'silvalor', 'silhora'];
+  const UMA_VEZ = ['devolve', 'antes', 'tvalor', 'texato', 'tcond', 'tmenos', 'artificial', 'dor', 'roxo', 'escolha', 'jafez', 'saude', 'foto', 'mesmodia', 'credencial', 'casos', 'longe', 'contou', 'abate', 'senao', 'antecipado', 'receio', 'lembrete', 'silqueixa', 'silvalor', 'silhora'];
   // Dados que deixam de valer ao entrar no passo: horário recusado não volta para a mensagem.
   const LIMPA = { outros: ['diaA', 'diaB', 'dia'], novos: ['diaC', 'diaD', 'dia'], momento: ['quando'], semdata: ['quando'], entender: ['entender'], clinica: ['duvida'] };
   const OFERTA = /Tenho \{diaA\} e \{diaB\}/;
@@ -367,20 +633,37 @@
   const ultimo = (tr, ks) => tr.map(p => ks.includes(p.k)).lastIndexOf(true);
   // horário já escolhido e ainda de pé
   const escolhido = tr => { const i = ultimo(tr, ['fecha']); return i >= 0 && i > ultimo(tr, ['outros', 'momento', 'semdata']); };
+  const disse = (tr, re) => tr.some(p => re.test(p.m));
+  const faltaValor = (tr, k) => !disse(tr, /R\$/) && (tr.length ? tr.some(p => ANTES_DO_VALOR.includes(p.k)) : k === 'clinica');
   function destino(tr, k) {
+    if (faltaValor(tr, k)) k = SEM_VALOR[k] || k;
+    else if (k === 'convite') k = 'marcar';
+    if (k === 'alto' && tr.some(p => p.k === 'tcaro2')) k = 'alto2';
     if (k === 'marcar' && escolhido(tr)) k = 'fecha';
     const vistos = new Set();
     while (JA_FOI[k] && tr.some(p => p.k === k) && !vistos.has(k)) { vistos.add(k); k = JA_FOI[k]; }
     return k;
   }
+  // pergunta que a pessoa já ouviu nesta conversa: entra outra no lugar
+  const TROCA = [
+    [/[^.!?:]*(mudar|cuidar|olhasse)( primeiro)?\?$/, [' O que mais você gostaria de saber antes de marcar?', ' Que outra dúvida eu posso esclarecer para você?']],
+    [/[^.!?:]*ter claro ao sair de lá\?$/, [' O que faria essa consulta valer a pena para você?']]
+  ];
+  function semRepetir(tr, m) {
+    for (const [re, outras] of TROCA) if (re.test(m) && disse(tr, re)) { const o = outras.find(x => !tr.some(p => p.m.endsWith(x))); if (o) return m.replace(re, o); }
+    return m;
+  }
   // a mensagem certa para este ponto da conversa, sem repetir o que já foi dito
   function mensagem(tr, k) {
     const n = NOS[k]; if (!n.m) return '';
-    let m = n.m3 && (k === 'fecha' ? escolhido(tr) : tr.some(p => p.k === k)) ? n.m3 : n.m2 && tr.some(p => /1h30/.test(p.m)) ? n.m2 : n.m;
+    let m = n.m3 && (k === 'fecha' ? escolhido(tr) : tr.some(p => p.k === k)) ? n.m3 : n.m2 && (disse(tr, /1h30/) || (disse(tr, /R\$/) && /R\$/.test(n.m))) ? n.m2 : n.m;
     if (OFERTA.test(m)) {
+      if (faltaValor(tr, k) && !/R\$/.test(m)) m = m.replace('Tenho {diaA}', 'O valor da consulta é R$ 300. Tenho {diaA}');
       if (escolhido(tr)) m = m.replace(/Tenho \{diaA\}.*$/, 'O que falta para a gente confirmar {dia}?');
       else if (tr.slice(ultimo(tr, ['outros']) + 1).some(p => /\{diaA\}/.test(p.m))) m = m.replace('Tenho {diaA}', 'Ainda tenho {diaA}');
     }
+    if (k === 'novos' && faltaValor(tr, k)) m = m.replace('{diaD}.', '{diaD}. O valor da consulta é R$ 300.');
+    m = semRepetir(tr, m);
     return m.replace(/R\$ /g, 'R$\u00a0');
   }
   function reacoes(tr) {

@@ -2,13 +2,13 @@
 // Mesmo formato da resposta do "Pergunte à IA": conduta, abordagens (nome, base, mensagem), recomendada, porque, nao_diga, proximo_passo.
 // [Nome] vira o primeiro nome da paciente quando há uma paciente no contexto. [dia A], [dia B] e [hora] são horários livres reais do Faccia.
 // Base: regras do manual (valor por mensagem só depois de explicar a consulta, em faixa variável, palavra final da Dra. Kamila; consulta de R$ 300 paga antes, que entra no tratamento completo e não abate de procedimento avulso (Carlos, 04/12), sem "taxa"; desconto a equipe passa sozinha: 8% à vista ou até 12x no cartão, nunca "vou ver com a doutora" (Carlos, 01/12)),
-// Fala sobre a consulta de R$ 300 tem uma resposta só, no Caminho até a consulta (arvore-textos.js, 23/12): arvore = passo de lá;
-// so_consulta = os textos ficam só lá, e aqui restam a conduta e os limites que a IA usa; os_dois = pode ser a consulta ou o tratamento.
+// Cada fala de quem ainda não veio tem uma resposta só, no Caminho até a consulta (arvore-textos.js, 23/12): arvore = passo de lá.
+// so_consulta = os textos ficam só lá, e aqui restam a conduta e os limites que a IA usa; sem ele, os textos daqui servem à lista da Deise.
 // arquivo 03-objecoes-respostas-kf (29/11) e as referências do Pergunte à IA. Textos revisados com a Humanizer.
 window.OBJECOES = [
   // ---------- Valor ----------
   {
-    id: 'preco', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Quanto custa?', titulo_lista: 'Quanto custa o tratamento?', arvore: 'valor', os_dois: true,
+    id: 'preco', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Quanto custa?', titulo_lista: 'Quanto custa o tratamento?', arvore: 'qualvalor',
     falas: ['quanto custa', 'quanto fica', 'qual o valor', 'qual valor', 'preco', 'preço', 'quanto e o', 'quanto é o', 'valor do', 'valor aproximado', 'media de valor', 'média de valor'],
     conduta: 'O valor vai por mensagem, em três passos. Primeiro explique com clareza tudo o que a consulta com a Dra. Kamila entrega. Depois passe uma faixa de investimento, dizendo que ela varia muito de um rosto para outro. Por fim, deixe claro que só a Dra. Kamila dá a palavra final. A ideia é que a própria paciente conclua que sem a consulta não adianta.',
     abordagens: [
@@ -22,7 +22,7 @@ window.OBJECOES = [
     proximo_passo: 'Use só as faixas aprovadas pelo Carlos. Registre no Kommo o que a pessoa respondeu em cada passo.',
   },
   {
-    id: 'caro', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Achei caro', titulo_lista: 'Achei o tratamento caro', arvore: 'caro', os_dois: true,
+    id: 'caro', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Achei caro', titulo_lista: 'Achei o tratamento caro', arvore: 'qualcaro',
     falas: ['caro', 'orcamento', 'orçamento', 'sem dinheiro', 'nao tenho condic', 'não tenho condic', 'apertad', 'puxado'],
     conduta: 'Descubra se o que pesa é o momento ou o valor. Se for o valor, passe você mesma as condições do tratamento: 8% à vista ou até 12x no cartão. A consulta não tem desconto. Se for o momento, combine uma data.',
     abordagens: [
@@ -64,7 +64,7 @@ window.OBJECOES = [
     proximo_passo: 'Promessa antiga de abatimento, feita antes de 19/11, é honrada. Nesse caso avise a Dra. Kamila.',
   },
   {
-    id: 'promocao', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Tem desconto ou promoção?',
+    id: 'promocao', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Tem desconto ou promoção?', arvore: 'tcond',
     falas: ['desconto', 'promocao', 'promoção', 'black friday', 'condicao especial', 'condição especial'],
     conduta: 'O plano não entra em campanha, mas existem condições, e você mesma passa: 8% à vista ou até 12x no cartão. Depois volte para o que a pessoa quer cuidar.',
     abordagens: [
@@ -148,7 +148,7 @@ window.OBJECOES = [
 
   // ---------- Agenda e distância ----------
   {
-    id: 'longe', tema: 'Agenda e distância', quem: 'Renata e Deise', titulo: 'Moro longe',
+    id: 'longe', tema: 'Agenda e distância', quem: 'Renata e Deise', titulo: 'Moro longe', arvore: 'longe',
     falas: ['longe', 'outra cidade', 'interior', 'distancia', 'distância', 'nao moro em salvador', 'não moro em salvador', 'viagem', 'estacionamento', 'onde fica'],
     conduta: 'Mostre que tudo pode ser resolvido numa ida só e pergunte quando a pessoa costuma vir.',
     abordagens: [
@@ -162,7 +162,7 @@ window.OBJECOES = [
     proximo_passo: 'Se a pessoa for de outra cidade, registre no Kommo quando a pessoa costuma vir.',
   },
   {
-    id: 'tempo', tema: 'Agenda e distância', quem: 'Renata e Deise', titulo: 'Não tenho tempo',
+    id: 'tempo', tema: 'Agenda e distância', quem: 'Renata e Deise', titulo: 'Não tenho tempo', arvore: 'tempo',
     falas: ['sem tempo', 'nao tenho tempo', 'não tenho tempo', 'correria', 'corrido', 'trabalho muito', 'agenda cheia'],
     conduta: 'Mostre que é uma ida só e pergunte qual dia costuma ser mais tranquilo.',
     abordagens: [
@@ -177,7 +177,7 @@ window.OBJECOES = [
 
   // ---------- Medo e resultado ----------
   {
-    id: 'artificial', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Medo de ficar artificial',
+    id: 'artificial', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Medo de ficar artificial', arvore: 'artificial',
     falas: ['artificial', 'exagerad', 'de feita', 'natural', 'deformad', 'outra pessoa', 'outra coisa', 'virar'],
     conduta: 'Dê nome ao medo, pergunte o que a pessoa quer preservar e mande casos reais da mesma queixa.',
     conduta_ia: 'Dê nome ao medo e pergunte o que a pessoa quer preservar. Leve para a consulta, onde a Dra. avalia o rosto da pessoa.',
@@ -192,7 +192,7 @@ window.OBJECOES = [
     proximo_passo: 'Mande só casos de pacientes que autorizaram a imagem (CFO 196/2019 e LGPD).',
   },
   {
-    id: 'dor', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Dói? Tenho medo de agulha',
+    id: 'dor', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Dói? Tenho medo de agulha', arvore: 'dor',
     falas: ['doi', 'dói', 'agulha', 'medo de dor', 'anestesia'],
     conduta: 'Acolha o medo sem explicar técnica. Detalhes de anestesia são da Dra.',
     abordagens: [
@@ -206,7 +206,7 @@ window.OBJECOES = [
     proximo_passo: 'Registre o medo no Kommo para a Dra. saber antes da consulta.',
   },
   {
-    id: 'roxo', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Fica roxo? Posso trabalhar?',
+    id: 'roxo', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Fica roxo? Posso trabalhar?', arvore: 'roxo',
     falas: ['roxo', 'hematoma', 'trabalhar no dia', 'evento', 'casamento', 'recuperacao', 'recuperação'],
     conduta: 'Não dê prazo de recuperação. Pergunte da rotina da pessoa para escolher bem a data da consulta.',
     abordagens: [
@@ -219,7 +219,7 @@ window.OBJECOES = [
     proximo_passo: 'Se a pessoa citar uma data importante, como casamento ou viagem, registre no Kommo.',
   },
   {
-    id: 'ja-fez', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Já fiz e não gostei',
+    id: 'ja-fez', tema: 'Medo e resultado', quem: 'Renata e Deise', titulo: 'Já fiz e não gostei', arvore: 'jafez',
     falas: ['nao gostei', 'não gostei', 'ja fiz', 'já fiz', 'outro lugar', 'deu errado', 'ficou ruim', 'frustr'],
     conduta: 'Ouça a frustração antes de falar da clínica. Não comente o trabalho de outro profissional.',
     abordagens: [
@@ -234,7 +234,7 @@ window.OBJECOES = [
 
   // ---------- Comparação e confiança ----------
   {
-    id: 'outra-clinica', tema: 'Comparação e confiança', quem: 'Renata e Deise', titulo: 'Outra clínica cobra menos',
+    id: 'outra-clinica', tema: 'Comparação e confiança', quem: 'Renata e Deise', titulo: 'Outra clínica cobra menos', arvore: 'tmenos',
     falas: ['outra clinica', 'outra clínica', 'pesquisando', 'mais barato', 'outra profissional', 'outro profissional', 'me indicou', 'cobra menos', 'comparando'],
     conduta: 'Não fale do outro lugar. Pergunte o que é mais importante para a pessoa na escolha e mande relatos ligados a isso.',
     conduta_ia: 'Não fale do outro lugar. Pergunte o que é mais importante para a pessoa na escolha e leve a conversa para a consulta.',
@@ -249,7 +249,7 @@ window.OBJECOES = [
     proximo_passo: 'Depois da resposta, mande um depoimento ou caso ligado ao critério que a pessoa disse.',
   },
   {
-    id: 'credencial', tema: 'Comparação e confiança', quem: 'Renata', titulo: 'Ela é médica ou dentista?',
+    id: 'credencial', tema: 'Comparação e confiança', quem: 'Renata', titulo: 'Ela é médica ou dentista?', arvore: 'credencial',
     falas: ['medica', 'médica', 'dentista', 'formou', 'formacao', 'formação', 'especialista', 'crm', 'cro'],
     conduta: 'Responda com a credencial real e apresente a Dra. por ela. Quem fala bem da Dra. é a equipe, nunca ela mesma.',
     abordagens: [
@@ -262,7 +262,7 @@ window.OBJECOES = [
     proximo_passo: 'O texto oficial das credenciais ainda depende da aprovação da Dra. Kamila. Até lá, use só o que está acima.',
   },
   {
-    id: 'foto', tema: 'Comparação e confiança', quem: 'Renata', titulo: 'Dá para avaliar por foto?',
+    id: 'foto', tema: 'Comparação e confiança', quem: 'Renata', titulo: 'Dá para avaliar por foto?', arvore: 'foto',
     falas: ['foto', 'sem consulta', 'por video', 'por vídeo', 'online', 'direto o procedimento'],
     conduta: 'A Dra. precisa ver o rosto de perto. Não sugira procedimento pela foto.',
     abordagens: [
