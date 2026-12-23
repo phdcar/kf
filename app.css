@@ -566,28 +566,42 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 .hist-sub{margin:0 0 10px;font-size:14px;color:var(--soft)}
 .hist-a{margin:0 0 12px}
 /* com quem a paciente está hoje, e a troca (23/12): uma linha, o botão de troca no mesmo padrão do cartão */
-.hist-com{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 14px;font-size:15px;color:var(--soft)}
-.hist-com>span{min-width:0}
-.hc-t{display:grid;gap:3px;min-width:0}
-.hc-t small{font-size:13px;line-height:1.35;color:var(--soft)}
+/* quem está com a paciente (Carlos, 23/12): cartão com a flor e a cor de cada uma; as setinhas moram nele */
+[data-resp]{--resp:light-dark(#6e6e76,#9b9ba4)}
+[data-resp=renata]{--resp:light-dark(#a02c6d,#f29ac6)}
+[data-resp=deise]{--resp:light-dark(#0f6b78,#6fcbd8)}
+[data-resp=isis]{--resp:light-dark(#2b5cb0,#8fb8ff)}
+.hist-com{position:relative;display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px;border-radius:18px;background:color-mix(in srgb,var(--resp) 9%,var(--elev));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--resp) 22%,transparent)}
+.flor{width:48px;height:48px;flex:none;fill:var(--resp)}
+.flor text{fill:light-dark(#fff,#17171a);font:600 21px Inter,system-ui,sans-serif;text-anchor:middle}
+[data-resp=""]>.flor path{fill:none;stroke:var(--resp);stroke-width:1.5;stroke-dasharray:3 3}
+.hc-t{display:grid;gap:2px;min-width:0;flex:1}
+.hc-t strong{font:600 20px/1.2 Inter,system-ui,sans-serif;color:var(--resp)}
+[data-resp=""] .hc-t strong{font-size:16px;color:var(--ink)}
+.hc-t small{font-size:13px;line-height:1.35;color:color-mix(in srgb,var(--soft) 80%,var(--ink))}
+.hist-com.abre>.flor{animation:flor-abre .6s cubic-bezier(.2,.9,.25,1.15) both}
+@keyframes flor-abre{from{opacity:0;transform:scale(.4) rotate(-70deg)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.hist-com.abre>.flor{animation:none}}
 .hist-com>.q-transf{flex:none;margin-left:auto;gap:6px;padding:0 12px 0 10px;min-height:38px;border:1.5px solid color-mix(in srgb,var(--brown) 35%,transparent);border-radius:999px;background:var(--card,transparent);color:var(--brown);font:600 14px Inter,sans-serif;cursor:pointer}
-.pac-wrap{position:relative;flex:none}
-.pac-t{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--brown) 35%,transparent);background:var(--card,transparent);color:var(--brown);cursor:pointer;padding:0}
+.pac-wrap{flex:none}
+.pac-t{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--brown) 35%,transparent);background:var(--card,transparent);color:var(--brown);cursor:pointer;padding:0}
 .pac-t svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pac-t:focus-visible{outline:2px solid var(--lil);outline-offset:3px}
-.pac-pop{position:absolute;right:0;top:calc(100% + 10px);z-index:5;display:grid;gap:6px;width:232px;padding:12px;border-radius:18px;background:var(--elev);box-shadow:0 12px 32px rgba(0,0,0,.18),0 0 0 1px color-mix(in srgb,var(--brown) 12%,transparent)}
+.pac-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:5;display:grid;gap:6px;width:232px;padding:12px;border-radius:18px;background:var(--elev);box-shadow:0 12px 32px rgba(0,0,0,.18),0 0 0 1px color-mix(in srgb,var(--brown) 12%,transparent)}
 /* segurar no iPhone: sem isto o toque longo seleciona o texto e cancela o gesto (Carlos, 23/12) */
 .pac-wrap{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .pac-n{touch-action:none}
 /* enquanto alguém segura qualquer botão, nenhum texto da página pode ser selecionado */
 :root:has(.segurando,.solte) body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.pac-pop>p{margin:0 4px 2px;font:600 12px Inter,sans-serif;letter-spacing:.02em;color:var(--soft)}
-.pac-pop>small{margin:4px 4px 0;font-size:12px;color:var(--soft)}
-.pac-n{position:relative;overflow:hidden;isolation:isolate;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--brown) 18%,transparent);background:transparent;color:var(--brown);font:600 15px Inter,sans-serif;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,.7,.2,1)}
-.pac-n .seg-f{position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--lil) 30%,transparent);transform:scaleX(0);transform-origin:left center;pointer-events:none}
+.pac-pop>p{margin:0 4px 2px;font:600 13px Inter,sans-serif;letter-spacing:.02em;color:var(--soft)}
+.pac-pop>small{margin:4px 4px 0;font-size:13px;line-height:1.35;color:var(--soft)}
+.pac-n{position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px 0 10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--brown) 18%,transparent);background:transparent;color:var(--brown);font:600 15px Inter,sans-serif;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,.7,.2,1)}
+.pac-n .flor{width:32px;height:32px}
+.pac-n .pac-at{margin-left:auto;font-weight:500;font-size:13px;color:color-mix(in srgb,var(--soft) 80%,var(--ink))}
+.pac-n .seg-f{position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--resp) 26%,transparent);transform:scaleX(0);transform-origin:left center;pointer-events:none}
 .pac-n.segurando{transform:scale(.985)}
 .pac-n.confirmado{transform:scale(.94);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
-.pac-n:disabled{opacity:.4;cursor:default}
+.pac-n:disabled{border-color:transparent;background:color-mix(in srgb,var(--resp) 9%,transparent);cursor:default}
 .pac-n:focus-visible{outline:2px solid var(--lil);outline-offset:2px}
 .hist-com>.q-transf svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mandarf .copy.segurar{color:#fff}
