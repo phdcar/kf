@@ -319,6 +319,9 @@ const DONO_FUNIL = (nome: string) => /qualifica|resgate/i.test(nome) ? 'renata' 
 const FILA_LEADS = ['renata', 'isis'];
 const e_meu = (t: any, eu: any) => eu.papel === 'dono' || t.dono === eu.id || (FILA_LEADS.includes(t.dono) && FILA_LEADS.includes(eu.id));
 
+// Transferência manual de paciente (23/12): a escolha da equipe vale sobre o dono do Kommo. Chave: 'L'+lead ou 'N'+nome.
+const chaveNome = (x: string) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+async function donosManuais(): Promise<Record<string, any>> { return ((await rpc('tarefas_srv_donos', {}).catch(() => null)) as any) || {}; }
 async function pendencias() {
   const agora = Date.now();
   const tasks: any[] = [];
@@ -889,16 +892,21 @@ Deno.serve(async (req: Request) => {
       const [ag, pe, si] = await Promise.allSettled([comCache('faccia-agenda-v3', TTL, agenda), comCache('kommo-pend-v3', TTL, pendencias), comCache('kommo-sinais-v1', TTL_SINAIS, sinais)]);
       const base: any = await baseAtual().catch(() => null);  // sem base pronta, a página segue sem ícone
       const out: any = {};
+      // Transferência manual (23/12): vale sobre o dono do Kommo, lida a cada resposta (fora do cache)
+      const donos = await donosManuais();
+      const comDono = (x: any, k: string | null) => { const m = k ? donos[k] : null; return m ? { ...x, dono: m.para, transferida: { de: m.de, quem: m.quem, porque: m.porque, em: m.em } } : { ...x, transferida: null }; };
+      const chaveSin = (x: any) => x.id ? 'L' + x.id : 'N' + chaveNome(x.nome);
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
       if (pe.status === 'fulfilled') {
         const v = pe.value as any;
-        out.pendencias = { ...v, itens: v.itens.filter((t: any) => e_meu(t, eu)).map((t: any) => ({ ...t, tp: marcarTipo(t, base) })) };
+        out.pendencias = { ...v, itens: v.itens.map((t: any) => comDono(t, t.lead ? 'L' + t.lead.id : null)).filter((t: any) => e_meu(t, eu)).map((t: any) => ({ ...t, tp: marcarTipo(t, base) })) };
       } else out.pendenciasErro = 'Não consegui ler as pendências do Kommo agora.';
       if (si.status === 'fulfilled') {
         const v = si.value as any, meu = (t: any) => e_meu(t, eu);
+        const aplicaDono = (arr: any[]) => (arr || []).map((x: any) => comDono(x, chaveSin(x)));
         // tipo e nível de cada paciente da lista de espera (mesmo critério do card de pendência)
         const comTipo = (arr: any[]) => (arr || []).filter(meu).map((x: any) => ({ ...x, tp: marcarTipo({ lead: { nome: x.nome }, origem: x.origem }, base) }));
-        out.sinais = { semRetorno: comTipo(v.semRetorno), aguardando: comTipo(v.aguardando), semPasso: comTipo(v.semPasso), feitos: v.idade ? 0 : Number(v.feitos) || 0, em: v.em };
+        out.sinais = { semRetorno: comTipo(aplicaDono(v.semRetorno)), aguardando: comTipo(aplicaDono(v.aguardando)), semPasso: comTipo(v.semPasso), feitos: v.idade ? 0 : Number(v.feitos) || 0, em: v.em };
       } else console.error('kf-tarefas sinais', String((si.reason as Error)?.message || si.reason));
       return json(out);
     }

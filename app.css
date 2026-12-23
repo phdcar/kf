@@ -568,7 +568,14 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 /* com quem a paciente está hoje, e a troca (23/12): uma linha, o botão de troca no mesmo padrão do cartão */
 .hist-com{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:15px;color:var(--soft)}
 .hist-com>span{min-width:0}
-.hist-com>.q-transf{margin-left:auto;gap:6px;padding:0 8px 0 6px;min-height:40px;border:0;background:none;color:var(--brown);font:600 15px Inter,sans-serif;cursor:pointer}
+.hist-com{align-items:flex-start}
+.hc-t{display:grid;gap:3px;min-width:0}
+.hc-t small{font-size:13px;line-height:1.35;color:var(--soft)}
+.hist-com>.q-transf{flex:none;margin-left:auto;gap:6px;padding:0 12px 0 10px;min-height:38px;border:1.5px solid color-mix(in srgb,var(--brown) 35%,transparent);border-radius:999px;background:var(--card,transparent);color:var(--brown);font:600 14px Inter,sans-serif;cursor:pointer}
+.transf-p{margin:4px 0 16px;display:grid;gap:10px}
+.transf-p .nota-f{margin:0}
+.transf-p .copy.segurar{background:var(--lil);color:#fff;border:0;min-width:0}
+.transf-p .copy.segurar:disabled{opacity:.45}
 .hist-com>.q-transf svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mandarf .copy.segurar{color:#fff}
 .mandarf .copy.segurar:disabled{opacity:.45}

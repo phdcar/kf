@@ -387,19 +387,63 @@ function abrirKommo(nome) {
 
 // ---------- histórico por paciente (item 4): o que foi feito, adiado, desfeito e mudado, por quem e por quê ----------
 let histCtl = 0, histAtual = null;
+// ---------- transferir de qualquer ficha (Carlos, 23/12): com quem está hoje, para quem vai, motivo de um toque ----------
+// Vale também sem tarefa no plano do dia (Esperando, pendências do Kommo). Se houver tarefa hoje, a troca segue pela gaveta.
+const MOTIVOS_TRANSF = ['Pediu outra colega', 'É recorrência ou retorno', 'É lead novo', 'Assunto de agenda ou pagamento', 'Quer orçamento ou procedimento'];
+let pacAberto = false, pacPara = null, pacPorque = '';
+const chaveNome = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function itemDaFicha(lead, n) {
+  if (!F) return null;
+  const todos = [...(F.sinais?.aguardando || []), ...(F.sinais?.semRetorno || []), ...(F.pendencias?.itens || []).filter(t => t.lead).map(t => ({ ...t, id: t.lead.id, nome: t.lead.nome }))];
+  const k = chaveNome(n);
+  return todos.find(x => lead ? String(x.id) === String(lead) : chaveNome(x.nome) === k) || null;
+}
+function renderHistT() {
+  const el = $('histT'); if (!el || !histAtual || !D) return;
+  const { lead, n } = histAtual;
+  const tt = tarefaDeHoje(lead, n), it = tt ? null : itemDaFicha(lead, n);
+  const dono = tt ? tt[1].id : (it?.dono || null);
+  const troca = tt ? (tt[0].recebida ? { de: tt[0].recebida.de, quem: tt[0].recebida.quem, porque: tt[0].recebida.porque } : null) : (it?.transferida || null);
+  const ds = EQUIPE.filter(x => x !== dono);
+  const pode = (D.eu.papel === 'dono' || D.eu.papel === 'equipe') && ds.length > 0;
+  const para = pacPara && ds.includes(pacPara) ? pacPara : ds[0];
+  pacPara = para;
+  const quem = troca ? `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, ` : ''}transferida por ${esc(troca.quem)}: ${esc(troca.porque)}</small>` : '';
+  let h = `<div class="hist-com"><div class="hc-t"><span>${dono ? `Com a ${esc(QUEM[dono] || dono)}` : 'Fora das listas de hoje'}</span>${quem}</div>${pode && !pacAberto ? `<button type="button" class="q-transf" data-a="${tt ? 'ficha-transf' : 'pac-abrir'}"${tt ? ` data-id="${tt[0].id}"` : ''} aria-label="Transferir a paciente para outra colega">${TROCA}<span>Transferir</span></button>` : ''}</div>`;
+  if (pode && pacAberto && !tt) {
+    h += `<div class="transf-p"><p class="nota-f">Para quem?</p><div class="rapidos">${ds.map(x => `<button type="button" class="mq${para === x ? ' on' : ''}" data-pacpara="${x}">${esc(QUEM[x])}</button>`).join('')}</div><p class="nota-f">Por quê?</p><div class="rapidos">${MOTIVOS_TRANSF.map(m => `<button type="button" class="mq${pacPorque === m ? ' on' : ''}" data-pacmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy segurar" type="button" data-seg="pac"${pacPorque ? '' : ' disabled'}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Transferir para a ${esc(QUEM[para])}</span></button><button class="link" type="button" data-a="pac-cancelar">Cancelar</button></div><p class="nota-f">Sai da lista de quem tem hoje e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o motivo. O Kommo e a agenda do Faccia não mudam.</p></div>`;
+  }
+  el.innerHTML = h;
+  if (pode && pacAberto && !tt && pacPorque) ligarSegurar(el.querySelector('[data-seg="pac"]'), confirmarPac, () => toast('Segure um pouco para transferir.'));
+}
+async function confirmarPac() {
+  if (!histAtual || !pacPara || !pacPorque) return;
+  const { lead, n } = histAtual, para = pacPara, porque = pacPorque;
+  const dono = itemDaFicha(lead, n)?.dono || null;
+  ocupado++;
+  try { await rpc('transferir_paciente', { p_chave: chave, p_lead: lead ? String(lead) : null, p_chave_nome: chaveNome(n), p_para: para, p_de: dono, p_porque: porque }); }
+  catch (e) {
+    toast(e.negado ? 'Este link não vale mais.' : e.code === 'PGRST202' ? 'A transferência ainda não foi liberada no banco.' : /já está/.test(e.message) ? `Já está com a ${QUEM[para]}.` : 'Não transferiu: confira a internet e toque de novo.');
+    return;
+  } finally { ocupado--; }
+  pacAberto = false; pacPorque = ''; pacPara = null;
+  toast(`Transferida para a ${QUEM[para]}. Ela vê de quem veio e o porquê.`);
+  renderHistT();
+  carregarFontes().then(() => { renderHistT(); redesenhar(); }).catch(() => {});
+}
 const algumaFolha = semQd => !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden || !$('gav').hidden || (!semQd && !$('qd').hidden);
 // o véu só apaga quando nenhuma folha fica aberta (a do quadro costuma ficar por baixo da gaveta, da ficha e da IA)
 const veuFora = () => { if (!quadro) $('veu').classList.remove('on'); };
 function abrirHist(lead, n, auto, esp) {
   histAtual = { lead, n };
+  pacAberto = false; pacPara = null; pacPorque = '';
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
   $('hh').textContent = n || 'Histórico';
   const espL = esp ? (() => { const m = minDesde(esp), j = esp.situacao?.janela; const txtJ = j ? (j.aberta ? `Restam ${fmtRestam(j.restaMin)} para responder` : 'Janela de 24 h fechada · use o modelo') : ''; return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>${j ? `<p class="jan-l ${j.aberta ? (j.restaMin <= 120 ? 'jan-urg' : 'jan-a') : 'jan-f'}">${txtJ}</p>` : ''}`; })() : '';
   // Transferir (Carlos, 23/12): a ficha mostra com quem está a paciente hoje e, de lá, leva à troca de lista
-  const tt = tarefaDeHoje(lead, n);
-  const transf = tt ? `<div class="hist-com"><span>Hoje, com a ${esc(QUEM[tt[1].id] || tt[1].nome)}</span>${podeMandar(tt[0], tt[1]) ? `<button type="button" class="q-transf" data-a="ficha-transf" data-id="${tt[0].id}" aria-label="Transferir a paciente para outra colega">${TROCA}<span>Transferir</span></button>` : ''}</div>` : '';
-  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p>${transf}<section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
+  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div id="histT"></div><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   ligarSegurarTodos();
+  renderHistT();
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
   abrirGanchos(n, auto, esp);
@@ -1039,7 +1083,7 @@ const consultaFutura = x => { const agora = Date.now(); return (F?.agenda?.itens
 const agendadaNoKommo = x => { const e = String(x.etapa || ''); return /agendad/i.test(e) && !/n[aã]o\s+agendad/i.test(e); };
 const esperaDeVerdade = x => !agendadaNoKommo(x) && !consultaFutura(x);
 // Fila de leads: Renata e Isis veem os leads que entram nas duas listas (regra do Carlos, 17/12).
-const minhaFila = (t, p) => p.papel === 'dono' || t.dono === p.id || (LEADS.includes(t.dono) && LEADS.includes(p.id));
+const minhaFila = (t, p) => p.papel === 'dono' || t.dono === p.id || (!t.transferida && LEADS.includes(t.dono) && LEADS.includes(p.id));
 const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); if (k === 'aguardando' || k === 'semRetorno') it = it.filter(esperaDeVerdade); return p.papel === 'dono' ? it : it.filter(t => minhaFila(t, p)); };
 const linkLead = x => x.id ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome);
 // ---------- responder agora (Carlos, 10/12: "entrou lead, tem que estar vivo") ----------
@@ -2081,6 +2125,10 @@ function ditar(btn) {
 // ---------- cliques ----------
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
+  const pp = e.target.closest('[data-pacpara]'); if (pp) { pacPara = pp.dataset.pacpara; renderHistT(); return; }
+  const pm = e.target.closest('[data-pacmot]'); if (pm) { pacPorque = pm.dataset.pacmot; renderHistT(); return; }
+  if (a === 'pac-abrir') { pacAberto = true; pacPorque = ''; pacPara = null; renderHistT(); return; }
+  if (a === 'pac-cancelar') { pacAberto = false; pacPorque = ''; renderHistT(); return; }
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn, !!hb.dataset.esp, hb.dataset.esp ? acharEsp(hb.dataset.esp) : null); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
   if (a === 'ficha-transf') { // Transferir a partir da ficha: a troca abre na gaveta, por cima da lista (Carlos, 23/12)
