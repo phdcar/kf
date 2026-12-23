@@ -1,0 +1,63 @@
+// Caminho até a consulta: percorre todas as conversas possíveis e confere se a equipe repete ou contradiz o que já disse.
+// Uso: node --test tests/
+const { test } = require('node:test');
+const assert = require('node:assert');
+const { CAMPOS, INICIO, NOS, anda, reacoes, camposDe } = require('../arvore-textos.js');
+
+const inicios = INICIO.flatMap(g => g[1]);
+const mensagens = Object.entries(NOS).flatMap(([k, n]) => [n.m, n.m2, n.m3].filter(Boolean).map(m => [k, m]));
+
+// passeio por todos os caminhos de até 6 passos
+function percorre(ver, fundo = 6) {
+  const vai = tr => { ver(tr); if (tr.length < fundo) for (const [f, k] of reacoes(tr)) if (k !== 'inicio') vai(anda(tr, {}, k, f).tr); };
+  for (const [f, k] of inicios) vai(anda([], {}, k, f).tr);
+}
+
+test('todo passo leva a um passo que existe e todos são alcançados', () => {
+  const vistos = new Set();
+  for (const [k, n] of Object.entries(NOS)) { assert.ok(n.r, `${k} sem o resumo do degrau`); for (const o of n.o) assert.ok(NOS[o[1]] || o[1] === 'inicio', `${k} -> ${o[1]}`); }
+  percorre(tr => vistos.add(tr[tr.length - 1].k));
+  assert.deepStrictEqual(Object.keys(NOS).filter(k => !vistos.has(k)), []);
+});
+
+test('cada mensagem tem no máximo uma pergunta, tamanho de WhatsApp e só termos permitidos', () => {
+  for (const [k, m] of mensagens) {
+    assert.ok((m.match(/\?/g) || []).length <= 1, `${k}: mais de uma pergunta`);
+    assert.ok(m.length <= 330, `${k}: ${m.length} caracteres`);
+    assert.ok(!/\btaxa\b|cr[ée]dito|desconto|promoç|—|\bquerida\b|bem-vinda|\bgarant/i.test(m), `${k}: termo proibido`);
+    for (const c of camposDe(m)) assert.ok(CAMPOS[c], `${k}: campo ${c}`);
+  }
+});
+
+test('a duração e o valor da consulta não são repetidos na mesma conversa', () => {
+  percorre(tr => {
+    const c = tr.map(p => p.k).join(' > ');
+    assert.ok(tr.filter(p => /1h30/.test(p.m)).length <= 1, `1h30 repetido: ${c}`);
+    assert.ok(tr.filter(p => p.k !== 'fecha' && /R\$/.test(p.m)).length <= 1, `valor repetido: ${c}`);
+  });
+});
+
+test('horário escolhido não volta a ser oferecido', () => {
+  percorre(tr => {
+    const i = tr.map(p => p.k).lastIndexOf('fecha'), depois = tr.slice(i + 1);
+    if (i < 0 || depois.some(p => ['outros', 'momento', 'semdata'].includes(p.k))) return;
+    for (const p of depois) assert.ok(!/\{diaA\}/.test(p.m), tr.map(x => x.k).join(' > '));
+  });
+});
+
+test('depois de 24 horas não há mensagem livre para copiar', () => {
+  assert.ok(!NOS.modelo.m && !NOS.pausa.m);
+  assert.ok(!NOS.modelo.o.some(o => o[1] === 'livre'));
+});
+
+test('a mesma mensagem só se repete quando a pergunta mudou de assunto', () => {
+  const rep = new Map();
+  percorre(tr => { const p = tr[tr.length - 1]; if (p.m && tr.slice(0, -1).some(x => x.m === p.m)) rep.set(p.k, (rep.get(p.k) || 0) + 1); }, 6);
+  assert.deepStrictEqual([...rep.keys()].filter(k => !['outros', 'novos', 'procura', 'retorno', 'fecha', 'marcar'].includes(k)), []);
+});
+
+test('toda conversa tem saída: nenhum passo fica sem reação antes do fim', () => {
+  let n = 0;
+  percorre(tr => { n++; const k = tr[tr.length - 1].k; assert.ok(reacoes(tr).length || ['confirmado', 'recusa'].includes(k), tr.map(x => x.k).join(' > ')); });
+  assert.ok(n > 10000, `só ${n} conversas percorridas`);
+});
