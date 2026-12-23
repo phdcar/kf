@@ -1105,3 +1105,16 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 @keyframes arv-desce{from{opacity:0;transform:translate(-10px,-14px)}}
 @media (prefers-reduced-motion:reduce){.agora.entra{animation:none}.arv-ac,.arv-l button,.arv-b svg{transition:none}}
 @media (max-width:359px){.arv-e{--r:9px}.arv-topo h2{font-size:18px}.arv-b{gap:0 12px}.arv-b button{font-size:13px;gap:5px}.arv-d.agora{padding:12px 11px 8px}}
+
+/* cores de segurar (Carlos, 23/12): três momentos que se distinguem de relance. Parado: a cor do botão. Segurando: o verde
+   avança. "Solte para abrir": o botão inteiro verde forte, com anel. Botão claro enche de verde-claro para o texto não sumir */
+:root{--seg:light-dark(#8fdcae,#157a41);--seg-tx:light-dark(#17171a,#ffffff);--ok:light-dark(#157a41,#3ddc84);--ok-tx:light-dark(#ffffff,#17171a)}
+.copy{--seg:light-dark(#157a41,#5fe39b);--seg-tx:light-dark(#ffffff,#17171a)}
+:root body :is(.hold,.segurar,.pac-n,.pacb-c) .seg-f{background:var(--seg)}
+:root body :is(.hold,.segurar,.pac-n,.pacb-c).segurando{color:var(--seg-tx)}
+:root body .hold.solte{color:var(--ok-tx);box-shadow:0 0 0 2px var(--elev),0 0 0 5px color-mix(in srgb,var(--ok) 55%,transparent)}
+:root body .hold.solte .seg-f{background:var(--ok)}
+/* o texto parado do botão cheio: branco no claro, escuro no escuro (antes, "Não concordo" ficava lilás sobre lilás) */
+:root body .copy:is(.hold,.segurar):not(.segurando,.solte){color:light-dark(#ffffff,#17171a)}
+/* o texto troca no meio do gesto; se ele for o alvo, o Safari do computador perde o clique que abre o Kommo */
+.hold>*{pointer-events:none}
