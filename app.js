@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 96;
+const VERSAO = 108;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -111,7 +111,7 @@ async function funcao(body, signal) {
 
 // ---------- datas e horas (sempre no horário de Salvador) ----------
 const dia = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ });
-const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+const hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }); };
 const dataLonga = s => {
   const [y, m, d] = s.split('-').map(Number);
   const t = new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
@@ -1211,7 +1211,7 @@ function blocoResponder(p, comDono) {
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
   let fechou = false;
   const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div></div></div></div>`; }).join('');
-  const em = F?.sinais?.em ? `Kommo às ${hora(F.sinais.em)}.` : '';
+  const em = F?.sinais?.em && hora(F.sinais.em) ? `Kommo às ${hora(F.sinais.em)}.` : '';
   return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}${it.length > 15 ? `<p class="nota-f">E mais ${it.length - 15}.</p>` : ''}</section>`;
 }
 function blocoSinais(p) {
@@ -1293,7 +1293,7 @@ function panorama(p) {
     const ds = Object.keys(porDia).sort();
     c = ds.length ? ds.slice(0, 10).map(d => `<h4 class="dia">${d === '—' ? 'Sem prazo' : diaSemana(d) + ', ' + dataCurta(d)}</h4>${porDia[d].a.length ? `<div class="agenda">${porDia[d].a.map(linhaAg).join('')}</div>` : ''}${porDia[d].k.map(t => linhaPend(t, comDono)).join('')}`).join('') : '<p class="vazio-p">Nada marcado nos próximos dias.</p>';
   }
-  const em = F.pendencias ? `Kommo às ${hora(F.pendencias.em)}` : '';
+  const em = F.pendencias && hora(F.pendencias.em) ? `Kommo às ${hora(F.pendencias.em)}` : '';
   return blocoSinais(p) + `<section id="panorama"><h2>Panorama<span class="cont">${esc(em)}</span></h2><p>Tarefas abertas no Kommo${comDono ? ' da equipe toda' : ''} e a agenda do Faccia. Toque no código para abrir o card.</p><div class="seg s3 pv" role="tablist">${abas.map(([k, l]) => `<button role="tab" aria-selected="${k === pv}" data-pv="${k}">${l}</button>`).join('')}</div><div class="pz-l">${c}</div>${pv === 'prox' ? '<p class="nota-f">A agenda é só leitura. Quem mexe nela é a Dra. Kamila, a Renata ou a Deise.</p>' : ''}</section>`;
 }
 
@@ -1640,7 +1640,7 @@ function desenharQuadro() {
     return;
   }
   const y = el.scrollTop;
-  $('qdh').innerHTML = `${esc(q.t)}${q.vivo && F?.sinais?.em ? ` <span class="qd-em">Kommo às ${hora(F.sinais.em)}</span>` : ''}`;
+  $('qdh').innerHTML = `${esc(q.t)}${q.vivo && F?.sinais?.em && hora(F.sinais.em) ? ` <span class="qd-em">Kommo às ${hora(F.sinais.em)}</span>` : ''}`;
   $('qdc').dataset.k = q.k;
   $('qdc').innerHTML = q.html();
   if (el.hidden) { el.hidden = false; $('veu').hidden = false; el.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); el.classList.add('on'); }); }
@@ -1714,7 +1714,7 @@ function telaCarlos(p) {
   let h = `<div class="topo"><h1>Equipe hoje</h1>${IA_MINI}</div>`;
   h += abasHTML(vistaC, [['hoje', `Hoje${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['panorama', 'Panorama']], 'vista-c');
   if (vistaC === 'panorama') return h + mapaHtml() + panorama(p);
-  const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
+  const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : (kv || nav ? '' : 'A equipe está em dia.')}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
   h += pulso(p, txt);
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no Panorama</button>` : ''}</div></article>`;
   return h + `<div class="quad">${ordQ(quadrosCarlos(p)).map(quadroHTML).join('')}</div>`;
@@ -1818,7 +1818,7 @@ function render() {
     const ordem = [...D.pessoas.filter(x => x.papel === 'equipe'), ...D.pessoas.filter(x => x.papel === 'dono')];
     $('nav').innerHTML = ordem.map(x => {
       let s;
-      if (x.papel === 'equipe') { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo hoje</span>` : semPlano(x) ? '<span class="bad">plano não chegou</span>' : !f && !kommoLido() ? '<span class="bad">plano feito</span>' : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
+      if (x.papel === 'equipe') { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo</span>` : semPlano(x) ? '<span class="bad">plano não chegou</span>' : !f && !kommoLido() ? '<span class="bad">plano feito</span>' : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
       else { const a = D.pessoas.reduce((n, y) => n + (y.papel === 'equipe' ? atrasadas(y).length : 0), 0); const nf = (D.avaliar || []).length; s = a ? `<span class="bad sos">${a} em alerta</span>` : nf ? `<span class="bad">${nf} para avaliar</span>` : `<span class="bad vivo">ao vivo</span>`; }
       return `<a href="#${x.id}" class="${x.id === aba ? 'on' : ''}"><b>${esc(x.nome)}</b>${s}</a>`;
     }).join('');

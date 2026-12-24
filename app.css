@@ -1305,7 +1305,7 @@ html[data-estilo=relevo] .hero-m{display:block;padding:14px 16px;min-height:56px
 /* caixas afundadas de texto: respiro e altura do texto, com folga também para mensagens longas */
 html[data-estilo=relevo] :is(.hero-m,.msg,.ia-r .msg){padding:14px 18px!important;min-height:56px;height:auto;display:block;overflow:visible;line-height:1.5!important;box-shadow:var(--r-sunk)!important}
 /* em camadas, como no vídeo: o botão salta de dentro de uma calha afundada, em par de luz e sombra colado à forma (sem sombra solta) */
-html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)),html[data-estilo=relevo] div:has(> .ghost),html[data-estilo=relevo] div:has(> .mini){box-shadow:var(--r-sunk);border-radius:20px;padding:6px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.grupo),html[data-estilo=relevo] div:has(> .ghost),html[data-estilo=relevo] div:has(> .mini){box-shadow:var(--r-sunk);border-radius:20px;padding:6px}
 html[data-estilo=relevo] .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *){box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *):active{box-shadow:var(--r-sunk-s)}
 /* referência do Ata Viva (Pendências, Gravações): raios generosos, pílulas inteiras, peças com espaço entre si */
@@ -1316,7 +1316,7 @@ html[data-estilo=relevo] :is(.hero,.q,.pano,.pano2,.tile,.conv){margin-block:10p
 /* número num medalhão afundado, como o "7" de Pendências */
 html[data-estilo=relevo] .q>h3 strong,html[data-estilo=relevo] .q .cont,html[data-estilo=relevo] .emalerta .cont{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
 /* 1. bandeja: o botão preenche a calha, como "Gravar reunião" no Ata Viva */
-html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)){display:flex;gap:8px;align-items:center;padding:6px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.grupo){display:flex;gap:8px;align-items:center;padding:6px}
 html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)) > .copy{flex:1;min-width:0}
 /* 2. poços de texto com cantos de 20 px */
 html[data-estilo=relevo] :is(.msg,.hero-m,.ia-r .msg){border-radius:20px}
@@ -1344,7 +1344,7 @@ html[data-estilo=relevo] .bandeja>.copy{flex:1 1 auto;min-width:max-content}
 html[data-estilo=relevo] .bandeja>.copy:not(.hold):not(.segurar){box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .bandeja>.ghost{box-shadow:var(--r-lift-s);border-radius:999px}
 html[data-estilo=relevo] .hero-a>.link{display:block;margin-top:4px}
-html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.bandeja){box-shadow:none;padding:0;display:block}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.bandeja):not(.grupo){box-shadow:none;padding:0;display:block}
 html[data-estilo=relevo] .qn,html[data-estilo=relevo] .q>h3>strong:first-child{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
 /* ficha, respostas geradas (24/12): base na cor do fundo; as abas num leito afundado, com a escolhida saltada e o roxo só no texto */
 html[data-estilo=relevo] .gch{background:var(--bg);box-shadow:var(--r-lift)}
@@ -1368,3 +1368,94 @@ html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){ba
 html[data-estilo=relevo] .abas button[aria-selected=true]{background:var(--bg);color:var(--brown);box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .abas{box-shadow:var(--r-sunk)}
 html[data-estilo=relevo] .trilho{box-shadow:var(--r-sunk-s)}
+
+/* Relevo esculpido, 2ª rodada (24/12): fundo um tom mais fundo no claro; luz branca nítida e sombra densa; peças mais grossas; leitos com botão saltado dentro */
+html[data-estilo=relevo]{
+  --bg:light-dark(#D6DFDA,#1F2523);
+  --cell2:light-dark(#C8D3CD,#2A312E);
+  --r-up:-16px -16px 24px light-dark(rgb(255 255 255/1),rgb(255 255 255/.14));
+  --r-down:22px 24px 32px light-dark(rgb(40 56 49/.72),rgb(0 0 0/.92));
+  --r-lift:var(--r-up),var(--r-down);
+  --r-lift-s:-7px -7px 13px light-dark(rgb(255 255 255/1),rgb(255 255 255/.12)),9px 10px 15px light-dark(rgb(40 56 49/.62),rgb(0 0 0/.75));
+  --r-sunk:inset 8px 9px 14px light-dark(rgb(44 62 54/.55),rgb(0 0 0/.75)),inset -6px -6px 12px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.07));
+  --r-sunk-s:inset 4px 5px 9px light-dark(rgb(44 62 54/.5),rgb(0 0 0/.7)),inset -4px -4px 8px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.06));
+}
+html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){background-image:linear-gradient(160deg,light-dark(rgb(255 255 255/.4),rgb(255 255 255/.05)),rgb(255 255 255/0) 50%,light-dark(rgb(44 62 54/.1),rgb(0 0 0/.2)))}
+html[data-estilo=relevo] .hero-a .bandeja{border-radius:999px;box-shadow:var(--r-sunk);padding:6px;display:inline-flex;gap:6px;align-items:center;max-width:100%}
+html[data-estilo=relevo] .hero-a .copy,html[data-estilo=relevo] .hero-a .ghost{box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .abas{box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .abas button[aria-selected=true]{box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .trilho{box-shadow:var(--r-sunk-s)}
+
+/* Relevo, 3ª rodada (24/12): salto grande. Peça saltada com face em degradê e par de sombras largo; leito afundado por dentro;
+   botão dentro do leito com aro; espaço entre cartões para as sombras não se misturarem. */
+html[data-estilo=relevo]{
+  --bg:light-dark(#D5DCD8,#262B2D);
+  --cell2:light-dark(#C6CFCA,#1F2325);
+  --r-up:-16px -16px 32px light-dark(rgb(255 255 255/.95),rgb(58 66 69/.9));
+  --r-down:16px 16px 32px light-dark(rgb(110 125 118/.55),rgb(18 21 22/.95));
+  --r-lift:var(--r-up),var(--r-down);
+  --r-lift-s:-9px -9px 18px light-dark(rgb(255 255 255/.95),rgb(58 66 69/.8)),10px 10px 20px light-dark(rgb(110 125 118/.5),rgb(18 21 22/.9));
+  --r-sunk:inset 7px 7px 14px light-dark(rgb(110 125 118/.55),rgb(20 23 24/.95)),inset -7px -7px 14px light-dark(rgb(255 255 255/.9),rgb(56 64 67/.9));
+  --r-sunk-s:inset 5px 5px 10px light-dark(rgb(110 125 118/.5),rgb(20 23 24/.9)),inset -5px -5px 10px light-dark(rgb(255 255 255/.9),rgb(56 64 67/.9));
+}
+html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){background:light-dark(linear-gradient(145deg,#E7ECE9,#CDD4D0),linear-gradient(145deg,#2E3436,#1F2325))}
+html[data-estilo=relevo] .quad{gap:28px}
+html[data-estilo=relevo] .hero-a .bandeja{box-shadow:var(--r-sunk);padding:8px;border-radius:999px}
+html[data-estilo=relevo] .hero-a .bandeja .copy,html[data-estilo=relevo] .hero-a .bandeja .ghost{box-shadow:5px 5px 10px light-dark(rgb(110 125 118/.5),rgb(18 21 22/.9)),-5px -5px 10px light-dark(rgb(255 255 255/.9),rgb(58 66 69/.8))}
+html[data-estilo=relevo] .abas button[aria-selected=true]{box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .pring{border-radius:50%;box-shadow:var(--r-sunk)}
+
+/* Relevo, 4ª rodada (24/12): espessura das peças (faixa de sombra embaixo), aresta de luz nítida em cima e à esquerda, contraste maior no escuro */
+html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){box-shadow:inset 3px 3px 0 light-dark(rgb(255 255 255/.95),rgb(255 255 255/.08)),inset -3px -3px 0 light-dark(rgb(120 135 128/.22),rgb(0 0 0/.3)),0 9px 0 light-dark(rgb(150 164 157/.45),rgb(10 12 13/.9)),var(--r-lift)}
+html[data-estilo=relevo] .abas button[aria-selected=true],html[data-estilo=relevo] .hero-a .bandeja .copy,html[data-estilo=relevo] .hero-a .bandeja .ghost{box-shadow:inset 2px 2px 0 light-dark(rgb(255 255 255/.95),rgb(255 255 255/.08)),0 5px 0 light-dark(rgb(150 164 157/.45),rgb(10 12 13/.9)),var(--r-lift-s)}
+html[data-estilo=relevo]{--bg:light-dark(#D3DBD6,#282E30)}
+
+/* Relevo, 5ª rodada (24/12): chanfro em camadas. Aresta de luz nítida na face, parede curta (altura), sombra larga (pouso). */
+html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){box-shadow:inset 2px 2px 1px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12)),inset -2px -2px 2px light-dark(rgb(90 105 98/.35),rgb(0 0 0/.4)),6px 6px 8px light-dark(rgb(90 105 98/.5),rgb(0 0 0/.85)),var(--r-lift)}
+html[data-estilo=relevo] .abas button[aria-selected=true],html[data-estilo=relevo] .hero-a .bandeja .copy,html[data-estilo=relevo] .hero-a .bandeja .ghost{box-shadow:inset 2px 2px 1px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12)),inset -2px -2px 2px light-dark(rgb(90 105 98/.35),rgb(0 0 0/.4)),3px 3px 5px light-dark(rgb(90 105 98/.5),rgb(0 0 0/.85)),var(--r-lift-s)}
+html[data-estilo=relevo]{--bg:light-dark(#D2DAD5,#2B3133)}
+
+/* Relevo, 6ª rodada (24/12): tarefas e grupos das folhas como peças saltadas; parede de verdade (pseudo-elemento) no cartão Próxima e nas abas; nomes sem sublinhado */
+html[data-estilo=relevo] .folha{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .folha .task,html[data-estilo=relevo] .folha .grupo,html[data-estilo=relevo] .ajustes .grupo,html[data-estilo=relevo] #hist .hold{background:var(--bg);border-radius:22px;padding:14px;box-shadow:var(--r-lift-s);margin:12px 0}
+html[data-estilo=relevo] .folha :is(.nm,.n,button b,strong),html[data-estilo=relevo] #hist :is(.nm,strong){text-decoration:none}
+html[data-estilo=relevo] .grupo{position:relative}
+html[data-estilo=relevo] .grupo h3{margin-top:0;padding-top:2px}
+/* nomes nas listas e folhas: sem sublinhado (links de verdade, como o nº do lead, ficam) */
+html[data-estilo=relevo] .folha :is(button,a,span,b):not(.link):not(.lead):not(.ghost):not(.copy){text-decoration:none!important}
+
+/* Relevo, 7ª rodada (24/12): espessura sem pseudo-elemento (sombra sólida deslocada); grupos, Panorama e contraste do escuro */
+html[data-estilo=relevo] .hero{box-shadow:0 10px 0 light-dark(#AEBBB4,#0C0F10),var(--r-lift)}
+html[data-estilo=relevo] .abas button[aria-selected=true]{box-shadow:0 5px 0 light-dark(#AEBBB4,#0C0F10),var(--r-lift-s)}
+html[data-estilo=relevo] .grupo{padding:18px 16px 16px;margin-top:14px;background:var(--bg);border-radius:22px;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .grupo h3{margin:0 0 10px}
+html[data-estilo=relevo] :is(.pano,.pano2,.carta,.mapa-v,.emalerta,.conv,.aviso,.tile,.radar,.chip){background:var(--bg);border-radius:22px;padding:14px;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .chip{border-radius:999px;padding:8px 12px}
+html[data-estilo=relevo]{--r-up:-16px -16px 30px light-dark(rgb(255 255 255/1),rgb(255 255 255/.16))}
+html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){background:light-dark(linear-gradient(145deg,#E7ECE9,#CDD4D0),linear-gradient(145deg,#353D40,#1E2427))}
+
+/* Relevo, 7ª rodada (24/12), correção: o grupo com botão não vira bolha em pílula nem perde o rótulo */
+html[data-estilo=relevo] .folha div.grupo.grupo.grupo{border-radius:22px;flex-wrap:nowrap;display:block;gap:0;height:auto;min-height:0}
+html[data-estilo=relevo] .folha div.grupo.grupo.grupo>h3{color:var(--soft);opacity:1}
+html[data-estilo=relevo] .folha div.grupo.grupo.grupo>.copy{flex:none;display:inline-flex;align-items:center;min-width:0;width:auto;max-width:100%;min-height:46px;padding:0 20px;margin:0 0 10px;overflow:visible;flex-wrap:nowrap;row-gap:0}
+
+/* Relevo, 8ª rodada (24/12): Panorama em cartão saltado; legenda e vazio como peças; ações da folha em grade 2×2; seletor sem aro salmão; escuro com aresta e parede mais fortes */
+html[data-estilo=relevo] #panorama{background:var(--bg);border-radius:26px;padding:18px 16px 16px;margin:14px 0;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] #panorama h2{margin:0 0 6px}
+html[data-estilo=relevo] #panorama .seg.pv{margin-top:12px}
+html[data-estilo=relevo] .leg-tipo{background:var(--bg);box-shadow:var(--r-sunk);border-radius:18px;padding:10px 12px;margin:0 0 14px;opacity:1}
+html[data-estilo=relevo] .leg-tipo .leg-i{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:5px 10px;margin:2px 4px 2px 0}
+html[data-estilo=relevo] .vazio-p{background:var(--bg);box-shadow:var(--r-sunk);border-radius:18px;padding:14px 16px;margin:12px 0 0}
+html[data-estilo=relevo] .task .qa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px;margin:6px 0 4px 48px;width:calc(100% - 48px)}
+html[data-estilo=relevo] .task .qa>button{width:100%;min-width:0;margin:0;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-estilo=relevo] .task .qa>.q-transf{margin-left:0;background:var(--bg);box-shadow:var(--r-lift-s);color:var(--brown);border-color:transparent}
+html[data-estilo=relevo] .seg{overflow:visible;padding:8px}
+html[data-estilo=relevo] .seg button:focus-visible{outline:none}
+html[data-estilo=relevo]{--r-up:-16px -16px 30px light-dark(rgb(255 255 255/1),rgb(255 255 255/.26));--r-lift-s:-9px -9px 18px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.2)),10px 10px 22px light-dark(rgb(110 125 118/.5),rgb(0 0 0/.95))}
+/* Relevo, 8ª rodada (24/12): cada pendência do Panorama é peça saltada; sem sublinhado nos códigos */
+html[data-estilo=relevo] #panorama .pz{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:20px;padding:12px 14px;margin:12px 0}
+html[data-estilo=relevo] #panorama .pz a,html[data-estilo=relevo] #panorama .pz .nk,html[data-estilo=relevo] #panorama .pz .lead{text-decoration:none}
+/* Relevo, 9ª rodada (24/12): texto do Radar inteiro; aro de foco discreto para teclado nos seletores */
+html[data-estilo=relevo] .q li .n{-webkit-line-clamp:4}
+html[data-estilo=relevo] .seg button:focus-visible{outline:2px solid color-mix(in srgb,var(--brown) 45%,transparent);outline-offset:2px}
