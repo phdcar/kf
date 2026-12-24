@@ -1260,6 +1260,10 @@ html[data-estilo=relevo] .hero.feito h3::before{content:"";display:inline-block;
 html[data-estilo=relevo] .mapa-btn{background:var(--bg);border:0;box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{border-radius:28px 28px 0 0!important}
 html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px))!important;box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .task .qa{padding:7px;margin:6px 0 4px 48px;border-radius:24px;background:var(--bg);box-shadow:var(--r-sunk);width:calc(100% - 48px);gap:8px}
+html[data-estilo=relevo] .acoes{display:flex!important;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:0;margin-top:14px;box-shadow:none;background:none}
+html[data-estilo=relevo] .adiar{background:var(--bg);box-shadow:var(--r-lift-s);padding:14px}
+html[data-estilo=relevo] .mq.on{background:var(--bg);box-shadow:var(--r-sunk-s);color:var(--ink);border-color:transparent}
 html[data-estilo=relevo] .pano-k,html[data-estilo=relevo] .kommo-ch{background:var(--bg);box-shadow:var(--r-lift-s);border:0}
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{box-shadow:var(--r-sunk-s);background:var(--bg);color:var(--lil);border-color:transparent}
 html[data-estilo=relevo] .ia-go{box-shadow:var(--r-lift-s)}
