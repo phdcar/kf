@@ -10,7 +10,7 @@ Substitui os PDFs "Abertura do dia" e "Relatório 16h30".
 - A página relê o banco a cada 20 s (e ao voltar para a aba), sem recarregar: o que mudou acende por alguns segundos e
   o Carlos vê um aviso curto ("Renata fez 2"). Com um formulário aberto, os dados novos esperam ele fechar.
 - Código novo chega sozinho: a página confere `version.json` a cada 3 min e abre a versão nova no mesmo lugar
-  (aba, rolagem, cartões abertos). A cada mudança, subir `VERSAO` no `app.js` e o número em `version.json`.
+  (aba, rolagem, cartões abertos). A cada mudança, rodar `node scripts/versao.mjs N` (ver `CLAUDE.md`): troca `VERSAO`, `version.json` e `index.html` de uma vez.
 - "Para consultar": pendências do Kommo (de cada uma: leads = Renata, pacientes = Deise; o Carlos vê todas) e a agenda
   do Faccia de hoje e dos próximos 7 dias. Só leitura: ninguém mexe na agenda pela página. Atualiza a cada 5 min.
 - "Em alerta" junta os alertas do plano com as pendências do Kommo paradas há 3 dias ou mais.
