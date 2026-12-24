@@ -1177,4 +1177,16 @@ html[data-estilo=relevo] .abas button{transition:background-color .45s cubic-bez
 .seg.desenho{padding:6px;gap:6px}
 .seg.desenho button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:98px;padding:12px 6px 10px;font-size:14px}
 .seg.desenho svg{width:50px;height:50px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+/* gota do Relevo (app.js, gota()): o conteúdo fica invisível enquanto a massa funde e se divide; depois aparece */
+html[data-estilo=relevo] #app.gota-on{pointer-events:none}
+html[data-estilo=relevo] #app.gota-on > *{opacity:0}
+html[data-estilo=relevo] #app.gota-fim > *{animation:gota-aparece .35s ease both}
+@keyframes gota-aparece{from{opacity:0}to{opacity:1}}
+html[data-estilo=relevo] #gota-r{position:fixed;inset:0;pointer-events:none;z-index:30;filter:url(#gota-l)}
+html[data-estilo=relevo] #gota-r.dk{filter:url(#gota-d)}
+html[data-estilo=relevo] #gota-r i{position:fixed;display:block;background:var(--bg)}
+@media (prefers-reduced-motion: reduce){html[data-estilo=relevo] #app.gota-on > *,html[data-estilo=relevo] #app.gota-fim > *{animation:none;opacity:1}}
+/* transições de estado (Relevo): o botão e o anel mudam com suavidade, sem pular */
+html[data-estilo=relevo] .copy:not(.hold):not(.segurar){transition:background .45s cubic-bezier(.32,.72,0,1),box-shadow .2s,transform .2s}
+html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset .6s cubic-bezier(.3,.9,.4,1)}
 

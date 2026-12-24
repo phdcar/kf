@@ -18,10 +18,31 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=89">
+<link rel="stylesheet" href="app.css?v=90">
 <script>try{var p=JSON.parse(localStorage.getItem('kf-plano-prefs')||'{}');if(p.tema==='light'||p.tema==='dark')document.documentElement.dataset.aparencia=p.tema;if(p.texto)document.documentElement.style.setProperty('--z',p.texto);if(p.estilo==='relevo')document.documentElement.dataset.estilo='relevo'}catch(e){}</script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="gota-l" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="9" result="b"/>
+    <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="m"/>
+    <feFlood flood-color="#E2E9E5" result="c"/><feComposite in="c" in2="m" operator="in" result="fill"/>
+    <feOffset in="m" dx="-5" dy="-6" result="o1"/><feFlood flood-color="#FFFFFF" result="hc"/><feComposite in="hc" in2="o1" operator="in" result="hi"/>
+    <feOffset in="m" dx="11" dy="13" result="o2"/><feGaussianBlur in="o2" stdDeviation="9" result="s1"/>
+    <feFlood flood-color="#56685F" flood-opacity=".6" result="sc"/><feComposite in="sc" in2="s1" operator="in" result="sh"/>
+    <feMerge><feMergeNode in="sh"/><feMergeNode in="hi"/><feMergeNode in="fill"/></feMerge>
+  </filter>
+  <filter id="gota-d" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="9" result="b"/>
+    <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="m"/>
+    <feFlood flood-color="#1A1E1C" result="c"/><feComposite in="c" in2="m" operator="in" result="fill"/>
+    <feOffset in="m" dx="-5" dy="-6" result="o1"/><feFlood flood-color="#FFFFFF" flood-opacity=".07" result="hc"/><feComposite in="hc" in2="o1" operator="in" result="hi"/>
+    <feOffset in="m" dx="11" dy="13" result="o2"/><feGaussianBlur in="o2" stdDeviation="9" result="s1"/>
+    <feFlood flood-color="#000000" flood-opacity=".6" result="sc"/><feComposite in="sc" in2="s1" operator="in" result="sh"/>
+    <feMerge><feMergeNode in="sh"/><feMergeNode in="hi"/><feMergeNode in="fill"/></feMerge>
+  </filter>
+</defs></svg>
+
 <div class="wrap">
   <header>
     <span class="logo" aria-hidden="true"></span>
@@ -81,6 +102,6 @@
 <script src="tipo-paciente.js?v=73"></script>
 <script src="arvore-textos.js?v=89"></script>
 <script src="arvore.js?v=89"></script>
-<script src="app.js?v=89"></script>
+<script src="app.js?v=90"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 89;
+const VERSAO = 90;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1866,7 +1866,7 @@ async function carregar(silencioso) {
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = `ao vivo · ${hora(novo.agora)}`;
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
-    if (primeira) { render(); restaurarTela(); carregarFontes(); return; }
+    if (primeira) { gota(() => { render(); restaurarTela(); }); carregarFontes(); return; }
     if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); rolar(0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
@@ -1980,7 +1980,7 @@ async function carregarFontes() {
 }
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
-addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; render(); rolar(0); });
+addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; gota(render); rolar(0); });
 // ---------- barra das abas em vidro (v36): a lente escorrega até a aba escolhida, estica no caminho e volta como gota;
 // dá para segurar e arrastar o dedo pela barra (a lente vai junto e cresce, como no iOS 26). A luz segue o dedo ou o mouse.
 const lente = document.createElement('i');
@@ -2436,4 +2436,57 @@ const { ICONE_ARVORE, ARV_SETA, renderAcesso, fecharArvore } = window.criarArvor
 aplicarPrefs();
 liqSync();
 carregar();
+}
+
+
+// ---------- gota do Relevo (entrada da tela e troca de aba; só no Relevo) ----------
+// Como no Ata Viva (v49): o conteúdo some, uma massa mole cresce até cobrir a tela, o novo conteúdo é montado por baixo,
+// e a massa se divide nas caixas dele. Só então o conteúdo aparece. Nunca com um botão sendo segurado nem com "Reduzir movimento".
+let gotaAtiva = false, gotaSegura = false;
+addEventListener('pointerdown', () => { gotaSegura = true; }, true);
+addEventListener('pointerup', () => { gotaSegura = false; }, true);
+addEventListener('pointercancel', () => { gotaSegura = false; }, true);
+const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const retangulo = (r, raio) => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: raio + 'px' });
+function gotaCamada() {
+  let g = document.getElementById('gota-r');
+  if (!g) { g = document.createElement('div'); g.id = 'gota-r'; g.setAttribute('aria-hidden', 'true'); document.body.appendChild(g); }
+  const ap = document.documentElement.dataset.aparencia;
+  g.classList.toggle('dk', ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches));
+  return g;
+}
+const mover = (el, de, para, ms, atraso = 0) => el.animate([de, para], { duration: ms, delay: atraso, easing: 'cubic-bezier(.3,.9,.4,1)', fill: 'forwards' }).finished;
+async function gota(fn) {
+  const app = document.getElementById('app');
+  if (gotaAtiva || !gotaOn() || gotaSegura || !app) return fn();
+  gotaAtiva = true;
+  const g = gotaCamada(), u = app.getBoundingClientRect();
+  g.replaceChildren();
+  app.classList.add('gota-on');
+  const massa = document.createElement('i'); g.appendChild(massa);
+  const ponto = { left: u.left + u.width * .35, top: u.top + 40, width: u.width * .3, height: 60, borderRadius: '30px' };
+  massa.style.cssText = 'position:fixed;background:var(--bg)';
+  Object.assign(massa.style, retangulo(ponto, 30));
+  await mover(massa, retangulo(ponto, 30), retangulo(u, 26), 380);   // funde: a massa cobre a tela toda
+  fn();                                                         // o conteúdo novo entra por baixo, invisível
+  const caixas = [...app.children].map(c => c.getBoundingClientRect()).filter(r => r.width && r.height);
+  massa.remove();
+  if (!caixas.length) { app.classList.remove('gota-on'); g.replaceChildren(); gotaAtiva = false; return; }
+  const partes = caixas.map((r, k) => {
+    const i = document.createElement('i'); i.style.cssText = 'position:fixed;background:var(--bg)';
+    Object.assign(i.style, retangulo(u, 26)); g.appendChild(i);
+    return mover(i, retangulo(u, 26), retangulo(r, 24), 500, k * 20);   // divide: cada parte vai para a sua caixa
+  });
+  for (const x of [.2, .5, .8]) {                              // pingos que caem da borda de baixo e somem
+    const d = document.createElement('i'); d.style.cssText = 'position:fixed;background:var(--bg)';
+    Object.assign(d.style, retangulo({ left: u.left + u.width * x - 18, top: u.bottom - 26, width: 36, height: 36 }, 18));
+    g.appendChild(d);
+    d.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(64px)', opacity: 0 }], { duration: 420, delay: 140 + x * 100, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' });
+  }
+  await Promise.all(partes);
+  app.classList.remove('gota-on');
+  app.classList.add('gota-fim');
+  g.replaceChildren();
+  setTimeout(() => app.classList.remove('gota-fim'), 400);
+  gotaAtiva = false;
 }
