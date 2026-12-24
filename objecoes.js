@@ -51,8 +51,8 @@ window.OBJECOES = [
     proximo_passo: 'Se a pessoa recusar o valor, registre o motivo "Não quis pagar a consulta" e deixe a porta aberta.',
   },
   {
-    id: 'abate', tema: 'Valor', quem: 'Renata e Deise', titulo: 'A consulta abate do procedimento?', arvore: 'abate', so_consulta: true,
-    falas: ['abate', 'desconta', 'credito', 'crédito', 'abatid'],
+    id: 'abate', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Os R$ 300 abatem do tratamento?', arvore: 'abate', so_consulta: true,
+    falas: ['abate', 'abatid', 'desconta', 'credito', 'crédito', 'entra no tratamento', 'usado no tratamento'],
     conduta: 'Resposta curta: os R$ 300 entram se a pessoa fizer o tratamento completo que a Dra. montar; em procedimento avulso, não.',
     abordagens: [
       { nome: 'Firme', base: 'Regra KF' },

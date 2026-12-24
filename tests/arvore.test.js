@@ -71,7 +71,7 @@ test('pedido de devolução: a mensagem não promete nem nega', () => {
 });
 
 test('nos caminhos do tratamento, do medo e das dúvidas, o valor da consulta vem antes da escolha do horário', () => {
-  const antigos = ['valor', 'valorq', 'caro', 'gratis', 'outra', 'abate', 'senao', 'antecipado', 'pensar', 'falar', 'momento', 'silencio', 'marcar', 'recusa', 'devolve', 'lembrete', 'qualcaro'];
+  const antigos = ['valor', 'valorq', 'caro', 'gratis', 'outra', 'abate', 'senao', 'antecipado', 'pensar', 'falar', 'momento', 'silencio', 'marcar', 'recusa', 'devolve', 'lembrete', 'qualcaro', 'desistir'];
   let n = 0;
   percorre(tr => {
     if (antigos.includes(tr[0].k) || tr[tr.length - 1].k !== 'fecha') return;
@@ -93,4 +93,16 @@ test('a mesma pergunta não volta logo em seguida, nem com outra explicação', 
     if (tr.slice(0, -1).some(x => x.m.endsWith(q))) rep.add(`${p.k}: ${q}`);
   });
   assert.deepStrictEqual([...rep], []);
+});
+
+test('abatimento: resposta direta, com as duas situações, a um toque de onde se fala do valor', () => {
+  assert.match(NOS.abate.m, /sim: .*tratamento completo.*procedimento avulso/);
+  for (const g of ['Valor da consulta', 'Valor do tratamento']) assert.ok(INICIO.find(x => x[0] === g)[1].some(i => i[1] === 'abate'), g);
+  for (const [k, n] of Object.entries(NOS)) for (const m of [n.m, n.m2, n.m3]) assert.ok(!/consulta é separada/i.test(m || ''), k);
+});
+
+test('valor do tratamento: sem número, sem média e sem campo para preencher um', () => {
+  for (const [k, n] of Object.entries(NOS)) for (const m of [n.m, n.m2, n.m3]) {
+    assert.ok(!/R\$ (?!300)|\bmil\b|em média|\{(de|ate)\}/i.test(m || ''), k);
+  }
 });
