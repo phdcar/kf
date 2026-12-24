@@ -1386,3 +1386,22 @@ html[data-estilo=relevo] .hero-a .copy,html[data-estilo=relevo] .hero-a .ghost{b
 html[data-estilo=relevo] .abas{box-shadow:var(--r-sunk)}
 html[data-estilo=relevo] .abas button[aria-selected=true]{box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .trilho{box-shadow:var(--r-sunk-s)}
+
+/* Relevo, 3ª rodada (24/12): salto grande. Peça saltada com face em degradê e par de sombras largo; leito afundado por dentro;
+   botão dentro do leito com aro; espaço entre cartões para as sombras não se misturarem. */
+html[data-estilo=relevo]{
+  --bg:light-dark(#D5DCD8,#262B2D);
+  --cell2:light-dark(#C6CFCA,#1F2325);
+  --r-up:-16px -16px 32px light-dark(rgb(255 255 255/.95),rgb(58 66 69/.9));
+  --r-down:16px 16px 32px light-dark(rgb(110 125 118/.55),rgb(18 21 22/.95));
+  --r-lift:var(--r-up),var(--r-down);
+  --r-lift-s:-9px -9px 18px light-dark(rgb(255 255 255/.95),rgb(58 66 69/.8)),10px 10px 20px light-dark(rgb(110 125 118/.5),rgb(18 21 22/.9));
+  --r-sunk:inset 7px 7px 14px light-dark(rgb(110 125 118/.55),rgb(20 23 24/.95)),inset -7px -7px 14px light-dark(rgb(255 255 255/.9),rgb(56 64 67/.9));
+  --r-sunk-s:inset 5px 5px 10px light-dark(rgb(110 125 118/.5),rgb(20 23 24/.9)),inset -5px -5px 10px light-dark(rgb(255 255 255/.9),rgb(56 64 67/.9));
+}
+html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){background:light-dark(linear-gradient(145deg,#E7ECE9,#CDD4D0),linear-gradient(145deg,#2E3436,#1F2325))}
+html[data-estilo=relevo] .quad{gap:28px}
+html[data-estilo=relevo] .hero-a .bandeja{box-shadow:var(--r-sunk);padding:8px;border-radius:999px}
+html[data-estilo=relevo] .hero-a .bandeja .copy,html[data-estilo=relevo] .hero-a .bandeja .ghost{box-shadow:5px 5px 10px light-dark(rgb(110 125 118/.5),rgb(18 21 22/.9)),-5px -5px 10px light-dark(rgb(255 255 255/.9),rgb(58 66 69/.8))}
+html[data-estilo=relevo] .abas button[aria-selected=true]{box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .pring{border-radius:50%;box-shadow:var(--r-sunk)}
