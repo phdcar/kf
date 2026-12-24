@@ -1278,3 +1278,15 @@ html[data-estilo=relevo] .abas button[aria-selected=true]{background:var(--bg);b
 html[data-estilo=relevo] :is(.hist-com,.conv,.ia-ctx,.radar,.ia-r){background:var(--bg)}
 html[data-estilo=relevo] .copy{white-space:nowrap}
 html[data-estilo=relevo] .emalerta{background:var(--bg)}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)) > .copy{padding:0 12px;font-size:14.5px;overflow:hidden;text-overflow:ellipsis}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)){flex-wrap:wrap;row-gap:8px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)) > .copy{flex:1 1 auto;min-width:max-content;overflow:visible;text-overflow:clip}
+/* bandeja só com os botões de ação, com 8 px de respiro; o link "Uma por vez" fica de fora, abaixo */
+.bandeja{display:contents}
+html[data-estilo=relevo] .bandeja{display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;box-shadow:var(--r-sunk);margin-bottom:12px}
+html[data-estilo=relevo] .bandeja>.copy{flex:1 1 auto;min-width:max-content}
+html[data-estilo=relevo] .bandeja>.copy:not(.hold):not(.segurar){box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .bandeja>.ghost{box-shadow:var(--r-lift-s);border-radius:999px}
+html[data-estilo=relevo] .hero-a>.link{display:block;margin-top:4px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.bandeja){box-shadow:none;padding:0;display:block}
+html[data-estilo=relevo] .qn,html[data-estilo=relevo] .q>h3>strong:first-child{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
