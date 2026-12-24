@@ -1420,12 +1420,17 @@ html[data-estilo=relevo]{--bg:light-dark(#D2DAD5,#2B3133)}
 html[data-estilo=relevo] .folha{background:var(--bg);box-shadow:var(--r-lift)}
 html[data-estilo=relevo] .folha .task,html[data-estilo=relevo] .folha .grupo,html[data-estilo=relevo] .ajustes .grupo,html[data-estilo=relevo] #hist .hold{background:var(--bg);border-radius:22px;padding:14px;box-shadow:var(--r-lift-s);margin:12px 0}
 html[data-estilo=relevo] .folha :is(.nm,.n,button b,strong),html[data-estilo=relevo] #hist :is(.nm,strong){text-decoration:none}
-html[data-estilo=relevo] .hero{position:relative;isolation:isolate}
-html[data-estilo=relevo] .hero::before{content:"";position:absolute;inset:0;border-radius:inherit;background:light-dark(#AEBBB4,#0E1112);transform:translateY(10px);z-index:-1}
-html[data-estilo=relevo] .abas{position:relative;isolation:isolate}
-html[data-estilo=relevo] .abas button[aria-selected=true]{position:relative}
-html[data-estilo=relevo] .abas button[aria-selected=true]::before{content:"";position:absolute;inset:0;border-radius:inherit;background:light-dark(#AEBBB4,#0E1112);transform:translateY(5px);z-index:-1}
 html[data-estilo=relevo] .grupo{position:relative}
 html[data-estilo=relevo] .grupo h3{margin-top:0;padding-top:2px}
 /* nomes nas listas e folhas: sem sublinhado (links de verdade, como o nº do lead, ficam) */
 html[data-estilo=relevo] .folha :is(button,a,span,b):not(.link):not(.lead):not(.ghost):not(.copy){text-decoration:none!important}
+
+/* Relevo, 7ª rodada (24/12): espessura sem pseudo-elemento (sombra sólida deslocada); grupos, Panorama e contraste do escuro */
+html[data-estilo=relevo] .hero{box-shadow:0 10px 0 light-dark(#AEBBB4,#0C0F10),var(--r-lift)}
+html[data-estilo=relevo] .abas button[aria-selected=true]{box-shadow:0 5px 0 light-dark(#AEBBB4,#0C0F10),var(--r-lift-s)}
+html[data-estilo=relevo] .grupo{padding:18px 16px 16px;margin-top:14px;background:var(--bg);border-radius:22px;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .grupo h3{margin:0 0 10px}
+html[data-estilo=relevo] :is(.pano,.pano2,.carta,.mapa-v,.emalerta,.conv,.aviso,.tile,.radar,.chip){background:var(--bg);border-radius:22px;padding:14px;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .chip{border-radius:999px;padding:8px 12px}
+html[data-estilo=relevo]{--r-up:-16px -16px 30px light-dark(rgb(255 255 255/1),rgb(255 255 255/.16))}
+html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){background:light-dark(linear-gradient(145deg,#E7ECE9,#CDD4D0),linear-gradient(145deg,#353D40,#1E2427))}
