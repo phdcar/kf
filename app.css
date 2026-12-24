@@ -1439,3 +1439,20 @@ html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){ba
 html[data-estilo=relevo] .folha div.grupo.grupo.grupo{border-radius:22px;flex-wrap:nowrap;display:block;gap:0;height:auto;min-height:0}
 html[data-estilo=relevo] .folha div.grupo.grupo.grupo>h3{color:var(--soft);opacity:1}
 html[data-estilo=relevo] .folha div.grupo.grupo.grupo>.copy{flex:none;display:inline-flex;align-items:center;min-width:0;width:auto;max-width:100%;min-height:46px;padding:0 20px;margin:0 0 10px;overflow:visible;flex-wrap:nowrap;row-gap:0}
+
+/* Relevo, 8ª rodada (24/12): Panorama em cartão saltado; legenda e vazio como peças; ações da folha em grade 2×2; seletor sem aro salmão; escuro com aresta e parede mais fortes */
+html[data-estilo=relevo] #panorama{background:var(--bg);border-radius:26px;padding:18px 16px 16px;margin:14px 0;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] #panorama h2{margin:0 0 6px}
+html[data-estilo=relevo] #panorama .seg.pv{margin-top:12px}
+html[data-estilo=relevo] .leg-tipo{background:var(--bg);box-shadow:var(--r-sunk);border-radius:18px;padding:10px 12px;margin:0 0 14px;opacity:1}
+html[data-estilo=relevo] .leg-tipo .leg-i{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:5px 10px;margin:2px 4px 2px 0}
+html[data-estilo=relevo] .vazio-p{background:var(--bg);box-shadow:var(--r-sunk);border-radius:18px;padding:14px 16px;margin:12px 0 0}
+html[data-estilo=relevo] .task .qa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px;margin:6px 0 4px 48px;width:calc(100% - 48px)}
+html[data-estilo=relevo] .task .qa>button{width:100%;min-width:0;margin:0;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-estilo=relevo] .task .qa>.q-transf{margin-left:0;background:var(--bg);box-shadow:var(--r-lift-s);color:var(--brown);border-color:transparent}
+html[data-estilo=relevo] .seg{overflow:visible;padding:8px}
+html[data-estilo=relevo] .seg button:focus-visible{outline:none}
+html[data-estilo=relevo]{--r-up:-16px -16px 30px light-dark(rgb(255 255 255/1),rgb(255 255 255/.26));--r-lift-s:-9px -9px 18px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.2)),10px 10px 22px light-dark(rgb(110 125 118/.5),rgb(0 0 0/.95))}
+/* Relevo, 8ª rodada (24/12): cada pendência do Panorama é peça saltada; sem sublinhado nos códigos */
+html[data-estilo=relevo] #panorama .pz{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:20px;padding:12px 14px;margin:12px 0}
+html[data-estilo=relevo] #panorama .pz a,html[data-estilo=relevo] #panorama .pz .nk,html[data-estilo=relevo] #panorama .pz .lead{text-decoration:none}
