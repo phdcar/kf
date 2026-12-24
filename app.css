@@ -1415,3 +1415,17 @@ html[data-estilo=relevo]{--bg:light-dark(#D3DBD6,#282E30)}
 html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){box-shadow:inset 2px 2px 1px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12)),inset -2px -2px 2px light-dark(rgb(90 105 98/.35),rgb(0 0 0/.4)),6px 6px 8px light-dark(rgb(90 105 98/.5),rgb(0 0 0/.85)),var(--r-lift)}
 html[data-estilo=relevo] .abas button[aria-selected=true],html[data-estilo=relevo] .hero-a .bandeja .copy,html[data-estilo=relevo] .hero-a .bandeja .ghost{box-shadow:inset 2px 2px 1px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12)),inset -2px -2px 2px light-dark(rgb(90 105 98/.35),rgb(0 0 0/.4)),3px 3px 5px light-dark(rgb(90 105 98/.5),rgb(0 0 0/.85)),var(--r-lift-s)}
 html[data-estilo=relevo]{--bg:light-dark(#D2DAD5,#2B3133)}
+
+/* Relevo, 6ª rodada (24/12): tarefas e grupos das folhas como peças saltadas; parede de verdade (pseudo-elemento) no cartão Próxima e nas abas; nomes sem sublinhado */
+html[data-estilo=relevo] .folha{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .folha .task,html[data-estilo=relevo] .folha .grupo,html[data-estilo=relevo] .ajustes .grupo,html[data-estilo=relevo] #hist .hold{background:var(--bg);border-radius:22px;padding:14px;box-shadow:var(--r-lift-s);margin:12px 0}
+html[data-estilo=relevo] .folha :is(.nm,.n,button b,strong),html[data-estilo=relevo] #hist :is(.nm,strong){text-decoration:none}
+html[data-estilo=relevo] .hero{position:relative;isolation:isolate}
+html[data-estilo=relevo] .hero::before{content:"";position:absolute;inset:0;border-radius:inherit;background:light-dark(#AEBBB4,#0E1112);transform:translateY(10px);z-index:-1}
+html[data-estilo=relevo] .abas{position:relative;isolation:isolate}
+html[data-estilo=relevo] .abas button[aria-selected=true]{position:relative}
+html[data-estilo=relevo] .abas button[aria-selected=true]::before{content:"";position:absolute;inset:0;border-radius:inherit;background:light-dark(#AEBBB4,#0E1112);transform:translateY(5px);z-index:-1}
+html[data-estilo=relevo] .grupo{position:relative}
+html[data-estilo=relevo] .grupo h3{margin-top:0;padding-top:2px}
+/* nomes nas listas e folhas: sem sublinhado (links de verdade, como o nº do lead, ficam) */
+html[data-estilo=relevo] .folha :is(button,a,span,b):not(.link):not(.lead):not(.ghost):not(.copy){text-decoration:none!important}
