@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 86;
+const VERSAO = 87;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -337,14 +337,16 @@ function guardarObjecao(k, r) { try { const g = JSON.parse(localStorage.getItem(
 // (proxima_duvida e convite entram quando a base tiver: a IA os usa como gancho, sem mudar a conduta)
 // a IA recebe a conduta sem trechos de relato (conduta_ia) e sem rótulos de prova social: nada de material que a base não traz
 const resumoObj = o => ({ id: o.id, titulo: o.titulo, conduta: o.conduta_ia || o.conduta, abordagens: o.abordagens.map(a => ({ nome: a.nome, base: /prova social/i.test(a.base) ? 'Escolha informada' : a.base })), nao_diga: o.nao_diga, fato_obrigatorio: o.fato_obrigatorio, proxima_duvida: o.proxima_duvida, convite: o.convite });
-const soCaminho = (o, dono) => !!o.arvore && (!!o.so_consulta || (!o.os_dois && (dono === 'renata' || dono === 'isis')));
+const soCaminho = (o, dono) => !!o.arvore && (!!o.so_consulta || dono === 'renata' || dono === 'isis');
+// de quem é a conversa no Pergunte à IA: o dono da paciente aberta ou, sem paciente, a lista que está na tela
+const donoIA = () => { const t = iaCtx?.n ? tarefaDe(iaCtx.n)?.t : null; return (t && acharV(t.id)[1]?.id) || aba; };
 let objCarr = null, objErro = null;
 function blocoObjecao(t) {
   const o = objecaoDe(t);
   if (!o) return '';
-  // fala sobre a consulta: a resposta é uma só, a do Caminho até a consulta (Carlos, 23/12). Na lista da Deise, "vou pensar",
+  // cada fala tem uma resposta só, a do Caminho até a consulta (Carlos, 23/12). Na lista da Deise, "vou pensar",
   // "achei caro" e parecidas costumam ser sobre o tratamento: fica o texto padrão, com o caminho a um toque.
-  const caminho = o.arvore ? `<button type="button" class="arv-ob" data-arv-no="${o.arvore}" data-arv-n="${esc(t.n || '')}">${ICONE_ARVORE}<span>${soCaminho(o, acharV(t.id)[1]?.id) ? 'Ver a resposta no caminho' : 'É sobre a consulta? Abrir o caminho'}</span></button>` : '';
+  const caminho = o.arvore ? `<button type="button" class="arv-ob" data-arv-no="${o.arvore}" data-arv-n="${esc(t.n || '')}">${ICONE_ARVORE}<span>${soCaminho(o, acharV(t.id)[1]?.id) ? 'Ver a resposta no caminho' : 'Abrir no Caminho até a consulta'}</span></button>` : '';
   if (soCaminho(o, acharV(t.id)[1]?.id)) return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p>${caminho}</div>`;
   const nome = String(t.n || '').trim().split(/\s+/)[0] || '[Nome]';
   const k = chaveObj(t.n, o.id);
@@ -2143,8 +2145,8 @@ function acharObjecao(q) {
 function prontasHTML() {
   if (!OBJ.length) return '';
   // o que é só sobre a consulta está no caminho; aqui ficam o tratamento e as dúvidas, sem duas respostas para a mesma fala
-  const prontas = OBJ.filter(o => !o.so_consulta), temas = [...new Set(prontas.map(o => o.tema))];
-  return `<button type="button" class="arv-ac" data-arv-no=""><span class="arv-ic">${ICONE_ARVORE}</span><span class="arv-ac-t"><b>Caminho até a consulta</b><small>Valor da consulta, “vou pensar”, silêncio e reserva</small></span>${ARV_SETA}</button><details class="ia-pr"><summary>Respostas prontas para objeções <span>${prontas.length}</span></summary>${temas.map(t => `<h5>${esc(t)}</h5><div class="ia-pr-l">${prontas.filter(o => o.tema === t).map(o => `<button data-obj="${esc(o.id)}">${esc(o.titulo_lista || o.titulo)}</button>`).join('')}</div>`).join('')}</details>`;
+  const prontas = OBJ.filter(o => !soCaminho(o, donoIA())), temas = [...new Set(prontas.map(o => o.tema))];
+  return `<button type="button" class="arv-ac" data-arv-no=""><span class="arv-ic">${ICONE_ARVORE}</span><span class="arv-ac-t"><b>Caminho até a consulta</b><small>Valor, medo, dúvidas, agenda e silêncio</small></span>${ARV_SETA}</button><details class="ia-pr"><summary>Respostas prontas para objeções <span>${prontas.length}</span></summary>${temas.map(t => `<h5>${esc(t)}</h5><div class="ia-pr-l">${prontas.filter(o => o.tema === t).map(o => `<button data-obj="${esc(o.id)}">${esc(o.titulo_lista || o.titulo)}</button>`).join('')}</div>`).join('')}</details>`;
 }
 function abrirIA(ctx) {
   iaCtx = ctx && ctx.n ? ctx : null; iaR = null;
@@ -2174,10 +2176,10 @@ function mostrarIA(r) {
     ${r.porque ? `<h4>Por que a ★</h4><p>${esc(r.porque)}</p>` : ''}
     ${nd.length ? `<h4>Não diga</h4><ul class="nd">${nd.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${r.proximo_passo ? `<h4>Depois</h4><p>${esc(r.proximo_passo)}</p>` : ''}
-    ${r.caminho ? `<button type="button" class="arv-ob" data-arv-no="${r.arvore}">${ICONE_ARVORE}<span>Ver a resposta no Caminho até a consulta</span></button>${r.achada ? '<p class="ia-av">Não era isso? <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button></p>' : ''}` : r.pronta ? `<p class="ia-av">Texto padrão da KF${r.achada ? `, achado pelo que foi escrito (“${esc(r.titulo)}”)` : ''}${r.motivo ? `. A IA não respondeu agora (${esc(r.motivo)})` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>${r.arvore ? `<button type="button" class="arv-ob" data-arv-no="${r.arvore}">${ICONE_ARVORE}<span>É sobre a consulta? Abrir o caminho</span></button>` : ''}` : r.personalizada ? `<p class="ia-av">Escrita agora pela IA, com a conduta da KF para “${esc(r.objecao)}”. Leia antes de enviar.</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
+    ${r.caminho ? `<button type="button" class="arv-ob" data-arv-no="${r.arvore}">${ICONE_ARVORE}<span>Ver a resposta no Caminho até a consulta</span></button>${r.achada ? '<p class="ia-av">Não era isso? <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button></p>' : ''}` : r.pronta ? `<p class="ia-av">Texto padrão da KF${r.achada ? `, achado pelo que foi escrito (“${esc(r.titulo)}”)` : ''}${r.motivo ? `. A IA não respondeu agora (${esc(r.motivo)})` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>${r.arvore ? `<button type="button" class="arv-ob" data-arv-no="${r.arvore}">${ICONE_ARVORE}<span>Abrir no Caminho até a consulta</span></button>` : ''}` : r.personalizada ? `<p class="ia-av">Escrita agora pela IA, com a conduta da KF para “${esc(r.objecao)}”. Leia antes de enviar.</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
 }
 function mostrarPronta(o, achada, motivo) {
-  if (o.so_consulta) { mostrarIA({ ...o, abordagens: [], porque: '', caminho: true, achada }); return; }
+  if (soCaminho(o, donoIA())) { mostrarIA({ ...o, abordagens: [], porque: '', caminho: true, achada }); return; }
   const nome = primeiroNome();
   iaSel = o.recomendada || 0;
   mostrarIA({ ...o, pronta: true, achada, motivo, abordagens: o.abordagens.map(a => ({ ...a, mensagem: a.mensagem.replace(/\[Nome\]/g, nome) })) });

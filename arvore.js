@@ -29,7 +29,7 @@ function renderAcesso() { const el = $('arvac'); if (el && app.histAtual) el.inn
 function abrirArvore(n, no, esp) {
   n = n && ehPaciente(n) ? n : '';
   const g = n ? arvLer(n) : null, t = n ? tarefaDe(n)?.t : null, s = esp?.situacao;
-  arv = { n, k: n ? chaveG(n) : '', tr: g?.tr || [], v: g?.v || {}, ini: false, det: '', todos: false, ver: -1, edita: false, falta: '', livre: false,
+  arv = { n, k: n ? chaveG(n) : '', tr: g?.tr || [], v: g?.v || {}, ini: false, det: '', todos: false, ver: -1, edita: false, falta: '', livre: false, gr: -1,
     janela: s?.janela || null, modelo: s?.modelo || '',
     // o que a ficha já registra, para a equipe consultar ao completar; nada é preenchido por suposição
     dica: [t?.s, s?.falado].filter(Boolean).join(' · ') };
@@ -88,12 +88,17 @@ function arvPasso() {
 }
 function arvForm(cs) {
   const hs = ['diaA', 'diaB', 'diaC', 'diaD'].filter(c => arv.v[c]).slice(-2).map(c => arv.v[c]);
-  return `<form class="arv-fo" id="arvfo" autocomplete="off">${cs.map(c => `<div class="arv-c${arv.falta === c ? ' falta' : ''}"><label for="av-${c}">${esc(ARV.CAMPOS[c].l)}</label><small id="ad-${c}">${esc(ARV.CAMPOS[c].d)}</small>${c === 'queixa' && arv.dica ? `<small class="arv-di">Na ficha: ${esc(arv.dica)}</small>` : ''}${c === 'dia' && hs.length ? `<div class="arv-h">${hs.map(h => `<button type="button" data-v="hora" data-h="${esc(h)}">${esc(h)}</button>`).join('')}</div>` : ''}<input id="av-${c}" data-c="${c}" aria-describedby="ad-${c}" autocapitalize="${c === 'nome' ? 'words' : 'none'}" enterkeyhint="next" placeholder="Ex.: ${esc(ARV.CAMPOS[c].ex)}" value="${esc(arv.v[c] || '')}"></div>`).join('')}<div class="acoes"><button type="submit" class="copy">Copiar</button><button type="button" class="link lil" data-v="pronto">Fechar</button></div></form>`;
+  return `<form class="arv-fo" id="arvfo" autocomplete="off">${cs.map(c => `<div class="arv-c${arv.falta === c ? ' falta' : ''}"><label for="av-${c}">${esc(ARV.CAMPOS[c].l)}</label><small id="ad-${c}">${esc(ARV.CAMPOS[c].d)}</small>${c === 'queixa' && arv.dica ? `<small class="arv-di">Na ficha: ${esc(arv.dica)}</small>` : ''}${c === 'dia' && hs.length ? `<div class="arv-h">${hs.map(h => `<button type="button" data-v="hora" data-h="${esc(h)}">${esc(h)}</button>`).join('')}</div>` : ''}<input id="av-${c}" data-c="${c}" aria-describedby="ad-${c}" autocapitalize="${c === 'nome' ? 'words' : 'none'}" enterkeyhint="next" placeholder="${ARV.CAMPOS[c].ex ? `Ex.: ${esc(ARV.CAMPOS[c].ex)}` : ''}" value="${esc(arv.v[c] || '')}"></div>`).join('')}<div class="acoes"><button type="submit" class="copy">Copiar</button><button type="button" class="link lil" data-v="pronto">Fechar</button></div></form>`;
 }
 function arvInicio() {
   const nome = arv.v.nome;
   return `${arv.tr.length ? `<ol class="arv-e">${arvDegraus(arv.tr)}</ol>` : ''}<h3 class="arv-pg" tabindex="-1" id="arvh">O que ${nome ? esc(nome) : 'a pessoa'} disse${arv.tr.length ? ' agora' : ''}?</h3><p class="hist-sub">Toque na frase mais parecida. A cada resposta, a conversa desce um degrau.</p>
-    ${ARV.INICIO.map(([g, its]) => `<section class="arv-g"><h4>${esc(g)}</h4>${arvLista(its, false)}</section>`).join('')}`;
+    <ul class="arv-as">${ARV.INICIO.map(([g, its, sub], i) => {
+      // assunto de uma fala só abre direto; os outros mostram as falas ali mesmo
+      if (its.length === 1) return `<li>${arvLista([[its[0][0], its[0][1], g !== its[0][0] ? g : '']], false)}</li>`;
+      const on = arv.gr === i;
+      return `<li class="arv-as-i${on ? ' on' : ''}"><button type="button" class="arv-as-b" data-v="grupo" data-i="${i}" aria-expanded="${on}"><span><b>${esc(g)}</b>${on ? '' : `<small>${esc(sub)}</small>`}</span>${ARV_BAIXO}</button>${on ? arvLista(its, false) : ''}</li>`;
+    }).join('')}</ul>`;
 }
 function arvDesenha() {
   if (!arv) return;
@@ -113,7 +118,7 @@ function arvMira(suave = true) {
 
 // ---------- andar ----------
 function arvAnda(k, fala) {
-  if (k === 'inicio') { arv.ini = true; arv.ver = -1; arv.livre = true; arvDesenha(); arvMira(); return; }
+  if (k === 'inicio') { arv.ini = true; arv.gr = -1; arv.ver = -1; arv.livre = true; arvDesenha(); arvMira(); return; }
   const u = arv.tr[arv.tr.length - 1];
   // o degrau que fica guarda o texto como foi enviado
   if (u && u.m) u.t = arvTexto(u.m);
@@ -154,10 +159,17 @@ document.addEventListener('click', e => {
   if (d.v === 'fechar') fecharArvore();
   else if (d.v === 'ir') { arvAnda(d.k, d.fala); if (d.k !== 'inicio') arvMira(); }
   else if (d.v === 'ver') { const i = Number(d.i); arv.ver = arv.ver === i ? -1 : i; if (arv.edita) arvLerCampos(); arvDesenha(); $('arvc').querySelector(`[data-v=ver][data-i="${i}"]`)?.focus({ preventScroll: true }); }
+  else if (d.v === 'grupo') {
+    const i = Number(d.i); arv.gr = arv.gr === i ? -1 : i; arvDesenha();
+    const b2 = $('arvc').querySelector(`[data-v=grupo][data-i="${i}"]`), el = $('arv'); b2.focus({ preventScroll: true });
+    // o assunto que se abre fica com o título à vista, mesmo quando o de cima se fecha
+    const y = b2.getBoundingClientRect().top - el.getBoundingClientRect().top - $('arvtopo').offsetHeight - 10;
+    if (arv.gr === i && (y < 0 || b2.closest('li').getBoundingClientRect().bottom > innerHeight)) el.scrollBy({ top: y, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   else if (d.v === 'para') arvPara(Number(d.i));
   else if (d.v === 'todos') { arv.todos = true; arvDesenha(); $('arvc').querySelector('[data-v=ver]')?.focus({ preventScroll: true }); }
   else if (d.v === 'volta') { if (arv.ini) { arv.ini = false; arvDesenha(); arvMira(); } else if (arv.tr.length > 1) arvPara(arv.tr.length - 2); else { arv.v = { ...arv.tr[0].antes }; arv.tr = []; arvGuardar(); arvDesenha(); arvMira(); } }
-  else if (d.v === 'zera') { const g = { tr: arv.tr, v: arv.v }, k = arv.k; arv.tr = []; arv.v = g.v.nome ? { nome: g.v.nome } : {}; arv.ini = false; arv.edita = false; arvGuardar(); arvDesenha(); arvMira(); toast('Caminho recomeçado.', false, () => { if (arv?.k !== k) return; Object.assign(arv, g); arvGuardar(); arvDesenha(); arvMira(); }); }
+  else if (d.v === 'zera') { const g = { tr: arv.tr, v: arv.v }, k = arv.k; arv.tr = []; arv.v = g.v.nome ? { nome: g.v.nome } : {}; arv.ini = false; arv.gr = -1; arv.edita = false; arvGuardar(); arvDesenha(); arvMira(); toast('Caminho recomeçado.', false, () => { if (arv?.k !== k) return; Object.assign(arv, g); arvGuardar(); arvDesenha(); arvMira(); }); }
   else if (d.v === 'det') { arv.det = arv.det === d.d ? '' : d.d; if (arv.edita) arvLerCampos(); arvDesenha(); $('arvc').querySelector(`[data-v=det][data-d=${d.d}]`)?.focus({ preventScroll: true }); }
   else if (d.v === 'livre') { arv.livre = true; arvDesenha(); $('arvc').querySelector('[data-v=copiar]')?.focus({ preventScroll: true }); }
   else if (d.v === 'campo') { if (!(arv.janela && !arv.janela.aberta && !arv.livre)) arvEditar(d.c); }
