@@ -1140,15 +1140,15 @@ html[data-estilo=relevo]{
   --card:var(--bg);--elev:var(--bg);--sel:var(--bg);
   --cell2:light-dark(#D6DFDA,#262C29);
   --ink:light-dark(#18201D,#EEF3F0);
-  --soft:light-dark(#46524C,#B4BFB9);
+  --soft:light-dark(#3F4B45,#CAD4CF);
   --line:light-dark(rgb(104 124 114/.22),rgb(255 255 255/.07));
-  --r-up:-7px -7px 16px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.055));
-  --r-down:8px 10px 20px light-dark(rgb(104 124 114/.44),rgb(0 0 0/.6));
-  --r-in:inset 5px 6px 11px light-dark(rgb(104 124 114/.4),rgb(0 0 0/.55));
+  --r-up:-12px -12px 28px light-dark(rgb(255 255 255/.98),rgb(255 255 255/.17));
+  --r-down:16px 18px 38px light-dark(rgb(96 116 106/.7),rgb(0 0 0/.84));
+  --r-in:inset 6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65));
   --r-lift:var(--r-up),var(--r-down);
-  --r-lift-s:-4px -4px 9px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.055)),4px 5px 11px light-dark(rgb(104 124 114/.44),rgb(0 0 0/.6));
-  --r-sunk:inset 5px 6px 11px light-dark(rgb(104 124 114/.4),rgb(0 0 0/.55)),inset -5px -5px 10px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.045));
-  --r-sunk-s:inset 3px 3px 6px light-dark(rgb(104 124 114/.38),rgb(0 0 0/.55)),inset -3px -3px 6px light-dark(rgb(255 255 255/.88),rgb(255 255 255/.05));
+  --r-lift-s:-6px -6px 14px light-dark(rgb(255 255 255/.98),rgb(255 255 255/.12)),7px 8px 16px light-dark(rgb(104 124 114/.56),rgb(0 0 0/.72));
+  --r-sunk:inset 6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65)),inset -6px -6px 12px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.07));
+  --r-sunk-s:inset 4px 4px 8px light-dark(rgb(104 124 114/.45),rgb(0 0 0/.6)),inset -4px -4px 8px light-dark(rgb(255 255 255/.88),rgb(255 255 255/.06));
 }
 /* saltado grande: cartões, folhas e a barra de abas */
 html[data-estilo=relevo] :is(.pano,.pano2,.carta,.emalerta:not(.vivo),.placar,.foco-c,.hist-dia,.conv,.msg,.ia-ctx,.ver,.aviso,.tile.zero,.tq,.rd-g div,.hero:not(.urg):not(.feito),.folha,.gaveta,.abas){box-shadow:var(--r-lift)}
@@ -1200,3 +1200,148 @@ html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset 
 /* entrada do Relevo (gotaIntro): conteúdo escondido enquanto a gota entra; depois cartões vazios, só o relevo, e o texto volta */
 html[data-estilo=relevo] #app.gota-entra > *{visibility:hidden}
 html[data-estilo=relevo] #app.gota-vazio *{color:transparent!important}
+
+/* ---------- Relevo completo (24/12, captura do iPhone do Carlos) ----------
+   Todas as superfícies, não só as de algumas telas: base única, saltada com a sombra dupla; campos e trilhos afundados.
+   Cor de situação vira acento (faixa, ponto, número, texto) ou um tom leve sobre a base. Borda fina some. */
+html[data-estilo=relevo]{
+  --elev:var(--bg);
+  --redbg:color-mix(in srgb,var(--red) 11%,var(--bg));
+  --ambbg:color-mix(in srgb,var(--amb) 13%,var(--bg));
+  --grnbg:color-mix(in srgb,var(--grn) 12%,var(--bg));
+  --lilbg:color-mix(in srgb,var(--lil) 8%,var(--bg));
+}
+html[data-estilo=relevo] :is(.hero,.hero.feito,.hero.urg,.sos-box,.sos-box.ok,.radar,.emalerta,.adiar,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.tile,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.folha,.gaveta,.chip,.chip.zero,.pac-t,.pac-n,.nomes span,.nomes button,.ganchos button,.mini,.ghost,.filtro,.ia-ex button,.ia-pr-l button){border-color:transparent}
+html[data-estilo=relevo] :is(.hero,.hero.feito,.tile,.tile.zero,.chip,.chip.zero,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.adiar){box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .hero.urg{box-shadow:inset 4px 0 0 var(--red),var(--r-lift)}
+html[data-estilo=relevo] .sos-box{box-shadow:inset 4px 0 0 var(--red),var(--r-lift)}
+html[data-estilo=relevo] .sos-box.ok{box-shadow:inset 4px 0 0 var(--grn),var(--r-lift)}
+html[data-estilo=relevo] .radar{box-shadow:inset 4px 0 0 var(--amb),var(--r-lift)}
+html[data-estilo=relevo] .emalerta{box-shadow:inset 4px 0 0 var(--red),var(--r-lift)}
+html[data-estilo=relevo] .chip.zero{box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] :is(.pac-t,.pac-n,.ghost,.mini,.filtro,.ia-ex button,.ia-pr-l button,.ganchos button,.nomes span,.nomes button){box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .pac-t{border-radius:999px;background:var(--bg)}
+html[data-estilo=relevo] .pac-n[aria-checked=true],html[data-estilo=relevo] .pac-n.atual{box-shadow:var(--r-sunk-s)}
+html[data-estilo=relevo] .ia-pr,html[data-estilo=relevo] .ia-r{box-shadow:none;background:transparent}
+html[data-estilo=relevo] :is(.adiar input,.ia-pr input,.campo input,#iaq){box-shadow:var(--r-sunk)}
+/* barra de abas: saltada, pílula afundada */
+html[data-estilo=relevo] nav{background:var(--bg);border-color:transparent;box-shadow:var(--r-lift)}
+html[data-estilo=relevo] nav::before,html[data-estilo=relevo] nav::after{display:none}
+html[data-estilo=relevo] nav .lente{background:var(--cell2);box-shadow:var(--r-sunk);border:0}
+/* o que se toca ou segura nunca vira seleção nem menu do iPhone (Copy / Look Up / Translate), nos dois desenhos; texto corrido continua selecionável */
+button,[role=button],.copy,.segurar,[data-seg],[data-a],[data-hero],.chip,.tile,.nomes span,.pac-n,nav a,.ck{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* cartões de vidro (Para hoje, Agenda, Como conduzir, IA, pílulas do topo, progresso): no Relevo, base saltada, sem borda */
+html[data-estilo=relevo] .glass{background:var(--bg);border:0;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .glass::before,html[data-estilo=relevo] .glass::after{display:none}
+html[data-estilo=relevo] .glass.q-red{background:var(--redbg)}
+html[data-estilo=relevo] .hero-m{border:0;background:var(--bg)}
+/* urgente: base com faixa e rótulo vermelhos, sem tinta cheia */
+html[data-estilo=relevo] .hero.urg{background:var(--bg)}
+/* acento em vez de tinta: a situação fica no número, no ponto e no rótulo; o cartão segue a base */
+html[data-estilo=relevo] .glass.q-red{--glass:var(--bg);background:var(--bg)}
+html[data-estilo=relevo] body::before{background:none!important}
+html[data-estilo=relevo] .qonda{display:none}
+html[data-estilo=relevo] .avv{background:var(--bg);border:0;box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .avv-r{border-radius:999px;box-shadow:var(--r-sunk-s)}
+html[data-estilo=relevo] .avv-k{box-shadow:var(--r-lift-s);background:var(--accent)}
+html[data-estilo=relevo] .avv-k:active{box-shadow:var(--r-down)}
+html[data-estilo=relevo] .ia-btn{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .ia-r,html[data-estilo=relevo] .ia-pr{background:var(--bg)}
+html[data-estilo=relevo] .ganchos button{box-shadow:var(--r-lift-s);background:var(--bg);border-color:transparent}
+html[data-estilo=relevo] .q ul li+li{border-top:1px solid color-mix(in srgb,var(--soft) 16%,transparent);margin-top:6px;padding-top:6px}
+html[data-estilo=relevo] .q li>button{min-height:32px}
+html[data-estilo=relevo] .q>h3 strong,html[data-estilo=relevo] .q .cont,html[data-estilo=relevo] .emalerta .cont{white-space:nowrap;width:auto}
+html[data-estilo=relevo] .q>h3 strong:has(small),html[data-estilo=relevo] .emalerta .cont:has(small){display:inline-flex;align-items:center;justify-content:center;padding:0 9px}
+html[data-estilo=relevo] .qn:has(small){display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;width:auto;min-width:34px;padding:0 9px;gap:0}
+html[data-estilo=relevo] #iaq,html[data-estilo=relevo] #iaq:focus{box-shadow:var(--r-sunk);outline:none;border-color:transparent}
+html[data-estilo=relevo] .hero.feito{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .hero.feito .hero-k{color:var(--grn)}
+html[data-estilo=relevo] .hero.feito h3::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--grn);margin-right:8px;vertical-align:middle}
+html[data-estilo=relevo] .mapa-btn{background:var(--bg);border:0;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{border-radius:28px 28px 0 0!important}
+html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px))!important;box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .task .qa{padding:7px;margin:6px 0 4px 48px;border-radius:24px;background:var(--bg);box-shadow:var(--r-sunk);width:calc(100% - 48px);gap:8px}
+html[data-estilo=relevo] .acoes{display:flex!important;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:0;margin-top:14px;box-shadow:none;background:none}
+html[data-estilo=relevo] .adiar{background:var(--bg);box-shadow:var(--r-lift-s);padding:14px}
+html[data-estilo=relevo] .mq.on{background:var(--bg);box-shadow:var(--r-sunk-s);color:var(--ink);border-color:transparent}
+html[data-estilo=relevo] .adiar .rapidos{background:var(--bg);box-shadow:var(--r-sunk);border-radius:22px;padding:8px;gap:8px;display:flex;flex-wrap:wrap}
+html[data-estilo=relevo] .adiar .mq{background:var(--bg);border:0;box-shadow:var(--r-lift-s);min-height:40px;padding:0 14px;border-radius:999px;color:var(--ink)}
+html[data-estilo=relevo] .adiar .rapidos .mq{background:transparent;box-shadow:none}
+html[data-estilo=relevo] .adiar .rapidos .mq.on{background:var(--bg);box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .adiar .mq.on{color:var(--ink)}
+html[data-estilo=relevo] .adiar input,html[data-estilo=relevo] .adiar input:focus{background:var(--bg);box-shadow:var(--r-sunk);border:0;outline:none;border-radius:16px}
+html[data-estilo=relevo] .adiar .campo.cal input{box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .adiar .copy{background:linear-gradient(100deg,#F0AE94,#E9977A);color:var(--salmao-txt);box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .adiar .acoes{position:sticky;bottom:-14px;z-index:2;background:var(--bg);padding:12px 0 14px;margin-top:0}
+html[data-estilo=relevo] .adiar .acoes .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 18px;min-height:44px;display:inline-flex;align-items:center}
+html[data-estilo=relevo] .q-copy{background:linear-gradient(100deg,#F0AE94,#E9977A);color:var(--salmao-txt)}
+html[data-estilo=relevo] .ck{background:var(--bg);box-shadow:var(--r-sunk-s);border:0}
+html[data-estilo=relevo] .task .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:6px 12px;min-height:34px;display:inline-flex;align-items:center}
+html[data-estilo=relevo] .mapa-btn{min-height:44px;padding:0 18px;display:inline-flex;align-items:center;background:var(--bg);border:0;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .mapa-v{background:var(--bg);box-shadow:var(--r-lift);border-radius:24px;padding:16px 16px 14px;margin:12px 0 8px}
+html[data-estilo=relevo] .mapa-v .leg-c{margin:0 0 8px;line-height:1.45}
+html[data-estilo=relevo] .mapa-v>h4,html[data-estilo=relevo] .mapa-v h3{margin:16px 0 8px}
+html[data-estilo=relevo] .mapa-tab-w{background:var(--bg);box-shadow:var(--r-sunk);border-radius:18px;padding:6px 10px;margin:8px 0 6px;overflow-x:auto}
+html[data-estilo=relevo] .mapa-t{width:max-content;min-width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums}
+html[data-estilo=relevo] .mapa-t th:first-child,html[data-estilo=relevo] .mapa-t td:first-child{width:auto}
+html[data-estilo=relevo] .mapa-t th,html[data-estilo=relevo] .mapa-t td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:middle}
+html[data-estilo=relevo] .mapa-t th[scope=col]{font-size:11.5px;color:var(--soft);font-weight:600}
+html[data-estilo=relevo] .mapa-t th[scope=row]{text-align:left;white-space:normal;font-weight:600;min-width:120px;max-width:150px}
+html[data-estilo=relevo] .mapa-t tr:last-child>*{border-bottom:0}
+html[data-estilo=relevo] .mapa-t thead th{border-bottom:1px solid var(--line)}
+html[data-estilo=relevo] .pano-k,html[data-estilo=relevo] .kommo-ch{background:var(--bg);box-shadow:var(--r-lift-s);border:0}
+html[data-estilo=relevo] .ganchos button[aria-checked=true]{box-shadow:var(--r-sunk-s);background:var(--bg);color:var(--lil);border-color:transparent}
+html[data-estilo=relevo] .ia-go{box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .gch{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .copy.hold,html[data-estilo=relevo] .hold.kq{box-shadow:var(--r-lift-s)}
+/* textos de sugestão e mensagens: poço afundado, como os campos */
+html[data-estilo=relevo] :is(.msg,.hero-m,.ia-r .msg){box-shadow:var(--r-sunk);background:var(--bg)}
+/* mensagem de sugestão: caixa de respiro, como a da ficha (a fenda fina cortava o texto) */
+html[data-estilo=relevo] .msg{display:block;padding:14px 16px;min-height:56px;border-radius:18px;line-height:1.45}
+/* sem responsável: o círculo fica afundado, com o traço tracejado dentro */
+html[data-estilo=relevo] [data-resp=""]>.flor{border-radius:50%;box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .hero-m{display:block;padding:14px 16px;min-height:56px;border-radius:18px;line-height:1.45}
+/* caixas afundadas de texto: respiro e altura do texto, com folga também para mensagens longas */
+html[data-estilo=relevo] :is(.hero-m,.msg,.ia-r .msg){padding:14px 18px!important;min-height:56px;height:auto;display:block;overflow:visible;line-height:1.5!important;box-shadow:var(--r-sunk)!important}
+/* em camadas, como no vídeo: o botão salta de dentro de uma calha afundada, em par de luz e sombra colado à forma (sem sombra solta) */
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)),html[data-estilo=relevo] div:has(> .ghost),html[data-estilo=relevo] div:has(> .mini){box-shadow:var(--r-sunk);border-radius:20px;padding:6px}
+html[data-estilo=relevo] .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *){box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *):active{box-shadow:var(--r-sunk-s)}
+/* referência do Ata Viva (Pendências, Gravações): raios generosos, pílulas inteiras, peças com espaço entre si */
+html[data-estilo=relevo] :is(.pano,.pano2,.carta,.hero,.q,.tile,.conv,.radar,.emalerta,.sos-box,.ia-ctx,.folha,.gaveta,.adiar,.hist-com,.arv-ac){border-radius:28px}
+html[data-estilo=relevo] :is(.copy,.ghost,.mini,.chip,.seg,.abas,.filtro,.ia-ex button,.ia-pr-l button){border-radius:999px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)){border-radius:999px}
+html[data-estilo=relevo] :is(.hero,.q,.pano,.pano2,.tile,.conv){margin-block:10px}
+/* número num medalhão afundado, como o "7" de Pendências */
+html[data-estilo=relevo] .q>h3 strong,html[data-estilo=relevo] .q .cont,html[data-estilo=relevo] .emalerta .cont{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
+/* 1. bandeja: o botão preenche a calha, como "Gravar reunião" no Ata Viva */
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)){display:flex;gap:8px;align-items:center;padding:6px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)) > .copy{flex:1;min-width:0}
+/* 2. poços de texto com cantos de 20 px */
+html[data-estilo=relevo] :is(.msg,.hero-m,.ia-r .msg){border-radius:20px}
+/* 3. espaço entre cartões para a sombra respirar */
+html[data-estilo=relevo] .quad{gap:18px}
+html[data-estilo=relevo] :is(.hero,.pano,.pano2,.conv,.radar,.emalerta,.sos-box,.ia-ctx){margin-block:18px}
+/* 6. Esperando: sem halo nem contorno; vermelho só no número e nos pontos */
+html[data-estilo=relevo] .emalerta,html[data-estilo=relevo] .emalerta.vivo{box-shadow:var(--r-lift);animation:none;border-color:transparent;outline:0}
+/* 7. números em círculo afundado */
+html[data-estilo=relevo] :is(.cont,.q>h3>strong:first-child,.q>h3>span:first-child){display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
+/* 8. seletor: trilho afundado, peça ativa saltada */
+html[data-estilo=relevo] .abas{box-shadow:var(--r-sunk);background:var(--cell2)}
+html[data-estilo=relevo] .abas button[aria-selected=true]{background:var(--bg);box-shadow:var(--r-lift-s);color:var(--brown)}
+/* 9. ficha: base em relevo, sem tinta roxa nem lilás chapado */
+html[data-estilo=relevo] :is(.hist-com,.conv,.ia-ctx,.radar,.ia-r){background:var(--bg)}
+html[data-estilo=relevo] .copy{white-space:nowrap}
+html[data-estilo=relevo] .emalerta{background:var(--bg)}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)) > .copy{padding:0 12px;font-size:14.5px;overflow:hidden;text-overflow:ellipsis}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)){flex-wrap:wrap;row-gap:8px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)) > .copy{flex:1 1 auto;min-width:max-content;overflow:visible;text-overflow:clip}
+/* bandeja só com os botões de ação, com 8 px de respiro; o link "Uma por vez" fica de fora, abaixo */
+.bandeja{display:contents}
+html[data-estilo=relevo] .bandeja{display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;box-shadow:var(--r-sunk);margin-bottom:12px}
+html[data-estilo=relevo] .bandeja>.copy{flex:1 1 auto;min-width:max-content}
+html[data-estilo=relevo] .bandeja>.copy:not(.hold):not(.segurar){box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .bandeja>.ghost{box-shadow:var(--r-lift-s);border-radius:999px}
+html[data-estilo=relevo] .hero-a>.link{display:block;margin-top:4px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.bandeja){box-shadow:none;padding:0;display:block}
+html[data-estilo=relevo] .qn,html[data-estilo=relevo] .q>h3>strong:first-child{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
