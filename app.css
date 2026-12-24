@@ -1368,3 +1368,21 @@ html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){ba
 html[data-estilo=relevo] .abas button[aria-selected=true]{background:var(--bg);color:var(--brown);box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .abas{box-shadow:var(--r-sunk)}
 html[data-estilo=relevo] .trilho{box-shadow:var(--r-sunk-s)}
+
+/* Relevo esculpido, 2ª rodada (24/12): fundo um tom mais fundo no claro; luz branca nítida e sombra densa; peças mais grossas; leitos com botão saltado dentro */
+html[data-estilo=relevo]{
+  --bg:light-dark(#D6DFDA,#1F2523);
+  --cell2:light-dark(#C8D3CD,#2A312E);
+  --r-up:-16px -16px 24px light-dark(rgb(255 255 255/1),rgb(255 255 255/.14));
+  --r-down:22px 24px 32px light-dark(rgb(40 56 49/.72),rgb(0 0 0/.92));
+  --r-lift:var(--r-up),var(--r-down);
+  --r-lift-s:-7px -7px 13px light-dark(rgb(255 255 255/1),rgb(255 255 255/.12)),9px 10px 15px light-dark(rgb(40 56 49/.62),rgb(0 0 0/.75));
+  --r-sunk:inset 8px 9px 14px light-dark(rgb(44 62 54/.55),rgb(0 0 0/.75)),inset -6px -6px 12px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.07));
+  --r-sunk-s:inset 4px 5px 9px light-dark(rgb(44 62 54/.5),rgb(0 0 0/.7)),inset -4px -4px 8px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.06));
+}
+html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){background-image:linear-gradient(160deg,light-dark(rgb(255 255 255/.4),rgb(255 255 255/.05)),rgb(255 255 255/0) 50%,light-dark(rgb(44 62 54/.1),rgb(0 0 0/.2)))}
+html[data-estilo=relevo] .hero-a .bandeja{border-radius:999px;box-shadow:var(--r-sunk);padding:6px;display:inline-flex;gap:6px;align-items:center;max-width:100%}
+html[data-estilo=relevo] .hero-a .copy,html[data-estilo=relevo] .hero-a .ghost{box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .abas{box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .abas button[aria-selected=true]{box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .trilho{box-shadow:var(--r-sunk-s)}
