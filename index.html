@@ -18,8 +18,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=85">
-<script>try{var p=JSON.parse(localStorage.getItem('kf-plano-prefs')||'{}');if(p.tema==='light'||p.tema==='dark')document.documentElement.dataset.aparencia=p.tema;if(p.texto)document.documentElement.style.setProperty('--z',p.texto)}catch(e){}</script>
+<link rel="stylesheet" href="app.css?v=86">
+<script>try{var p=JSON.parse(localStorage.getItem('kf-plano-prefs')||'{}');if(p.tema==='light'||p.tema==='dark')document.documentElement.dataset.aparencia=p.tema;if(p.texto)document.documentElement.style.setProperty('--z',p.texto);if(p.estilo==='relevo')document.documentElement.dataset.estilo='relevo'}catch(e){}</script>
 </head>
 <body>
 <div class="wrap">
@@ -66,6 +66,9 @@
   <div class="grupo"><h3>Fundo</h3><div class="seg s3" role="radiogroup" aria-label="Fundo">
     <button role="radio" data-tema-ui="auto">Automático</button><button role="radio" data-tema-ui="light">Claro</button><button role="radio" data-tema-ui="dark">Escuro</button></div>
     <p class="dica">Automático segue o aparelho: claro de dia, escuro à noite.</p></div>
+  <div class="grupo"><h3>Desenho</h3><div class="seg s2" role="radiogroup" aria-label="Desenho">
+    <button role="radio" data-estilo-ui="classico">Clássico</button><button role="radio" data-estilo-ui="relevo">Relevo</button></div>
+    <p class="dica">Relevo faz cartões e botões saírem do fundo. As cores de cada situação e da clínica não mudam. Fica guardado neste aparelho.</p></div>
   <div class="grupo"><h3>Tamanho da letra</h3><div class="seg s4" role="radiogroup" aria-label="Tamanho da letra">
     <button role="radio" data-texto="0.9" aria-label="Menor"><span style="font-size:13px">A</span></button><button role="radio" data-texto="1" aria-label="Normal"><span style="font-size:16px">A</span></button><button role="radio" data-texto="1.15" aria-label="Maior"><span style="font-size:19px">A</span></button><button role="radio" data-texto="1.3" aria-label="Bem maior"><span style="font-size:22px">A</span></button></div>
     <p class="dica">Fica guardado neste aparelho.</p></div>
@@ -79,6 +82,6 @@
 <script src="tipo-paciente.js?v=73"></script>
 <script src="arvore-textos.js?v=83"></script>
 <script src="arvore.js?v=83"></script>
-<script src="app.js?v=85"></script>
+<script src="app.js?v=86"></script>
 </body>
 </html>
