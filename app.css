@@ -1121,34 +1121,47 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .hold>*{pointer-events:none}
 
 /* ---------- Desenho em relevo (Ajustes › Desenho) ----------
-   Só a superfície muda: cartões e botões saem do fundo (luz em cima à esquerda, sombra embaixo à direita);
-   campos e trilhos afundam. Cores de situação (vermelho, amarelo, verde, lilás) e o marrom da clínica não mudam. */
+   Valores do Ata Viva (v49), para ficar igual: fundo, cartões e botões da mesma cor; saltado (luz em cima à esquerda, sombra
+   embaixo à direita) e afundado; botão principal com degradê; toque afunda a sombra na hora e encolhe.
+   Cores de situação (vermelho, amarelo, verde, lilás) e o marrom da clínica continuam. Destaque: o salmão do trilho, pedido do Carlos (24/12). */
 html[data-estilo=relevo]{
   --salmao:#EDA084;--salmao-txt:#3B1D12;
-  --bg:light-dark(#e3e8e4,#1c1f21);
+  --bg:light-dark(#E2E9E5,#1A1E1C);
   --card:var(--bg);--elev:var(--bg);--sel:var(--bg);
-  --soft:light-dark(#585e5b,#a2a9a5);
-  --line:light-dark(rgb(118 126 122/.2),rgb(255 255 255/.07));
-  --r-up:-6px -6px 14px light-dark(rgb(255 255 255/.92),rgb(255 255 255/.05));
-  --r-down:7px 8px 16px light-dark(rgb(118 126 122/.42),rgb(0 0 0/.6));
-  --r-in:inset 4px 5px 10px light-dark(rgb(118 126 122/.42),rgb(0 0 0/.55));
+  --cell2:light-dark(#D6DFDA,#262C29);
+  --ink:light-dark(#18201D,#EEF3F0);
+  --soft:light-dark(#46524C,#B4BFB9);
+  --line:light-dark(rgb(104 124 114/.22),rgb(255 255 255/.07));
+  --r-lift:-7px -7px 16px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.055)),8px 10px 20px light-dark(rgb(104 124 114/.44),rgb(0 0 0/.6));
+  --r-lift-s:-4px -4px 9px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.055)),4px 5px 11px light-dark(rgb(104 124 114/.44),rgb(0 0 0/.6));
+  --r-sunk:inset 5px 6px 11px light-dark(rgb(104 124 114/.4),rgb(0 0 0/.55)),inset -5px -5px 10px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.045));
+  --r-sunk-s:inset 3px 3px 6px light-dark(rgb(104 124 114/.38),rgb(0 0 0/.55)),inset -3px -3px 6px light-dark(rgb(255 255 255/.88),rgb(255 255 255/.05));
 }
-html[data-estilo=relevo] :is(.pano,.pano2,.carta,.emalerta:not(.vivo),.placar,.foco-c,.hist-dia,.conv,.msg,.ia-ctx,.ver,.aviso,.tile.zero,.tq,.rd-g div,.chip:not(.zero):not(.sos),.hero:not(.urg):not(.feito),.folha,.gaveta){box-shadow:var(--r-up),var(--r-down)}
-html[data-estilo=relevo] :is(.seg,.abas,#iaq,.campo input,.campo textarea){box-shadow:var(--r-in)}
-html[data-estilo=relevo] :is(#iaq,.campo input,.campo textarea,.mini,.ghost,.hero-a .ghost,.foco-nav .ghost,.ganchos button,.segurar){border-color:transparent}
-html[data-estilo=relevo] :is(.copy,.mini,.ghost,.hero-a .ghost,.foco-nav .ghost,.qa>button,.qa>a,.nomes span,.nomes button,.radar .copy,.segurar){box-shadow:var(--r-up),var(--r-down)}
+/* saltado grande: cartões, folhas e a barra de abas */
+html[data-estilo=relevo] :is(.pano,.pano2,.carta,.emalerta:not(.vivo),.placar,.foco-c,.hist-dia,.conv,.msg,.ia-ctx,.ver,.aviso,.tile.zero,.tq,.rd-g div,.hero:not(.urg):not(.feito),.folha,.gaveta,.abas){box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .chip:not(.zero):not(.sos){box-shadow:var(--r-lift-s)}
+/* botões secundários: saltados pequenos, sem borda */
+html[data-estilo=relevo] :is(.mini,.ghost,.hero-a .ghost,.foco-nav .ghost,.qa>button,.qa>a,.nomes span,.nomes button,.radar .copy,.segurar){box-shadow:var(--r-lift-s);border-color:transparent}
 html[data-estilo=relevo] .segurar{background:var(--bg)}
-html[data-estilo=relevo] :is(.seg button[aria-selected=true],.seg button[aria-checked=true],.abas button[aria-selected=true]){background:var(--bg);color:var(--brown);box-shadow:var(--r-up),var(--r-down)}
-html[data-estilo=relevo] .ganchos button{box-shadow:var(--r-up),var(--r-down);background:var(--bg)}
-html[data-estilo=relevo] .ganchos button[aria-checked=true]{background:var(--lil);box-shadow:var(--r-in)}
-html[data-estilo=relevo] :is(.copy:not(.hold):not(.segurar),.mini,.ghost,.qa>button,.nomes button,.nomes span):active{box-shadow:var(--r-in)}
-/* cor de destaque do Relevo: o salmão do trilho (pedido do Carlos, 24/12). Só nos botões principais, com texto escuro;
-   botões de situação (verde, amarelo, lilás, "Abrir no Kommo" de segurar) continuam com a cor de antes. */
-html[data-estilo=relevo] .copy:not(.ok):not(.hold):not(.segurar):not(.adiar *):not(.radar *){background:linear-gradient(90deg,#E9977A,#F0AE94);color:var(--salmao-txt)}
-/* efeito de peso (pedido do Carlos, 24/12): o botão afunda ao toque, com resistência, e volta ao soltar.
-   Botões de segurar ficam de fora: o preenchimento deles é a resposta ao gesto. */
-html[data-estilo=relevo] :is(.copy:not(.hold):not(.segurar),.mini,.ghost,.qa>button,.nomes button,.nomes span,.seg button,.ganchos button){transition:box-shadow .32s cubic-bezier(.3,.9,.4,1),transform .32s cubic-bezier(.3,.9,.4,1)}
-html[data-estilo=relevo] :is(.copy:not(.hold):not(.segurar),.mini,.ghost,.qa>button,.nomes button,.nomes span,.seg button,.ganchos button):active{transform:scale(.97);transition-duration:.12s}
-html[data-estilo=relevo] :is(.seg button,.ganchos button):active{box-shadow:var(--r-in)}
+/* botão principal: degradê do salmão, texto escuro */
+html[data-estilo=relevo] .copy:not(.ok):not(.hold):not(.segurar):not(.adiar *):not(.radar *){background:linear-gradient(100deg,#F0AE94,#E9977A);color:var(--salmao-txt);box-shadow:var(--r-lift)}
+/* campos e trilhos afundados; foco com anel de 2 px */
+html[data-estilo=relevo] :is(#iaq,.campo input,.campo textarea){border-color:transparent;box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .seg{background:var(--cell2);box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .seg button[aria-checked=true]{background:var(--bg);color:var(--brown);box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .abas button[aria-selected=true]{background:var(--cell2);color:var(--brown);box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .ganchos button{background:var(--bg);box-shadow:var(--r-lift-s);border-color:transparent}
+html[data-estilo=relevo] .ganchos button[aria-checked=true]{background:var(--lil);color:var(--bg);box-shadow:var(--r-sunk-s)}
+html[data-estilo=relevo] :is(button,input,textarea,a):focus-visible{outline:2px solid var(--salmao);outline-offset:2px}
+/* toque: a sombra afunda na hora e o botão encolhe; volta em 0,2 s. Principal .97, secundário .94 */
+html[data-estilo=relevo] :is(.copy:not(.hold):not(.segurar),.mini,.ghost,.qa>button,.nomes button,.nomes span,.seg button,.ganchos button){transition:transform .2s cubic-bezier(.32,.72,0,1),box-shadow .2s cubic-bezier(.32,.72,0,1),background-color .2s,color .2s}
+html[data-estilo=relevo] .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *):active{transform:scale(.97);box-shadow:var(--r-sunk);transition:transform .12s cubic-bezier(.32,.72,0,1),box-shadow 0s}
+html[data-estilo=relevo] :is(.mini,.ghost,.qa>button,.nomes button,.nomes span,.seg button,.ganchos button):active{transform:scale(.94);box-shadow:var(--r-sunk-s);transition:transform .12s cubic-bezier(.32,.72,0,1),box-shadow 0s}
+/* pílula das abas: 0,45 s com leve mola */
+html[data-estilo=relevo] .abas button{transition:background-color .45s cubic-bezier(.34,1.4,.5,1),box-shadow .45s cubic-bezier(.34,1.4,.5,1),color .45s}
 @media (prefers-reduced-motion: reduce){html[data-estilo=relevo] *{transition:none!important}}
+/* seletor Clássico | Relevo (Ajustes): ícone acima do nome, traço simples */
+.seg.desenho{padding:6px;gap:6px}
+.seg.desenho button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:98px;padding:12px 6px 10px;font-size:14px}
+.seg.desenho svg{width:50px;height:50px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
 
