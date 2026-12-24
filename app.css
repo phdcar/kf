@@ -1182,9 +1182,6 @@ html[data-estilo=relevo] #app.gota-on{pointer-events:none}
 html[data-estilo=relevo] #app.gota-on > *{opacity:0}
 html[data-estilo=relevo] #app.gota-fim > *{animation:gota-aparece .35s ease both}
 @keyframes gota-aparece{from{opacity:0}to{opacity:1}}
-html[data-estilo=relevo] #gota-r{position:fixed;inset:0;pointer-events:none;z-index:30;filter:url(#gota-l)}
-html[data-estilo=relevo] #gota-r.dk{filter:url(#gota-d)}
-html[data-estilo=relevo] #gota-r i{position:fixed;display:block;background:var(--bg)}
 @media (prefers-reduced-motion: reduce){html[data-estilo=relevo] #app.gota-on > *,html[data-estilo=relevo] #app.gota-fim > *{animation:none;opacity:1}}
 /* transições de estado (Relevo): o botão e o anel mudam com suavidade, sem pular */
 html[data-estilo=relevo] .copy:not(.hold):not(.segurar){transition:background .45s cubic-bezier(.32,.72,0,1),box-shadow .2s,transform .2s}
@@ -1200,3 +1197,6 @@ html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset 
 .mapa-t th:first-child,.mapa-t td:first-child{width:31%}
 .mapa-t thead th{white-space:nowrap;font-size:.92em}
 .mapa-t td:nth-child(n+2){font-variant-numeric:tabular-nums}
+/* entrada do Relevo (gotaIntro): conteúdo escondido enquanto a gota entra; depois cartões vazios, só o relevo, e o texto volta */
+html[data-estilo=relevo] #app.gota-entra > *{visibility:hidden}
+html[data-estilo=relevo] #app.gota-vazio *{color:transparent!important}
