@@ -1142,11 +1142,11 @@ html[data-estilo=relevo]{
   --ink:light-dark(#18201D,#EEF3F0);
   --soft:light-dark(#46524C,#B4BFB9);
   --line:light-dark(rgb(104 124 114/.22),rgb(255 255 255/.07));
-  --r-up:-10px -10px 24px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.085));
-  --r-down:12px 14px 30px light-dark(rgb(104 124 114/.55),rgb(0 0 0/.7));
+  --r-up:-12px -12px 28px light-dark(rgb(255 255 255/.98),rgb(255 255 255/.12));
+  --r-down:14px 16px 34px light-dark(rgb(104 124 114/.62),rgb(0 0 0/.78));
   --r-in:inset 6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65));
   --r-lift:var(--r-up),var(--r-down);
-  --r-lift-s:-5px -5px 12px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.085)),6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65));
+  --r-lift-s:-6px -6px 14px light-dark(rgb(255 255 255/.98),rgb(255 255 255/.12)),7px 8px 16px light-dark(rgb(104 124 114/.56),rgb(0 0 0/.72));
   --r-sunk:inset 6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65)),inset -6px -6px 12px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.07));
   --r-sunk-s:inset 4px 4px 8px light-dark(rgb(104 124 114/.45),rgb(0 0 0/.6)),inset -4px -4px 8px light-dark(rgb(255 255 255/.88),rgb(255 255 255/.06));
 }
@@ -1259,3 +1259,22 @@ html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)){border-radius
 html[data-estilo=relevo] :is(.hero,.q,.pano,.pano2,.tile,.conv){margin-block:10px}
 /* número num medalhão afundado, como o "7" de Pendências */
 html[data-estilo=relevo] .q>h3 strong,html[data-estilo=relevo] .q .cont,html[data-estilo=relevo] .emalerta .cont{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
+/* 1. bandeja: o botão preenche a calha, como "Gravar reunião" no Ata Viva */
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)){display:flex;gap:8px;align-items:center;padding:6px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)) > .copy{flex:1;min-width:0}
+/* 2. poços de texto com cantos de 20 px */
+html[data-estilo=relevo] :is(.msg,.hero-m,.ia-r .msg){border-radius:20px}
+/* 3. espaço entre cartões para a sombra respirar */
+html[data-estilo=relevo] .quad{gap:18px}
+html[data-estilo=relevo] :is(.hero,.pano,.pano2,.conv,.radar,.emalerta,.sos-box,.ia-ctx){margin-block:18px}
+/* 6. Esperando: sem halo nem contorno; vermelho só no número e nos pontos */
+html[data-estilo=relevo] .emalerta,html[data-estilo=relevo] .emalerta.vivo{box-shadow:var(--r-lift);animation:none;border-color:transparent;outline:0}
+/* 7. números em círculo afundado */
+html[data-estilo=relevo] :is(.cont,.q>h3>strong:first-child,.q>h3>span:first-child){display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
+/* 8. seletor: trilho afundado, peça ativa saltada */
+html[data-estilo=relevo] .abas{box-shadow:var(--r-sunk);background:var(--cell2)}
+html[data-estilo=relevo] .abas button[aria-selected=true]{background:var(--bg);box-shadow:var(--r-lift-s);color:var(--brown)}
+/* 9. ficha: base em relevo, sem tinta roxa nem lilás chapado */
+html[data-estilo=relevo] :is(.hist-com,.conv,.ia-ctx,.radar,.ia-r){background:var(--bg)}
+html[data-estilo=relevo] .copy{white-space:nowrap}
+html[data-estilo=relevo] .emalerta{background:var(--bg)}
