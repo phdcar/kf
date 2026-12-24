@@ -1405,3 +1405,8 @@ html[data-estilo=relevo] .hero-a .bandeja{box-shadow:var(--r-sunk);padding:8px;b
 html[data-estilo=relevo] .hero-a .bandeja .copy,html[data-estilo=relevo] .hero-a .bandeja .ghost{box-shadow:5px 5px 10px light-dark(rgb(110 125 118/.5),rgb(18 21 22/.9)),-5px -5px 10px light-dark(rgb(255 255 255/.9),rgb(58 66 69/.8))}
 html[data-estilo=relevo] .abas button[aria-selected=true]{box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .pring{border-radius:50%;box-shadow:var(--r-sunk)}
+
+/* Relevo, 4ª rodada (24/12): espessura das peças (faixa de sombra embaixo), aresta de luz nítida em cima e à esquerda, contraste maior no escuro */
+html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){box-shadow:inset 3px 3px 0 light-dark(rgb(255 255 255/.95),rgb(255 255 255/.08)),inset -3px -3px 0 light-dark(rgb(120 135 128/.22),rgb(0 0 0/.3)),0 9px 0 light-dark(rgb(150 164 157/.45),rgb(10 12 13/.9)),var(--r-lift)}
+html[data-estilo=relevo] .abas button[aria-selected=true],html[data-estilo=relevo] .hero-a .bandeja .copy,html[data-estilo=relevo] .hero-a .bandeja .ghost{box-shadow:inset 2px 2px 0 light-dark(rgb(255 255 255/.95),rgb(255 255 255/.08)),0 5px 0 light-dark(rgb(150 164 157/.45),rgb(10 12 13/.9)),var(--r-lift-s)}
+html[data-estilo=relevo]{--bg:light-dark(#D3DBD6,#282E30)}
