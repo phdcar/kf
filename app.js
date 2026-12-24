@@ -614,7 +614,7 @@ function desenharGanchos() {
   if (gch.carregando) h += `<p class="gch-s">${gch.esp ? `Pensando em três respostas para ${nome}: acolher, explicar a consulta e convidar…` : `Pensando em três jeitos de puxar a conversa com ${nome}…`}</p><div class="ia-load"><i></i><i></i><i></i></div>`;
   else if (ab.length) {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
-    h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? ' ★' : ''}</button>`).join('')}</div>
+    h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? '<span class="gch-star" aria-hidden="true"> ★</span>' : ''}</button>`).join('')}</div>
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
       <div class="acoes"><button class="copy" data-a="gch-copiar">Copiar mensagem</button><button class="link lil" data-a="gch-outras">Outras ideias</button></div>
       <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA não lê as mensagens recebidas; lê a hora, a etapa no Kommo e as notas "Falado:" da ficha. Para uma resposta sob medida, cole a mensagem em Perguntar à IA.' : ''}</p>`;
