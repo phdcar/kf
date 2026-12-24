@@ -1240,6 +1240,7 @@ html[data-estilo=relevo] .hero.urg{background:var(--bg)}
 /* acento em vez de tinta: a situação fica no número, no ponto e no rótulo; o cartão segue a base */
 html[data-estilo=relevo] .glass.q-red{--glass:var(--bg);background:var(--bg)}
 html[data-estilo=relevo] body::before{background:none!important}
+html[data-estilo=relevo] .qonda{display:none}
 /* textos de sugestão e mensagens: poço afundado, como os campos */
 html[data-estilo=relevo] :is(.msg,.hero-m,.ia-r .msg){box-shadow:var(--r-sunk);background:var(--bg)}
 /* mensagem de sugestão: caixa de respiro, como a da ficha (a fenda fina cortava o texto) */
