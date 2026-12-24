@@ -1245,6 +1245,13 @@ html[data-estilo=relevo] .avv{background:var(--bg);border:0;box-shadow:var(--r-l
 html[data-estilo=relevo] .avv-r{border-radius:999px;box-shadow:var(--r-sunk-s)}
 html[data-estilo=relevo] .avv-k{box-shadow:var(--r-lift-s);background:var(--accent)}
 html[data-estilo=relevo] .avv-k:active{box-shadow:var(--r-down)}
+html[data-estilo=relevo] .ia-btn{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .ia-r,html[data-estilo=relevo] .ia-pr{background:var(--bg)}
+html[data-estilo=relevo] .ganchos button{box-shadow:var(--r-lift-s);background:var(--bg);border-color:transparent}
+html[data-estilo=relevo] .ganchos button[aria-checked=true]{box-shadow:var(--r-sunk-s);background:var(--bg);color:var(--lil);border-color:transparent}
+html[data-estilo=relevo] .ia-go{box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .gch{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .copy.hold,html[data-estilo=relevo] .hold.kq{box-shadow:var(--r-lift-s)}
 /* textos de sugestão e mensagens: poço afundado, como os campos */
 html[data-estilo=relevo] :is(.msg,.hero-m,.ia-r .msg){box-shadow:var(--r-sunk);background:var(--bg)}
 /* mensagem de sugestão: caixa de respiro, como a da ficha (a fenda fina cortava o texto) */
