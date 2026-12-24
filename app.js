@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 108;
+const VERSAO = 109;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -143,8 +143,11 @@ const GRUPOS = [
 const grupoId = id => GRUPOS.find(g => g.id === id);
 const pessoa = id => D.pessoas.find(p => p.id === id);
 // equipe sem plano gravado para o dia mostrado (ex.: Isis antes de o Claude gravar o plano de hoje)
-const semPlano = p => p.papel === 'equipe' && !p.plano;
-const souDono = () => D.eu.papel === 'dono';
+// papel da pessoa: o dono (Carlos) ou a equipe. Um lugar só, para mudar a regra sem caçar as telas.
+const ehDono = p => p.papel === 'dono';
+const ehEquipe = p => p.papel === 'equipe';
+const semPlano = p => ehEquipe(p) && !p.plano;
+const souDono = () => ehDono(D.eu);
 const podeMarcar = p => p.id === D.eu.id;
 // nome de pessoa com a inicial maiúscula em cada palavra, menos de, da, do, das, dos, e (Carlos, 10/12)
 // REGRA DA CASA (Carlos, 10/12): todo nome de pessoa com a primeira letra de cada palavra maiúscula e o resto minúsculo;
@@ -423,7 +426,7 @@ function renderHistT() {
   const tt = tarefaDeHoje(lead, n), it = tt ? null : itemDaFicha(lead, n);
   const dono = tt ? tt[1].id : (it?.dono || null);
   const troca = tt ? (tt[0].recebida ? { de: tt[0].recebida.de, quem: tt[0].recebida.quem, porque: tt[0].recebida.porque } : null) : (it?.transferida || null);
-  const pode = D.eu.papel === 'dono' || D.eu.papel === 'equipe';
+  const pode = ehDono(D.eu) || ehEquipe(D.eu);
   // a troca feita direto no Kommo também aparece, sem nome: o Kommo não diz qual colega mudou
   const quem = !troca ? '' : troca.quem === 'Kommo' ? `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, t` : 'T'}rocada no Kommo</small>` : `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, ` : ''}transferida por ${esc(troca.quem)}${troca.porque && troca.porque !== 'Transferida pela equipe' ? `: ${esc(troca.porque)}` : ''}</small>`;
   const gaveta = tt && !lead;
@@ -851,7 +854,7 @@ const destinos = p => EQUIPE.filter(x => x !== p.id);
 // ícone de troca entre listas, no traço dos outros ícones da página (1,8)
 const TROCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>';
 // o Carlos também transfere, olhando a aba da Renata ou da Deise (antes só a dona via o botão)
-const podeMandar = (t, p) => (podeMarcar(p) || souDono()) && p.papel === 'equipe' && t.estado === 'aberta';
+const podeMandar = (t, p) => (podeMarcar(p) || souDono()) && ehEquipe(p) && t.estado === 'aberta';
 // a tarefa aberta de hoje desta paciente, na lista de qualquer colega que esta tela mostra (para a ficha)
 const tarefaDeHoje = (lead, n) => {
   for (const p of D?.pessoas || []) for (const t of p.tarefas) {
@@ -1036,7 +1039,7 @@ function formAdiar(t, p) {
   return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>${rot}</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
 }
 // combinadas para os próximos dias (adiadas, reagendadas e notas que ainda vão voltar)
-function voltamDe(p) { return (D.voltam || []).filter(x => p.papel === 'dono' || x.pessoa === p.id); }
+function voltamDe(p) { return (D.voltam || []).filter(x => ehDono(p) || x.pessoa === p.id); }
 function blocoVoltam(lista, comDono) {
   if (!lista.length) return '';
   const it = [...lista].sort((a, b) => a.volta.localeCompare(b.volta));
@@ -1060,7 +1063,7 @@ function resumoTopo(p) {
   const at = abertas.filter(t => t.atraso).length;
   const fz = abertas.filter(t => !t.atraso && (t.obrig || t.nivel !== 'semana'));
   const pe = abertas.filter(t => !t.atraso && !t.obrig && t.nivel === 'semana').length;
-  const esp = p.papel === 'dono' ? 0 : esperandoDe(p).length;
+  const esp = ehDono(p) ? 0 : esperandoDe(p).length;
   const fe = ts.filter(t => t.estado === 'feita').length, ad = ts.filter(t => t.estado === 'adiada').length;
   const ir = fz.some(t => t.obrig) ? 'encerrar' : fz.some(t => t.rec) ? 'recebidas' : fz.some(t => t.nivel === 'agora') ? 'agora' : 'hoje';
   const n = (txt, vai, cls) => `<button type="button" class="rs-n${cls ? ' ' + cls : ''}" data-vai="${vai}">${txt}</button>`;
@@ -1068,14 +1071,14 @@ function resumoTopo(p) {
   if (at) partes.push(n(pl(at, 'atrasada', 'atrasadas'), 'atrasadas', 'r'));
   if (esp) partes.push(n(`${esp} esperando resposta`, 'responder', 'r'));
   if (fz.length) partes.push(n(fim ? pl(fz.length, 'esquecida', 'esquecidas') : `${fz.length} para fazer`, ir, fim ? 'r' : ''));
-  const kh = p.papel === 'dono' ? 0 : kommoHoje(p).length;
+  const kh = ehDono(p) ? 0 : kommoHoje(p).length;
   if (kh) partes.push(`<button type="button" class="rs-n" data-pv-ir="hoje">${kh} do Kommo vence${kh > 1 ? 'm' : ''} hoje</button>`);
   if (pe) partes.push(n(`${pe} pode${pe > 1 ? 'm' : ''} esperar`, 'semana'));
   const lista1 = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
   const feito = [fe && pl(fe, 'feita', 'feitas'), ad && pl(ad, 'adiada', 'adiadas')].filter(Boolean).join(' e ');
   // "Tudo resolvido" só depois de conferir o Kommo (regra de 10/12)
   // sem plano gravado para hoje (equipe), não há o que resolver: não dizer "Tudo resolvido" (Isis, 17/12)
-  const frase1 = lista1 ? `${lista1}.` : !semPlano(p) && (p.papel === 'dono' || kommoLido()) ? '<span class="g">Tudo resolvido.</span>' : semPlano(p) ? '<span class="g">O plano de hoje ainda não chegou.</span>' : '<span class="g">Plano feito. Conferindo o Kommo…</span>';
+  const frase1 = lista1 ? `${lista1}.` : !semPlano(p) && (ehDono(p) || kommoLido()) ? '<span class="g">Tudo resolvido.</span>' : semPlano(p) ? '<span class="g">O plano de hoje ainda não chegou.</span>' : '<span class="g">Plano feito. Conferindo o Kommo…</span>';
   return `<p class="rtopo">${frase1}${feito ? ` <span class="rs-f">${feito}.</span>` : ''}</p>`;
 }
 
@@ -1185,8 +1188,8 @@ const consultaFutura = x => { const agora = Date.now(); return (F?.agenda?.itens
 const agendadaNoKommo = x => { const e = String(x.etapa || ''); return /agendad/i.test(e) && !/n[aã]o\s+agendad/i.test(e); };
 const esperaDeVerdade = x => !agendadaNoKommo(x) && !consultaFutura(x);
 // Fila de leads: Renata e Isis veem os leads que entram nas duas listas (regra do Carlos, 17/12).
-const minhaFila = (t, p) => p.papel === 'dono' || t.dono === p.id || (!t.transferida && LEADS.includes(t.dono) && LEADS.includes(p.id));
-const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); if (k === 'aguardando' || k === 'semRetorno') it = it.filter(esperaDeVerdade); return p.papel === 'dono' ? it : it.filter(t => minhaFila(t, p)); };
+const minhaFila = (t, p) => ehDono(p) || t.dono === p.id || (!t.transferida && LEADS.includes(t.dono) && LEADS.includes(p.id));
+const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); if (k === 'aguardando' || k === 'semRetorno') it = it.filter(esperaDeVerdade); return ehDono(p) ? it : it.filter(t => minhaFila(t, p)); };
 const linkLead = x => x.id ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome);
 // ---------- responder agora (Carlos, 10/12: "entrou lead, tem que estar vivo") ----------
 // Quem mandou mensagem no Kommo e ainda não teve resposta, do mais recente ao mais antigo. Atualiza a cada 2 minutos.
@@ -1198,7 +1201,7 @@ const ordemEspera = (a, b) => grupoJanela(a) - grupoJanela(b)
   || (grupoJanela(a) === 0 ? (a.situacao.janela.restaMin - b.situacao.janela.restaMin) : (grupoJanela(a) === 2 ? (a.situacao.horas - b.situacao.horas) : ((b.minutos ?? b.horas * 60) - (a.minutos ?? a.horas * 60))));
 const esperandoDe = p => [...sinaisDe(p, 'aguardando'), ...sinaisDe(p, 'semRetorno')].sort(ordemEspera);
 // tarefas do Kommo que vencem hoje (da própria pessoa): também impedem o "tudo resolvido"
-const kommoHoje = p => p.papel === 'dono' ? [] : pendDe(p).filter(t => t.atraso === 0);
+const kommoHoje = p => ehDono(p) ? [] : pendDe(p).filter(t => t.atraso === 0);
 // enquanto o Kommo não foi lido (abertura da página) ninguém diz "tudo resolvido": antes piscava verde e depois virava "esperam resposta"
 const kommoLido = () => !!F && !F.pendenciasErro;
 const aindaVivo = p => esperandoDe(p).length + kommoHoje(p).length;
@@ -1216,7 +1219,7 @@ function blocoResponder(p, comDono) {
 }
 function blocoSinais(p) {
   if (!F?.sinais) return '';
-  const comDono = p.papel === 'dono';
+  const comDono = ehDono(p);
   if (comDono) pedirContagem();
   const sr = sinaisDe(p, 'semRetorno'), sp = sinaisDe(p, 'semPasso');
   let h = '';
@@ -1227,7 +1230,7 @@ function blocoSinais(p) {
 }
 function pendDe(p) {
   const it = F?.pendencias?.itens || [];
-  return p.papel === 'dono' ? it : it.filter(t => minhaFila(t, p));
+  return ehDono(p) ? it : it.filter(t => minhaFila(t, p));
 }
 // ---------- avisos do Faccia de hoje (só leitura): sem pagamento e tipo que mudou ----------
 const hAg = a => a.h.replace(':00', 'h').replace(':', 'h');
@@ -1246,7 +1249,7 @@ function avisosFaccia() {
 const alertaResolvido = (p, a) => !!a.k && (p.tarefas || []).some(x => x.k === a.k && x.estado === 'feita');
 function alertasDe(p) {
   const al = (p.plano?.alertas || []).filter(a => !alertaResolvido(p, a));
-  if (CONFIRMA.includes(p.id) || p.papel === 'dono') al.push(...avisosFaccia());
+  if (CONFIRMA.includes(p.id) || ehDono(p)) al.push(...avisosFaccia());
   // quem espera resposta tem bloco próprio, ao vivo ("Responder agora")
   const velhas = pendDe(p).filter(t => t.atraso >= 3 && !t.antiga).sort((a, b) => b.atraso - a.atraso);
   if (velhas.length) al.push({ c: 'red', n: `${velhas.length} pendência${velhas.length > 1 ? 's' : ''} do Kommo parada${velhas.length > 1 ? 's' : ''} há 3 dias ou mais`, x: (() => { const nm = velhas.map(t => t.lead ? t.lead.nome : '').filter(n => n && !/^(auto)?lead[: #]/i.test(n)); return nm.length ? listaNomes(nm) + (nm.length > 3 ? '. Veja no Panorama.' : '.') : 'Veja quem está esperando no Panorama.'; })(), go: 'panorama' });
@@ -1275,7 +1278,7 @@ function linhaAg(a) {
 }
 function panorama(p) {
   if (!F) return `<section id="panorama"><h2>Panorama</h2><p>Lendo o Kommo e o Faccia…</p></section>`;
-  const comDono = p.papel === 'dono';
+  const comDono = ehDono(p);
   const it = pendDe(p);
   const atr = it.filter(t => t.atraso > 0).sort((a, b) => b.atraso - a.atraso);
   const hj = it.filter(t => t.atraso === 0);
@@ -1423,7 +1426,7 @@ const linhaPendQ = t => ({ n: t.lead?.nome || t.texto, ico: iconesTipo(t.tp), h:
 const acharEsp = k => (F?.sinais ? [...(F.sinais.aguardando || []), ...(F.sinais.semRetorno || [])] : []).find(x => chaveEsp(x) === k) || null;
 
 function blocoSemPasso(p) {
-  const sp = sinaisDe(p, 'semPasso'), comDono = p.papel === 'dono';
+  const sp = sinaisDe(p, 'semPasso'), comDono = ehDono(p);
   if (!sp.length) return '';
   return `<details class="mais" data-det="sempasso"${abertos.has('sempasso') ? ' open' : ''}><summary><span><b>Sem próximo passo · ${sp.length}</b><small>Leads abertos no Kommo sem nenhuma tarefa marcada</small></span><span class="chev">›</span></summary><div class="mais-c">${sp.slice(0, 40).map(x => `<div class="sp-row"><b class="sp-n">${linkLead(x)}</b><span class="sp-e">${esc(x.etapa)}</span></div>`).join('')}${sp.length > 40 ? `<p class="nota-f">E mais ${sp.length - 40} no Kommo.</p>` : ''}</div></details>`;
 }
@@ -1434,7 +1437,7 @@ function blocoKommo(itens, titulo, nota, comDono) {
 const vazioQ = t => `<p class="vazio-p">${t}</p>`;
 
 function quadrosEquipe(p) {
-  const ts = lista(p), lido = kommoLido(), comDono = p.papel === 'dono';
+  const ts = lista(p), lido = kommoLido(), comDono = ehDono(p);
   const gAtr = grupoId('atrasadas'), gSem = grupoId('semana');
   const atr = doGrupo(ts, gAtr).filter(aberta);
   const doDia = ['recebidas', 'agora', 'hoje'].flatMap(g => doGrupo(ts, grupoId(g)));
@@ -1491,7 +1494,7 @@ function blocoCad() {
 const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que a pessoa disse, valor da consulta cedo junto com o que a consulta entrega, um passo para marcar, quando couber, reservar a vaga com o Pix, e toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
 
 function quadrosCarlos(p) {
-  const eq = D.pessoas.filter(x => x.papel === 'equipe'), lido = kommoLido();
+  const eq = D.pessoas.filter(x => ehEquipe(x)), lido = kommoLido();
   const av = D.avaliar || [], esp = ordEsp(esperandoDe(p)), al = alertasDe(p), sp = sinaisDe(p, 'semPasso');
   const alRed = al.some(a => (a.c || 'red') === 'red'), ts = lista(p);
   const ag = F?.agenda ? F.agenda.itens.filter(a => a.dia === F.agenda.hoje) : [];
@@ -1519,7 +1522,7 @@ function quadrosCarlos(p) {
       html: () => `<section><h2>Agenda de hoje<span class="cont">Faccia, só leitura</span></h2>${agendaHoje()}</section><section><h2>Feito hoje pela equipe</h2>${feitoHoje()}</section>` }
   ];
 }
-const quadrosDe = p => p.papel === 'dono' ? quadrosCarlos(p) : quadrosEquipe(p);
+const quadrosDe = p => ehDono(p) ? quadrosCarlos(p) : quadrosEquipe(p);
 // ordem dos quadros (Carlos, 11/12: "coloque em cima as prioridades, que nem esperando e radar"):
 // primeiro o que pede ação agora (vermelho), depois o de hoje (amarelo), depois o resto; no empate vale a ordem fixa abaixo
 const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe', 'clinica', 'cad', 'vem'];
@@ -1600,11 +1603,11 @@ function quadroHTML(q) {
 }
 // pulso do dia: quantas feitas e a linha do dia (8h às 19h) com cada coisa marcada no lugar em que aconteceu
 function pulso(p, texto) {
-  const ps = p.papel === 'dono' ? D.pessoas.filter(x => x.papel === 'equipe') : [p];
+  const ps = ehDono(p) ? D.pessoas.filter(x => ehEquipe(x)) : [p];
   const ts = ps.flatMap(x => lista(x));
   const fe = ts.filter(t => t.estado === 'feita').length, tot = ts.length, fr = tot ? fe / tot : 0;
   // sem nenhuma tarefa, o medidor de 0/0 e a linha do dia não dizem nada (Carlos, 24/12): só o texto, quando houver
-  if (!tot) return texto && p.papel === 'dono' ? `<section class="pdia glass"><div class="ptx">${texto}</div></section>` : '';
+  if (!tot) return texto && ehDono(p) ? `<section class="pdia glass"><div class="ptx">${texto}</div></section>` : '';
   const ini = 8 * 60, fim = 19 * 60, pos = m => Math.min(100, Math.max(0, (m - ini) / (fim - ini) * 100));
   const ev = ts.filter(t => t.raw.marcado_em && dia(t.raw.marcado_em) === D.hoje && t.estado !== 'aberta').map(t => `<i class="${t.estado === 'feita' ? 'g' : 'a'}" style="left:${pos(minLocal(t.raw.marcado_em)).toFixed(1)}%"></i>`).join('');
   const agora = D.data === D.hoje ? `<b class="agora" style="left:${pos(minLocal(new Date().toISOString())).toFixed(1)}%"></b>` : '';
@@ -1660,7 +1663,7 @@ function fecharQuadro() { quadro = null; desenharQuadro(); }
 const QUADRO_DE = { atrasadas: 'atr', responder: 'esp', encerrar: 'hoje', recebidas: 'hoje', agora: 'hoje', hoje: 'hoje', semana: 'vem', confirmar: 'agenda', alerta: 'radar', avaliar: 'aval', equipe: 'equipe', meu: 'meu', clinica: 'clinica' };
 
 function cartas() {
-  const eq = D.pessoas.filter(p => p.papel === 'equipe');
+  const eq = D.pessoas.filter(p => ehEquipe(p));
   const fim = diaEncerrado();
   return `<div class="cartas">${eq.map(p => {
     const ts = lista(p);
@@ -1675,7 +1678,7 @@ function cartas() {
 }
 // ---------- resumo do fim do dia: só na aba do Carlos (Carlos, 10/12) ----------
 function resumoDia() {
-  const eq = D.pessoas.filter(p => p.papel === 'equipe');
+  const eq = D.pessoas.filter(p => ehEquipe(p));
   const fim = diaEncerrado();
   const blocos = eq.map(p => {
     const ts = lista(p);
@@ -1699,14 +1702,14 @@ function resumoDia() {
   return `<details class="mais resumo" data-det="resumo"${fim || abertos.has('resumo') ? ' open' : ''}><summary><span><b>${fim ? 'Resumo do dia' : 'Resumo até agora'}</b><small>Só você vê</small></span><span class="chev">›</span></summary><div class="mais-c">${blocos.join('')}${extra ? `<p class="nota-f">${extra}.</p>` : ''}</div></details>`;
 }
 function feitoHoje() {
-  const ev = D.pessoas.filter(p => p.papel === 'equipe').flatMap(p => p.tarefas.filter(t => t.marcado_em).map(t => [t, p])).sort((a, b) => b[0].marcado_em.localeCompare(a[0].marcado_em));
+  const ev = D.pessoas.filter(p => ehEquipe(p)).flatMap(p => p.tarefas.filter(t => t.marcado_em).map(t => [t, p])).sort((a, b) => b[0].marcado_em.localeCompare(a[0].marcado_em));
   if (!ev.length) return '<p>Nada marcado ainda.</p>';
   return `<ol class="linha">${ev.map(([t, p]) => `<li class="ev-${t.estado}"><time>${hora(t.marcado_em)}</time><div><b>${esc(p.nome)} ${t.estado === 'feita' ? (t.marcado_por === KOMMO_POR ? 'fez (marcado pelo Kommo)' : 'fez') : 'adiou'}</b> ${esc(t.dados?.n || '')}${t.dados?.x ? ': ' + esc(t.dados.x.charAt(0).toLowerCase() + t.dados.x.slice(1)) : ''}${t.motivo ? `<span class="mot">${esc(t.motivo)}</span>` : ''}</div></li>`).join('')}</ol>`;
 }
 function telaCarlos(p) {
   if (foco && foco.p === p.id) return telaFoco(p);
   if (!['hoje', 'panorama'].includes(vistaC)) vistaC = 'hoje';
-  const eq = D.pessoas.filter(x => x.papel === 'equipe');
+  const eq = D.pessoas.filter(x => ehEquipe(x));
   const al = eq.flatMap(x => atrasadas(x).map(t => [t, x]));
   const kv = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3 && !t.antiga).length;
   const primeiro = al[0];
@@ -1729,7 +1732,7 @@ const AVISO_MIN = 15, AVISO_JANELA = 120;
 let tituloBase = '';
 const minDesde = x => { const t = Date.parse(x.desde || ''); return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 6e4)) : (x.minutos ?? (x.horas || 0) * 60); };
 function avisoDe(p) {
-  if (!p || p.papel === 'dono' || !F?.sinais) return null;
+  if (!p || ehDono(p) || !F?.sinais) return null;
   const it = esperandoDe(p).map(x => ({ x, m: minDesde(x) })).filter(o => o.m < AVISO_JANELA);
   if (!it.length) return null;
   // primeiro quem ainda está dentro dos 15 minutos (o mais perto de estourar); se ninguém, quem espera há mais tempo
@@ -1771,7 +1774,7 @@ const pacbPausado = () => Number(localStorage.getItem('pacb-pausa') || 0) > Date
 const pacbTempo = m => m < 60 ? `${Math.max(1, m)} min` : `${Math.floor(m / 60)} ${Math.floor(m / 60) === 1 ? 'hora' : 'horas'}`;
 function pacbItens() {
   const p = pessoa(aba);
-  if (!p || p.papel === 'dono' || !F?.sinais || !D || document.querySelector('.sk-t')) return [];  // nada antes de a página carregar (o líquido ainda corre)
+  if (!p || ehDono(p) || !F?.sinais || !D || document.querySelector('.sk-t')) return [];  // nada antes de a página carregar (o líquido ainda corre)
   return esperandoDe(p).filter(x => x.nome).map(x => ({ x, m: minDesde(x) })).sort((a, b) => b.m - a.m);
 }
 function pacbOcupado() {
@@ -1809,17 +1812,17 @@ function render() {
   if (adiaRedesenho()) return;
   const p = pessoa(aba);
   if (!p) return;
-  $('app').innerHTML = p.papel === 'dono' ? telaCarlos(p) : telaEquipe(p);
+  $('app').innerHTML = ehDono(p) ? telaCarlos(p) : telaEquipe(p);
   $('dia').innerHTML = `${esc(dataLonga(D.data))}${souDono() ? ` <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>` : ''}`;
   tituloBase = document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {
     $('nav').hidden = false;
     document.body.classList.add('comnav');
-    const ordem = [...D.pessoas.filter(x => x.papel === 'equipe'), ...D.pessoas.filter(x => x.papel === 'dono')];
+    const ordem = [...D.pessoas.filter(x => ehEquipe(x)), ...D.pessoas.filter(x => ehDono(x))];
     $('nav').innerHTML = ordem.map(x => {
       let s;
-      if (x.papel === 'equipe') { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo</span>` : semPlano(x) ? '<span class="bad">plano não chegou</span>' : !f && !kommoLido() ? '<span class="bad">plano feito</span>' : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
-      else { const a = D.pessoas.reduce((n, y) => n + (y.papel === 'equipe' ? atrasadas(y).length : 0), 0); const nf = (D.avaliar || []).length; s = a ? `<span class="bad sos">${a} em alerta</span>` : nf ? `<span class="bad">${nf} para avaliar</span>` : `<span class="bad vivo">ao vivo</span>`; }
+      if (ehEquipe(x)) { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo</span>` : semPlano(x) ? '<span class="bad">plano não chegou</span>' : !f && !kommoLido() ? '<span class="bad">plano feito</span>' : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
+      else { const a = D.pessoas.reduce((n, y) => n + (ehEquipe(y) ? atrasadas(y).length : 0), 0); const nf = (D.avaliar || []).length; s = a ? `<span class="bad sos">${a} em alerta</span>` : nf ? `<span class="bad">${nf} para avaliar</span>` : `<span class="bad vivo">ao vivo</span>`; }
       return `<a href="#${x.id}" class="${x.id === aba ? 'on' : ''}"><b>${esc(x.nome)}</b>${s}</a>`;
     }).join('');
     navLente();
@@ -1926,27 +1929,27 @@ function novidades(velho, novo) {
     if (a === undefined) { if (p.id === novo.eu.id) { const m = [...(t.ajustes || [])].reverse().find(x => x.campo === 'pessoa'); if (m && m.para === p.id) recebeu[m.quem] = (recebeu[m.quem] || 0) + 1; else chegaram++; } continue; }
     if (t.marcado_por && t.marcado_por !== novo.eu.nome && a.split('|')[1] !== (t.marcado_em || '')) {
       const quem = t.marcado_por;
-      if (quem === KOMMO_POR) { if (t.estado === 'feita' && (novo.eu.papel === 'dono' || p.id === novo.eu.id)) peloKommo++; continue; }
+      if (quem === KOMMO_POR) { if (t.estado === 'feita' && (ehDono(novo.eu) || p.id === novo.eu.id)) peloKommo++; continue; }
       if (t.estado === 'feita') feitos[quem] = (feitos[quem] || 0) + 1;
       if (t.estado === 'adiada') adiados[quem] = (adiados[quem] || 0) + 1;
     }
   }
   const sumiram = [...antes.keys()].filter(id => !novo.pessoas.some(p => p.tarefas.some(t => t.id === id))).length;
   const partes = [];
-  if (novo.eu.papel === 'dono') {
+  if (ehDono(novo.eu)) {
     for (const [q, n] of Object.entries(feitos)) partes.push(`${q} fez ${n}`);
     for (const [q, n] of Object.entries(adiados)) partes.push(`${q} adiou ${n}`);
     const av = (novo.avaliar || []).length - (velho.avaliar || []).length;
     if (av > 0) partes.push(`${av} ${av > 1 ? 'mudanças novas' : 'mudança nova'} para avaliar`);
   }
-  if (novo.eu.papel !== 'dono') {
+  if (!ehDono(novo.eu)) {
     const avs = new Map(); for (const p of velho.pessoas) for (const t of p.tarefas) for (const a of t.ajustes || []) avs.set(a.id, a.aval || '');
     const nv = novo.pessoas.flatMap(p => p.tarefas).flatMap(t => t.ajustes || []).filter(a => a.aval && avs.has(a.id) && avs.get(a.id) !== a.aval);
     if (nv.length) partes.push(nv.some(a => a.aval === 'nao') ? 'o Carlos não concordou com uma mudança sua (veja no cartão)' : `o Carlos concordou com ${nv.length > 1 ? nv.length + ' mudanças suas' : 'uma mudança sua'}`);
   }
   if (peloKommo) partes.push(peloKommo === 1 ? 'o Kommo marcou 1 como feita (a mensagem saiu)' : `o Kommo marcou ${peloKommo} como feitas (as mensagens saíram)`);
   for (const [q, n] of Object.entries(recebeu)) partes.push(`${q} transferiu ${n === 1 ? '1 paciente' : n + ' pacientes'} para você (veja em Recebidas)`);
-  if (novo.eu.papel === 'dono') { const ja = new Set((velho.mandadas || []).map(x => x.id)); const nm = (novo.mandadas || []).filter(x => !ja.has(x.id)); for (const x of nm) partes.push(`${x.quem} transferiu ${x.n || 'uma paciente'} para a ${QUEM[x.para] || x.para}`); }
+  if (ehDono(novo.eu)) { const ja = new Set((velho.mandadas || []).map(x => x.id)); const nm = (novo.mandadas || []).filter(x => !ja.has(x.id)); for (const x of nm) partes.push(`${x.quem} transferiu ${x.n || 'uma paciente'} para a ${QUEM[x.para] || x.para}`); }
   if (chegaram) partes.push(`${chegaram === 1 ? 'Chegou 1 tarefa nova' : `Chegaram ${chegaram} tarefas novas`}`);
   const n = ids.length + sumiram + ((novo.avaliar || []).length !== (velho.avaliar || []).length ? 1 : 0);
   return { n, ids, msg: partes.length ? `Atualizado: ${partes.join(' · ')}.` : '' };
