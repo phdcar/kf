@@ -929,6 +929,67 @@ async function lembrete(segredo: string, quando: string) {
   return { enviados, removidos };
 }
 
+// ---------- mapa de valores (24/12, só o Carlos): quanto custa o primeiro tratamento de quem entra como lead novo,
+// e a faixa de valor por procedimento. Só números agregados: sem nome, sem id, sem paciente na resposta.
+// Leitura só de GET no Faccia (agenda com visit_type lead_novo e orçamentos aprovados). Cache de 24 h.
+const resumoValores = (arr: number[]) => {
+  if (!arr.length) return null;
+  const s = [...arr].sort((a, b) => a - b);
+  const q = (p: number) => { const i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return Math.round(s[lo] + (s[hi] - s[lo]) * (i - lo)); };
+  return { n: s.length, media: Math.round(s.reduce((x, y) => x + y, 0) / s.length), min: s[0], p25: q(0.25), mediana: q(0.5), p75: q(0.75), max: s[s.length - 1] };
+};
+async function mapaValores() {
+  const hoje = ymd(Date.now());
+  const de = BASE_DE;
+  // pacientes que entraram como lead novo na janela (só ids)
+  const novas = new Set<string>();
+  for (let ini = de; ini <= hoje; ini = addDia(ini, 90)) {
+    const fimJanela = addDia(ini, 90) < addDia(hoje, 1) ? addDia(ini, 90) : addDia(hoje, 1);
+    let cur: string | null = null;
+    for (let i = 0; i < 40; i++) {
+      await pausa(PAUSA_FACCIA_MS);
+      const j: any = await faccia(`/v1/appointments?from=${encodeURIComponent(ini + 'T03:00:00Z')}&to=${encodeURIComponent(fimJanela + 'T03:00:00Z')}&visit_type=lead_novo&limit=500${cur ? `&cursor=${encodeURIComponent(cur)}` : ''}`);
+      const a: any[] = Array.isArray(j) ? j : (j.data || []);
+      for (const x of a) if (x.patient?.id && x.status !== 'cancelled') novas.add(String(x.patient.id));
+      cur = Array.isArray(j) ? null : (j.next_cursor || null);
+      if (!cur) break;
+    }
+  }
+  // orçamentos aprovados no período (paginação por offset)
+  const orc: any[] = [];
+  for (let off = 0; off < 20000; off += 500) {
+    await pausa(PAUSA_FACCIA_MS);
+    const j: any = await faccia(`/v1/budgets?status=approved&from=${de}&to=${hoje}&limit=500&offset=${off}`);
+    const a: any[] = Array.isArray(j) ? j : (j.data || []);
+    orc.push(...a);
+    if (a.length < 500) break;
+  }
+  // primeiro tratamento = primeiro orçamento aprovado de cada paciente nova; casa = todos os orçamentos de quem não entrou como lead novo
+  const ordenados = [...orc].sort((a, b) => String(a.approved_at).localeCompare(String(b.approved_at)));
+  const primeiro = new Map<string, any>();
+  for (const o of ordenados) { const pid = String(o.patient?.id || ''); if (pid && novas.has(pid) && !primeiro.has(pid)) primeiro.set(pid, o); }
+  const valorDe = (o: any) => Number(o.final_value) || 0;
+  const tickNovas = [...primeiro.values()].map(valorDe);
+  const tickCasa = orc.filter(o => !novas.has(String(o.patient?.id || ''))).map(valorDe);
+  // valor unitário por procedimento (itens dos orçamentos aprovados)
+  const porProc = new Map<string, number[]>();
+  for (const o of orc) for (const it of o.items || []) {
+    const nome = nomeBonito(String(it.procedure_name || '')) || 'Sem nome';
+    const v = Number(it.unit_price) || 0;
+    if (v > 0) { const l = porProc.get(nome) || []; l.push(v); porProc.set(nome, l); }
+  }
+  const procs = [...porProc.entries()].map(([nome, arr]) => ({ nome, ...resumoValores(arr) }))
+    .sort((a: any, b: any) => b.n - a.n).slice(0, 20);
+  return {
+    periodo: { de, ate: hoje },
+    orcamentos_aprovados: orc.length,
+    novas: { pacientes_lead_novo: novas.size, primeiro_tratamento: resumoValores(tickNovas) },
+    casa: resumoValores(tickCasa),
+    por_procedimento: procs,
+    em: Date.now(),
+  };
+}
+
 // ---------- servidor ----------
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const segundosDe = (iso: string) => Date.parse(iso) / 1000;
@@ -1018,6 +1079,10 @@ Deno.serve(async (req: Request) => {
       return json({ url: null });
     }
 
+    if (q.acao === 'mapa_valores') {  // só o Carlos; agregado, sem identificador
+      if (eu.papel !== 'dono') return json({ erro: 'acesso negado' }, 403);
+      return json(await comCache('mapa-valores-v1', 86400, mapaValores));
+    }
     if (q.acao === 'objecao') {
       const ob = q.objecao && typeof q.objecao === 'object' ? q.objecao : null;
       if (!ob || !String(ob.titulo || '').trim()) return json({ erro: 'Objeção inválida.' }, 400);
