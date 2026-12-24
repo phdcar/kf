@@ -1142,13 +1142,13 @@ html[data-estilo=relevo]{
   --ink:light-dark(#18201D,#EEF3F0);
   --soft:light-dark(#46524C,#B4BFB9);
   --line:light-dark(rgb(104 124 114/.22),rgb(255 255 255/.07));
-  --r-up:-7px -7px 16px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.055));
-  --r-down:8px 10px 20px light-dark(rgb(104 124 114/.44),rgb(0 0 0/.6));
-  --r-in:inset 5px 6px 11px light-dark(rgb(104 124 114/.4),rgb(0 0 0/.55));
+  --r-up:-10px -10px 24px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.085));
+  --r-down:12px 14px 30px light-dark(rgb(104 124 114/.55),rgb(0 0 0/.7));
+  --r-in:inset 6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65));
   --r-lift:var(--r-up),var(--r-down);
-  --r-lift-s:-4px -4px 9px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.055)),4px 5px 11px light-dark(rgb(104 124 114/.44),rgb(0 0 0/.6));
-  --r-sunk:inset 5px 6px 11px light-dark(rgb(104 124 114/.4),rgb(0 0 0/.55)),inset -5px -5px 10px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.045));
-  --r-sunk-s:inset 3px 3px 6px light-dark(rgb(104 124 114/.38),rgb(0 0 0/.55)),inset -3px -3px 6px light-dark(rgb(255 255 255/.88),rgb(255 255 255/.05));
+  --r-lift-s:-5px -5px 12px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.085)),6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65));
+  --r-sunk:inset 6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65)),inset -6px -6px 12px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.07));
+  --r-sunk-s:inset 4px 4px 8px light-dark(rgb(104 124 114/.45),rgb(0 0 0/.6)),inset -4px -4px 8px light-dark(rgb(255 255 255/.88),rgb(255 255 255/.06));
 }
 /* saltado grande: cartões, folhas e a barra de abas */
 html[data-estilo=relevo] :is(.pano,.pano2,.carta,.emalerta:not(.vivo),.placar,.foco-c,.hist-dia,.conv,.msg,.ia-ctx,.ver,.aviso,.tile.zero,.tq,.rd-g div,.hero:not(.urg):not(.feito),.folha,.gaveta,.abas){box-shadow:var(--r-lift)}
@@ -1241,3 +1241,10 @@ html[data-estilo=relevo] .hero.urg{background:var(--bg)}
 html[data-estilo=relevo] .glass.q-red{background:var(--bg)}
 /* textos de sugestão e mensagens: poço afundado, como os campos */
 html[data-estilo=relevo] :is(.msg,.hero-m,.ia-r .msg){box-shadow:var(--r-sunk);background:var(--bg)}
+/* mensagem de sugestão: caixa de respiro, como a da ficha (a fenda fina cortava o texto) */
+html[data-estilo=relevo] .msg{display:block;padding:14px 16px;min-height:56px;border-radius:18px;line-height:1.45}
+/* sem responsável: o círculo fica afundado, com o traço tracejado dentro */
+html[data-estilo=relevo] [data-resp=""]>.flor{border-radius:50%;box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .hero-m{display:block;padding:14px 16px;min-height:56px;border-radius:18px;line-height:1.45}
+/* caixas afundadas de texto: respiro e altura do texto, com folga também para mensagens longas */
+html[data-estilo=relevo] :is(.hero-m,.msg,.ia-r .msg){padding:14px 18px!important;min-height:56px;height:auto;display:block;overflow:visible;line-height:1.5!important;box-shadow:var(--r-sunk)!important}
