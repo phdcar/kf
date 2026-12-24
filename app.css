@@ -1264,6 +1264,20 @@ html[data-estilo=relevo] .task .qa{padding:7px;margin:6px 0 4px 48px;border-radi
 html[data-estilo=relevo] .acoes{display:flex!important;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:0;margin-top:14px;box-shadow:none;background:none}
 html[data-estilo=relevo] .adiar{background:var(--bg);box-shadow:var(--r-lift-s);padding:14px}
 html[data-estilo=relevo] .mq.on{background:var(--bg);box-shadow:var(--r-sunk-s);color:var(--ink);border-color:transparent}
+html[data-estilo=relevo] .adiar .rapidos{background:var(--bg);box-shadow:var(--r-sunk);border-radius:22px;padding:8px;gap:8px;display:flex;flex-wrap:wrap}
+html[data-estilo=relevo] .adiar .mq{background:var(--bg);border:0;box-shadow:var(--r-lift-s);min-height:40px;padding:0 14px;border-radius:999px;color:var(--ink)}
+html[data-estilo=relevo] .adiar .rapidos .mq{background:transparent;box-shadow:none}
+html[data-estilo=relevo] .adiar .rapidos .mq.on{background:var(--bg);box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .adiar .mq.on{color:var(--ink)}
+html[data-estilo=relevo] .adiar input,html[data-estilo=relevo] .adiar input:focus{background:var(--bg);box-shadow:var(--r-sunk);border:0;outline:none;border-radius:16px}
+html[data-estilo=relevo] .adiar .campo.cal input{box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .adiar .copy{background:linear-gradient(100deg,#F0AE94,#E9977A);color:var(--salmao-txt);box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .adiar .acoes{position:sticky;bottom:-14px;z-index:2;background:var(--bg);padding:12px 0 14px;margin-top:0}
+html[data-estilo=relevo] .adiar .acoes .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 18px;min-height:44px;display:inline-flex;align-items:center}
+html[data-estilo=relevo] .q-copy{background:linear-gradient(100deg,#F0AE94,#E9977A);color:var(--salmao-txt)}
+html[data-estilo=relevo] .ck{background:var(--bg);box-shadow:var(--r-sunk-s);border:0}
+html[data-estilo=relevo] .task .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:6px 12px;min-height:34px;display:inline-flex;align-items:center}
+html[data-estilo=relevo] .mapa-btn{min-height:44px;padding:0 18px;display:inline-flex;align-items:center;background:var(--bg);border:0;box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .pano-k,html[data-estilo=relevo] .kommo-ch{background:var(--bg);box-shadow:var(--r-lift-s);border:0}
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{box-shadow:var(--r-sunk-s);background:var(--bg);color:var(--lil);border-color:transparent}
 html[data-estilo=relevo] .ia-go{box-shadow:var(--r-lift-s)}
