@@ -1248,3 +1248,14 @@ html[data-estilo=relevo] [data-resp=""]>.flor{border-radius:50%;box-shadow:var(-
 html[data-estilo=relevo] .hero-m{display:block;padding:14px 16px;min-height:56px;border-radius:18px;line-height:1.45}
 /* caixas afundadas de texto: respiro e altura do texto, com folga também para mensagens longas */
 html[data-estilo=relevo] :is(.hero-m,.msg,.ia-r .msg){padding:14px 18px!important;min-height:56px;height:auto;display:block;overflow:visible;line-height:1.5!important;box-shadow:var(--r-sunk)!important}
+/* em camadas, como no vídeo: o botão salta de dentro de uma calha afundada, em par de luz e sombra colado à forma (sem sombra solta) */
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)),html[data-estilo=relevo] div:has(> .ghost),html[data-estilo=relevo] div:has(> .mini){box-shadow:var(--r-sunk);border-radius:20px;padding:6px}
+html[data-estilo=relevo] .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *){box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *):active{box-shadow:var(--r-sunk-s)}
+/* referência do Ata Viva (Pendências, Gravações): raios generosos, pílulas inteiras, peças com espaço entre si */
+html[data-estilo=relevo] :is(.pano,.pano2,.carta,.hero,.q,.tile,.conv,.radar,.emalerta,.sos-box,.ia-ctx,.folha,.gaveta,.adiar,.hist-com,.arv-ac){border-radius:28px}
+html[data-estilo=relevo] :is(.copy,.ghost,.mini,.chip,.seg,.abas,.filtro,.ia-ex button,.ia-pr-l button){border-radius:999px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)){border-radius:999px}
+html[data-estilo=relevo] :is(.hero,.q,.pano,.pano2,.tile,.conv){margin-block:10px}
+/* número num medalhão afundado, como o "7" de Pendências */
+html[data-estilo=relevo] .q>h3 strong,html[data-estilo=relevo] .q .cont,html[data-estilo=relevo] .emalerta .cont{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
