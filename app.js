@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 94;
+const VERSAO = 96;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1144,6 +1144,7 @@ function heroi(p) {
   if (!pr && esp.length) return `<article class="hero urg"><span class="hero-k">Plano feito · falta responder</span><h3>${esp.length} ${esp.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta</h3><p class="hero-x">${esc(listaNomes(esp.map(x => x.nome).filter(Boolean)))}. ${esp.length > 1 ? 'Escreveram e ainda não tiveram' : 'Escreveu e ainda não teve'} resposta no Kommo.</p><div class="hero-a"><button class="copy" data-vai="responder">${esp.length > 1 ? 'Ver quem são' : 'Ver quem é'}</button></div></article>`;
   if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Conferindo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
   if (!pr && semPlano(p)) return `<article class="hero"><span class="hero-k">Plano de hoje</span><h3>O plano de hoje ainda não chegou.</h3><p class="hero-x">Quando o plano for gravado, as tarefas aparecem aqui. ${esc(p.nome)}, veja com o Carlos se ele não aparecer até o início do dia.</p></article>`;
+  if (!pr && !lista(p).length) return `<article class="hero"><span class="hero-k">Sem tarefas hoje</span><h3>Nada marcado para você hoje.</h3><p>Quando algo chegar, aparece aqui.</p></article>`;
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
   const [t, g] = pr, m = t.m || '';
   const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? t.recebida?.quem === 'Kommo' ? 'trocada no Kommo' : `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
@@ -1454,7 +1455,7 @@ function quadrosEquipe(p) {
     { k: 'atr', l: 'Atrasadas', t: 'Atrasadas', n: atr.length, st: atr.length ? 'red' : 'ok',
       rows: atr.map(t => linhaT(t, 'atr')), vazio: 'Nada ficou para trás',
       html: () => secao(p, gAtr, ts) || vazioQ('Nada ficou para trás. Obrigado 🌷') },
-    { k: 'hoje', l: 'Para hoje', t: 'Para hoje', n: hojeAb.length + kh.length, de: hoje.length + kh.length, st: hojeAb.some(t => t.nivel === 'agora' || (t.obrig && diaEncerrado())) ? 'red' : hojeAb.length + kh.length ? 'amb' : 'ok',
+    { k: 'hoje', l: 'Para hoje', t: 'Para hoje', n: hojeAb.length + kh.length, st: hojeAb.some(t => t.nivel === 'agora' || (t.obrig && diaEncerrado())) ? 'red' : hojeAb.length + kh.length ? 'amb' : 'ok',
       rows: [...hojeAb.map(t => linhaT(t, 'hoje')), ...kh.map(linhaPendQ), ...hoje.filter(t => !aberta(t)).map(t => linhaT(t, 'hoje'))], vazio: ts.length ? 'Tudo feito' : 'Plano ainda não gravado',
       html: () => (D.data > D.hoje ? '<p class="aviso">Este é o plano de amanhã.</p>' : '') + blocoEncerrar(p, ts) + ['recebidas', 'agora', 'hoje'].map(g => secao(p, grupoId(g), ts)).join('') + blocoKommo(kh, 'Do Kommo, vencem hoje', 'Tarefas abertas no Kommo com prazo para hoje. Toque no código para abrir o card.', comDono) + (comDono ? '' : blocoMandadas(p)) + (hoje.length || kh.length ? '' : vazioQ(ts.length ? 'O que era de hoje está feito 🌷' : 'O plano deste dia ainda não foi gravado.')) },
     { k: 'radar', l: 'Radar', t: 'Radar', n: al.length + (sp.length ? 1 : 0), st: alRed ? 'red' : al.length || sp.length ? 'amb' : 'ok',
@@ -1590,9 +1591,9 @@ function quadroHTML(q) {
   const li = r => `<li class="${r.cls || ''}"><button type="button" ${r.at}><i class="d ${r.c || ''}"></i><span class="n">${esc(r.n)}</span>${r.ico ? `<span class="ico">${r.ico}</span>` : ''}${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}</button></li>`;
   // enquanto o Faccia e o Kommo não respondem, a caixa vazia diz que está lendo; não afirma "nada" nem "tudo certo" antes da hora
   const lendo = !F && (FONTE_Q[q.k] || 'F') === 'F' && !q.rows.length;
-  const st = lendo && q.st === 'ok' ? 'esp' : q.st;
+  const st = lendo && q.st === 'ok' ? 'esp' : q.st === 'ok' && !q.n ? 'esp' : q.st;
   const vazio = lendo && !/^(Lendo|Conferindo)/.test(q.vazio) ? 'Lendo o Kommo e o Faccia…' : q.vazio;
-  const n = q.n === '…' || lendo ? '…' : q.st === 'ok' && !q.n ? '✓' : q.n;
+  const n = q.n === '…' || lendo ? '…' : q.st === 'ok' && !q.n ? '0' : q.n;
   const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
   const onda = q.k === 'esp' && (q.st === 'red' || q.st === 'amb') ? `<i class="qonda${q.st === 'amb' ? ' onda-amb' : ''}" aria-hidden="true"></i>` : '';
   return `<div class="q glass q-${st}${q.k === 'radar' ? ' q-radar' : ''}${q.k === 'hoje' ? ' q-hoje' : ''}" data-q="${q.k}" data-lq="${esc(aba)}-${q.k}" data-fonte="${FONTE_Q[q.k] || 'F'}" data-cor="${COR_Q[st] || 'azul'}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
@@ -1602,11 +1603,13 @@ function pulso(p, texto) {
   const ps = p.papel === 'dono' ? D.pessoas.filter(x => x.papel === 'equipe') : [p];
   const ts = ps.flatMap(x => lista(x));
   const fe = ts.filter(t => t.estado === 'feita').length, tot = ts.length, fr = tot ? fe / tot : 0;
+  // sem nenhuma tarefa, o medidor de 0/0 e a linha do dia não dizem nada (Carlos, 24/12): só o texto, quando houver
+  if (!tot) return texto && p.papel === 'dono' ? `<section class="pdia glass"><div class="ptx">${texto}</div></section>` : '';
   const ini = 8 * 60, fim = 19 * 60, pos = m => Math.min(100, Math.max(0, (m - ini) / (fim - ini) * 100));
   const ev = ts.filter(t => t.raw.marcado_em && dia(t.raw.marcado_em) === D.hoje && t.estado !== 'aberta').map(t => `<i class="${t.estado === 'feita' ? 'g' : 'a'}" style="left:${pos(minLocal(t.raw.marcado_em)).toFixed(1)}%"></i>`).join('');
   const agora = D.data === D.hoje ? `<b class="agora" style="left:${pos(minLocal(new Date().toISOString())).toFixed(1)}%"></b>` : '';
   const C = 2 * Math.PI * 21;
-  return `<section class="pdia glass"><div class="pring" role="img" aria-label="${fe} de ${tot} feitas"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" class="pt"/><circle cx="25" cy="25" r="21" class="pf" stroke-dasharray="${(fr * C).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${fe}<small>/${tot}</small></b></div><div class="ptx">${texto}<div class="dline" aria-hidden="true"><span class="trilho">${ev}${agora}</span><span class="hs"><span>8h</span><span>12h</span><span>16h</span><span>19h</span></span></div></div></section>`;
+  return `<section class="pdia glass"><div class="pring" role="img" aria-label="${fe} de ${tot} feitas"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" class="pt"/>${fe ? `<circle cx="25" cy="25" r="21" class="pf" stroke-dasharray="${(fr * C).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg><b>${fe}<small>/${tot}</small></b></div><div class="ptx">${texto}<div class="dline" aria-hidden="true"><span class="trilho">${ev}${agora}</span><span class="hs"><span>8h</span><span>12h</span><span>16h</span><span>19h</span></span></div></div></section>`;
 }
 const IA_MINI = `<button type="button" class="ia-mini glass" data-a="ia" aria-label="Pergunte à IA"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span>IA</span></button>`;
 function telaHoje(p, cabeca) {
@@ -1708,7 +1711,7 @@ function telaCarlos(p) {
   const kv = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3 && !t.antiga).length;
   const primeiro = al[0];
   const nav = (D.avaliar || []).length;
-  let h = `<div class="topo"><h1>Ao vivo</h1>${IA_MINI}</div>`;
+  let h = `<div class="topo"><h1>Equipe hoje</h1>${IA_MINI}</div>`;
   h += abasHTML(vistaC, [['hoje', `Hoje${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['panorama', 'Panorama']], 'vista-c');
   if (vistaC === 'panorama') return h + mapaHtml() + panorama(p);
   const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
@@ -1807,7 +1810,7 @@ function render() {
   const p = pessoa(aba);
   if (!p) return;
   $('app').innerHTML = p.papel === 'dono' ? telaCarlos(p) : telaEquipe(p);
-  $('dia').innerHTML = `${esc(dataLonga(D.data))} <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>`;
+  $('dia').innerHTML = `${esc(dataLonga(D.data))}${souDono() ? ` <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>` : ''}`;
   tituloBase = document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {
     $('nav').hidden = false;
