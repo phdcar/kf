@@ -1278,6 +1278,17 @@ html[data-estilo=relevo] .q-copy{background:linear-gradient(100deg,#F0AE94,#E997
 html[data-estilo=relevo] .ck{background:var(--bg);box-shadow:var(--r-sunk-s);border:0}
 html[data-estilo=relevo] .task .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:6px 12px;min-height:34px;display:inline-flex;align-items:center}
 html[data-estilo=relevo] .mapa-btn{min-height:44px;padding:0 18px;display:inline-flex;align-items:center;background:var(--bg);border:0;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .mapa-v{background:var(--bg);box-shadow:var(--r-lift);border-radius:24px;padding:16px 16px 14px;margin:12px 0 8px}
+html[data-estilo=relevo] .mapa-v .leg-c{margin:0 0 8px;line-height:1.45}
+html[data-estilo=relevo] .mapa-v>h4,html[data-estilo=relevo] .mapa-v h3{margin:16px 0 8px}
+html[data-estilo=relevo] .mapa-tab-w{background:var(--bg);box-shadow:var(--r-sunk);border-radius:18px;padding:6px 10px;margin:8px 0 6px;overflow-x:auto}
+html[data-estilo=relevo] .mapa-t{width:max-content;min-width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums}
+html[data-estilo=relevo] .mapa-t th:first-child,html[data-estilo=relevo] .mapa-t td:first-child{width:auto}
+html[data-estilo=relevo] .mapa-t th,html[data-estilo=relevo] .mapa-t td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:middle}
+html[data-estilo=relevo] .mapa-t th[scope=col]{font-size:11.5px;color:var(--soft);font-weight:600}
+html[data-estilo=relevo] .mapa-t th[scope=row]{text-align:left;white-space:normal;font-weight:600;min-width:120px;max-width:150px}
+html[data-estilo=relevo] .mapa-t tr:last-child>*{border-bottom:0}
+html[data-estilo=relevo] .mapa-t thead th{border-bottom:1px solid var(--line)}
 html[data-estilo=relevo] .pano-k,html[data-estilo=relevo] .kommo-ch{background:var(--bg);box-shadow:var(--r-lift-s);border:0}
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{box-shadow:var(--r-sunk-s);background:var(--bg);color:var(--lil);border-color:transparent}
 html[data-estilo=relevo] .ia-go{box-shadow:var(--r-lift-s)}

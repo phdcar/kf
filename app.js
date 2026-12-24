@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 93;
+const VERSAO = 94;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -652,7 +652,8 @@ function ligarSegurar(b, fazer, aoTocar, peso = false) {
   if (peso) b.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
   b.addEventListener('pointermove', e => { if (t && longe(e, x0, y0, t0)) pronto(); });
-  b.addEventListener('touchmove', e => { if (e.cancelable && t && Date.now() - t0 >= ROLA_MS) e.preventDefault(); }, { passive: false });
+  // o movimento do dedo também cancela pelo touchmove: se o pointermove não chegar (rolagem do iPhone), o segurar não fica de pé
+  b.addEventListener('touchmove', e => { const q = e.touches && e.touches[0]; if (t && q && longe(q, x0, y0, t0)) { pronto(); return; } if (e.cancelable && t && Date.now() - t0 >= ROLA_MS) e.preventDefault(); }, { passive: false });
   b.addEventListener('pointerup', solta);
   b.addEventListener('pointerleave', () => { if (!feito) pronto(); });
   b.addEventListener('pointercancel', () => { if (!feito) pronto(); });
