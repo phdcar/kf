@@ -2009,7 +2009,7 @@ async function carregarFontes() {
 }
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
-addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; gota(render); rolar(0); });
+addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; gota(render, true); rolar(0); });
 // ---------- barra das abas em vidro (v36): a lente escorrega até a aba escolhida, estica no caminho e volta como gota;
 // dá para segurar e arrastar o dedo pela barra (a lente vai junto e cresce, como no iOS 26). A luz segue o dedo ou o mouse.
 const lente = document.createElement('i');
@@ -2487,7 +2487,7 @@ function gotaCamada() {
   return g;
 }
 const mover = (el, de, para, ms, atraso = 0) => el.animate([de, para], { duration: ms, delay: atraso, easing: 'cubic-bezier(.3,.9,.4,1)', fill: 'forwards' }).finished;
-async function gota(fn) {
+async function gota(fn, rapido = false) {
   const app = document.getElementById('app');
   if (gotaAtiva || !gotaOn() || gotaSegura || !app) return fn();
   gotaAtiva = true;
@@ -2498,7 +2498,13 @@ async function gota(fn) {
   const ponto = { left: u.left + u.width * .35, top: u.top + 40, width: u.width * .3, height: 60, borderRadius: '30px' };
   massa.style.cssText = 'position:fixed;background:var(--bg)';
   Object.assign(massa.style, retangulo(ponto, 30));
-  await mover(massa, retangulo(ponto, 30), retangulo(u, 26), 380);   // funde: a massa cobre a tela toda
+  // a massa não é um retângulo: cresce como gota (cantos irregulares) e assenta nos cantos da tela
+  const dur = rapido ? 240 : 380, forma = { ...retangulo(u, 26) };
+  await massa.animate([
+    { ...retangulo(ponto, 30), borderRadius: '50%' },
+    { ...retangulo(u, 26), borderRadius: '58% 42% 55% 45% / 48% 60% 40% 52%' },
+    { ...forma }
+  ], { duration: dur, easing: 'cubic-bezier(.3,.9,.4,1)', fill: 'forwards' }).finished;   // funde: a massa cobre a tela toda
   fn();                                                         // o conteúdo novo entra por baixo, invisível
   const caixas = [...app.children].map(c => c.getBoundingClientRect()).filter(r => r.width && r.height);
   massa.remove();
@@ -2506,7 +2512,7 @@ async function gota(fn) {
   const partes = caixas.map((r, k) => {
     const i = document.createElement('i'); i.style.cssText = 'position:fixed;background:var(--bg)';
     Object.assign(i.style, retangulo(u, 26)); g.appendChild(i);
-    return mover(i, retangulo(u, 26), retangulo(r, 24), 500, k * 20);   // divide: cada parte vai para a sua caixa
+    return mover(i, retangulo(u, 26), retangulo(r, 24), rapido ? 360 : 500, k * 20);   // divide: cada parte vai para a sua caixa
   });
   for (const x of [.2, .5, .8]) {                              // pingos que caem da borda de baixo e somem
     const d = document.createElement('i'); d.style.cssText = 'position:fixed;background:var(--bg)';
