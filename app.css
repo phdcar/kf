@@ -667,9 +667,9 @@ p.ag-dia{color:var(--soft)}
 /* ações sempre à vista no cartão (item 3) */
 .qa{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 12px 48px;margin-top:-4px}
 .qa>button,.qa>a{min-height:38px;padding:0 10px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 12.5px/1 Inter,system-ui,sans-serif;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer;white-space:nowrap}
-.qa>.q-copy{background:var(--accent);border-color:transparent;color:#fff}
+.qa>.q-copy{background:transparent;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
 .qa>.q-copy.ok{background:var(--grn)}
-.qa>.q-feito{color:var(--grn);border-color:color-mix(in srgb,var(--grn) 40%,transparent)}
+.qa>.q-feito{background:var(--grn);border-color:transparent;color:#fff;font-weight:650}
 .qa>.q-transf{margin-left:auto;gap:6px;padding:0 8px 0 6px;border-color:transparent;background:none;color:var(--brown)}
 .qa>.q-transf svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(hover:hover){.qa>.q-transf:hover{background:color-mix(in srgb,var(--brown) 8%,transparent)}}
@@ -1142,12 +1142,12 @@ html[data-estilo=relevo]{
   --ink:light-dark(#18201D,#EEF3F0);
   --soft:light-dark(#3F4B45,#CAD4CF);
   --line:light-dark(rgb(104 124 114/.22),rgb(255 255 255/.07));
-  --r-up:-12px -12px 28px light-dark(rgb(255 255 255/.98),rgb(255 255 255/.17));
-  --r-down:16px 18px 38px light-dark(rgb(96 116 106/.7),rgb(0 0 0/.84));
+  --r-up:-14px -14px 30px light-dark(rgb(255 255 255/1),rgb(255 255 255/.22));
+  --r-down:22px 24px 44px light-dark(rgb(80 98 90/.8),rgb(0 0 0/.9));
   --r-in:inset 6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65));
   --r-lift:var(--r-up),var(--r-down);
-  --r-lift-s:-6px -6px 14px light-dark(rgb(255 255 255/.98),rgb(255 255 255/.12)),7px 8px 16px light-dark(rgb(104 124 114/.56),rgb(0 0 0/.72));
-  --r-sunk:inset 6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65)),inset -6px -6px 12px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.07));
+  --r-lift-s:-7px -7px 16px light-dark(rgb(255 255 255/1),rgb(255 255 255/.16)),9px 10px 18px light-dark(rgb(80 98 90/.66),rgb(0 0 0/.8));
+  --r-sunk:inset 8px 9px 16px light-dark(rgb(80 98 90/.6),rgb(0 0 0/.75)),inset -7px -7px 14px light-dark(rgb(255 255 255/1),rgb(255 255 255/.08));
   --r-sunk-s:inset 4px 4px 8px light-dark(rgb(104 124 114/.45),rgb(0 0 0/.6)),inset -4px -4px 8px light-dark(rgb(255 255 255/.88),rgb(255 255 255/.06));
 }
 /* saltado grande: cartões, folhas e a barra de abas */
@@ -1274,7 +1274,8 @@ html[data-estilo=relevo] .adiar .campo.cal input{box-shadow:var(--r-sunk)}
 html[data-estilo=relevo] .adiar .copy{background:linear-gradient(100deg,#F0AE94,#E9977A);color:var(--salmao-txt);box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .adiar .acoes{position:sticky;bottom:-14px;z-index:2;background:var(--bg);padding:12px 0 14px;margin-top:0}
 html[data-estilo=relevo] .adiar .acoes .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 18px;min-height:44px;display:inline-flex;align-items:center}
-html[data-estilo=relevo] .q-copy{background:linear-gradient(100deg,#F0AE94,#E9977A);color:var(--salmao-txt)}
+html[data-estilo=relevo] .q-copy{background:var(--bg);color:var(--ink);box-shadow:var(--r-lift-s);border:0}
+html[data-estilo=relevo] .q-feito{background:linear-gradient(100deg,#F0AE94,#E9977A);color:var(--salmao-txt);box-shadow:var(--r-lift-s);border:0}
 html[data-estilo=relevo] .ck{background:var(--bg);box-shadow:var(--r-sunk-s);border:0}
 html[data-estilo=relevo] .task .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:6px 12px;min-height:34px;display:inline-flex;align-items:center}
 html[data-estilo=relevo] .mapa-btn{min-height:44px;padding:0 18px;display:inline-flex;align-items:center;background:var(--bg);border:0;box-shadow:var(--r-lift-s)}
@@ -1352,3 +1353,9 @@ html[data-estilo=relevo] .gch .ganchos button{position:relative;min-height:44px;
 html[data-estilo=relevo] .gch .ganchos button[aria-checked=true]{background:var(--bg);box-shadow:var(--r-lift-s);color:var(--lil)}
 html[data-estilo=relevo] .gch .gch-star{position:absolute;top:3px;right:6px;font-size:9px;color:var(--lil)}
 html[data-estilo=relevo] .gch .acoes .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;color:var(--lil)}
+
+/* Próxima (24/12, pedido do Carlos): Feito é a ação principal; Copiar mensagem fica secundária */
+.hero-a .copy{background:transparent;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+.hero-a .ghost[data-a="feito-hero"]{background:var(--grn);color:#fff;border-color:transparent;font-weight:650}
+html[data-estilo=relevo] .hero-a .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *){background:var(--bg);color:var(--ink);border:0;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .hero-a .ghost[data-a="feito-hero"]{background:linear-gradient(100deg,#F0AE94,#E9977A);color:var(--salmao-txt);box-shadow:var(--r-lift-s);border:0}
