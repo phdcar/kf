@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 89;
+const VERSAO = 90;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1372,6 +1372,35 @@ function iconesTipo(tp) { if (!tp) return ''; return [tp.nivel ? iconeTipo(tp.ni
 // legenda curta para a equipe; para o Carlos, a contagem do Faccia (só números)
 let contagemNiv = null, contagemEm = 0;
 function pedirContagem() { if (Date.now() - contagemEm < 600e3) return; contagemEm = Date.now(); funcao({ acao: 'contagem_niveis' }).then(c => { contagemNiv = c; render(); }).catch(() => { contagemNiv = { erro: true }; }); }
+// Mapa de valores (24/12, só o Carlos): primeiro tratamento de quem entra como lead novo, demais orçamentos e valor por procedimento.
+// Só números agregados vindos da função; a primeira montagem no servidor pode demorar, por isso o aviso fica na tela.
+let mapaV = null, mapaAberto = false, mapaEm = 0;
+function pedirMapa(forcar) {
+  if (mapaV && mapaV.carregando) return;
+  if (!forcar && mapaV && !mapaV.erro && Date.now() - mapaEm < 600e3) return;
+  mapaEm = Date.now(); mapaV = { carregando: true }; render();
+  funcao({ acao: 'mapa_valores' }).then(m => { mapaV = m && !m.erro ? m : { erro: true, msg: m?.erro || '' }; render(); })
+    .catch(() => { mapaV = { erro: true, msg: '' }; render(); });
+}
+function mapaHtml() {
+  if (!mapaAberto) return '<p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-abrir">Mapa de valores (só você vê)</button></p>';
+  if (!mapaV || mapaV.carregando) return '<div class="mapa-v" role="status"><p class="leg-c">Montando o mapa com o Faccia. Na primeira vez pode levar alguns minutos; depois fica guardado por 24 h.</p></div>';
+  if (mapaV.erro) return `<div class="mapa-v" role="alert"><p class="leg-c">Não consegui montar o mapa agora.${mapaV.msg ? ' ' + esc(mapaV.msg) : ''}</p><p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-atualizar">Tentar de novo</button></p></div>`;
+  const R = v => Math.round(Number(v) || 0).toLocaleString('pt-BR');
+  const linha = (rot, r) => r
+    ? `<tr><th scope="row">${esc(rot)}</th><td>${r.n}</td><td>${R(r.mediana)}</td><td>${R(r.p25)} a ${R(r.p75)}</td><td>${R(r.min)} a ${R(r.max)}</td></tr>`
+    : `<tr><th scope="row">${esc(rot)}</th><td colspan="4">Sem dados no período.</td></tr>`;
+  const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Qtd.</th><th scope="col">Mediana</th><th scope="col">Meio</th><th scope="col">Total</th></tr></thead>';
+  const procs = (mapaV.por_procedimento || []).map(p => linha(p.nome, p)).join('');
+  const quando = mapaV.em ? new Date(mapaV.em).toLocaleString('pt-BR', { timeZone: 'America/Bahia', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  return `<div class="mapa-v">
+    <p class="leg-c"><span>Faccia desde dez/25 · ${mapaV.orcamentos_aprovados} orçamentos aprovados · Qtd.: pacientes no primeiro grupo, orçamentos no segundo</span></p>
+    <p class="leg-c"><span>Valores em reais. Meio: 25 a 75% dos casos. Total: do menor ao maior valor.</span></p>
+    <div class="mapa-tab-w"><table class="mapa-t">${cab}<tbody>${linha('Primeiro tratamento de lead novo', mapaV.novas?.primeiro_tratamento)}${linha('Demais orçamentos (casa)', mapaV.casa)}</tbody></table></div>
+    ${procs ? `<h3 class="mapa-h">Por procedimento (valor unitário, 20 primeiros)</h3><div class="mapa-tab-w"><table class="mapa-t">${cab.replace('Grupo', 'Procedimento')}<tbody>${procs}</tbody></table></div>` : ''}
+    <p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-atualizar">Atualizar</button> <span>${quando ? 'Atualizado ' + quando : ''}</span></p>
+  </div>`;
+}
 function legendaTipo(dono) {
   const TP = window.TipoPaciente?.ICONES; if (!TP) return '';
   const itens = ['casa', 'vip', 'queen', 'trafego', 'bio'].map(k => `<span class="leg-i">${iconeTipo(k)}${esc(TP[k].rotulo)}</span>`).join('');
@@ -1681,7 +1710,7 @@ function telaCarlos(p) {
   const nav = (D.avaliar || []).length;
   let h = `<div class="topo"><h1>Ao vivo</h1>${IA_MINI}</div>`;
   h += abasHTML(vistaC, [['hoje', `Hoje${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['panorama', 'Panorama']], 'vista-c');
-  if (vistaC === 'panorama') return h + panorama(p);
+  if (vistaC === 'panorama') return h + mapaHtml() + panorama(p);
   const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
   h += pulso(p, txt);
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no Panorama</button>` : ''}</div></article>`;
@@ -2230,6 +2259,8 @@ function ditar(btn) {
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (a === 'pac-abrir') { pacAberto = !pacAberto; renderHistT(); return; }
+  if (a === 'mapa-abrir') { mapaAberto = true; pedirMapa(false); return; }
+  if (a === 'mapa-atualizar') { pedirMapa(true); return; }
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn, !!hb.dataset.esp, hb.dataset.esp ? acharEsp(hb.dataset.esp) : null); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
   if (a === 'ficha-transf') { // Transferir a partir da ficha: a troca abre na gaveta, por cima da lista (Carlos, 23/12)
