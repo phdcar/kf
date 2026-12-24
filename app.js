@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 85;
+const VERSAO = 86;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -48,16 +48,18 @@ if (chave) try {
 
 // ---------- preferências do aparelho (aparência e tamanho do texto) ----------
 const PK = 'kf-plano-prefs';
-let P = { tema: 'auto', texto: 1 };
+let P = { tema: 'auto', texto: 1, estilo: 'classico' };
 try { Object.assign(P, JSON.parse(localStorage.getItem(PK)) || {}); } catch (e) {}
 const escuro = () => P.tema === 'dark' || (P.tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
 function aplicarPrefs() {
   const r = document.documentElement;
   if (P.tema === 'auto') delete r.dataset.aparencia; else r.dataset.aparencia = P.tema;
   r.style.setProperty('--z', P.texto);
+  r.dataset.estilo = P.estilo === 'relevo' ? 'relevo' : 'classico';
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = escuro() ? '#0d0d0f' : '#f4f4f2';
   for (const b of document.querySelectorAll('[data-tema-ui]')) b.setAttribute('aria-checked', b.dataset.temaUi === P.tema);
   for (const b of document.querySelectorAll('[data-texto]')) b.setAttribute('aria-checked', Number(b.dataset.texto) === P.texto);
+  for (const b of document.querySelectorAll('[data-estilo-ui]')) b.setAttribute('aria-checked', b.dataset.estiloUi === P.estilo);
 }
 const salvarPrefs = () => { try { localStorage.setItem(PK, JSON.stringify(P)); } catch (e) {} aplicarPrefs(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarPrefs);
@@ -2265,6 +2267,7 @@ document.addEventListener('click', e => {
   if (a === 'fechar') { fecharFolha(); return; }
   const tu = e.target.closest('[data-tema-ui]'); if (tu) { P.tema = tu.dataset.temaUi; salvarPrefs(); return; }
   const tx = e.target.closest('[data-texto]'); if (tx) { P.texto = Number(tx.dataset.texto); salvarPrefs(); return; }
+  const eu = e.target.closest('[data-estilo-ui]'); if (eu) { P.estilo = eu.dataset.estiloUi === 'relevo' ? 'relevo' : 'classico'; salvarPrefs(); return; }
   if (e.target.id === 'veu') { if (!$('arv').hidden) fecharArvore(); else if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else fecharQuadro(); return; }
   if (a === 'ia') { abrirIA(null); return; }
   if (a === 'ia-fechar') { fecharIA(); return; }
