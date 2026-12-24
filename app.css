@@ -1250,6 +1250,9 @@ html[data-estilo=relevo] .ia-r,html[data-estilo=relevo] .ia-pr{background:var(--
 html[data-estilo=relevo] .ganchos button{box-shadow:var(--r-lift-s);background:var(--bg);border-color:transparent}
 html[data-estilo=relevo] .q ul li+li{border-top:1px solid color-mix(in srgb,var(--soft) 16%,transparent);margin-top:6px;padding-top:6px}
 html[data-estilo=relevo] .q li>button{min-height:32px}
+html[data-estilo=relevo] .q>h3 strong,html[data-estilo=relevo] .q .cont,html[data-estilo=relevo] .emalerta .cont{white-space:nowrap;width:auto}
+html[data-estilo=relevo] .q>h3 strong:has(small),html[data-estilo=relevo] .emalerta .cont:has(small){display:inline-flex;align-items:center;justify-content:center;padding:0 9px}
+html[data-estilo=relevo] .qn:has(small){display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;width:auto;min-width:34px;padding:0 9px;gap:0}
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{box-shadow:var(--r-sunk-s);background:var(--bg);color:var(--lil);border-color:transparent}
 html[data-estilo=relevo] .ia-go{box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .gch{background:var(--bg);box-shadow:var(--r-lift)}
