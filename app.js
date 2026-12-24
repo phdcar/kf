@@ -2509,7 +2509,7 @@ function gotaCampo(A, B, o) {
     const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); cv.style.transition = 'opacity .16s linear'; cv.style.opacity = '0'; setTimeout(() => { cv.remove(); resolve(); }, 180); };
     setTimeout(fim, 6000);
     const AO = ordem(A), nA = AO.length, gapA = Math.min(o.gap, IN * .5 / Math.max(1, nA - 1)), durA = IN - 90 - gapA * (nA - 1);
-    const gapB = o.gap * .4, durB = OUT - 130 - gapB * 11;
+    const gapB = o.gap * .4, durB = OUT - 130 - 250 - gapB * 11;
     const quadro = now => {
       const t = now - t0;
       let forms, k;
@@ -2521,10 +2521,10 @@ function gotaCampo(A, B, o) {
         forms = Bx;
         const u = t - solta;
         if (u > OUT) return fim();
-        k = i => 1 - gotaSuave(gotaLimite((u - i * gapB) / durB));
+        k = i => 1 - gotaSuave(gotaLimite((u - (i === 0 ? 0 : 250 + (i - 1) * gapB)) / durB));   // o primeiro cartão forma antes
       }
       const L = forms.map((f, i) => {
-        const p = k(i), q = 1 - p, rg = 25 + (t > IN && t < solta ? 2.5 * Math.sin(t / 130) : 0);
+        const p = k(i), q = 1 - p, rg = 40 + (t > IN && t < solta ? 3 * Math.sin(t / 130) : 0);
         return [(f.x * q + CX * p) / P, (f.y * q + CY * p) / P, (f.w * q + rg * p) / P, (f.h * q + rg * p) / P, (f.r * q + rg * p) / P, p];
       });
       const km = Math.max(.01, 14 * Math.min(1, L.reduce((m, f) => Math.max(m, f[5]), 0) * 3));
