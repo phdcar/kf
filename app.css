@@ -1140,10 +1140,10 @@ html[data-estilo=relevo]{
   --card:var(--bg);--elev:var(--bg);--sel:var(--bg);
   --cell2:light-dark(#D6DFDA,#262C29);
   --ink:light-dark(#18201D,#EEF3F0);
-  --soft:light-dark(#46524C,#B4BFB9);
+  --soft:light-dark(#3F4B45,#CAD4CF);
   --line:light-dark(rgb(104 124 114/.22),rgb(255 255 255/.07));
-  --r-up:-12px -12px 28px light-dark(rgb(255 255 255/.98),rgb(255 255 255/.12));
-  --r-down:14px 16px 34px light-dark(rgb(104 124 114/.62),rgb(0 0 0/.78));
+  --r-up:-12px -12px 28px light-dark(rgb(255 255 255/.98),rgb(255 255 255/.17));
+  --r-down:16px 18px 38px light-dark(rgb(96 116 106/.7),rgb(0 0 0/.84));
   --r-in:inset 6px 7px 14px light-dark(rgb(104 124 114/.5),rgb(0 0 0/.65));
   --r-lift:var(--r-up),var(--r-down);
   --r-lift-s:-6px -6px 14px light-dark(rgb(255 255 255/.98),rgb(255 255 255/.12)),7px 8px 16px light-dark(rgb(104 124 114/.56),rgb(0 0 0/.72));
