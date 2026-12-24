@@ -1209,7 +1209,7 @@ html[data-estilo=relevo]{
   --redbg:color-mix(in srgb,var(--red) 11%,var(--bg));
   --ambbg:color-mix(in srgb,var(--amb) 13%,var(--bg));
   --grnbg:color-mix(in srgb,var(--grn) 12%,var(--bg));
-  --lilbg:color-mix(in srgb,var(--lil) 12%,var(--bg));
+  --lilbg:color-mix(in srgb,var(--lil) 8%,var(--bg));
 }
 html[data-estilo=relevo] :is(.hero,.hero.feito,.hero.urg,.sos-box,.sos-box.ok,.radar,.emalerta,.adiar,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.tile,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.folha,.gaveta,.chip,.chip.zero,.pac-t,.pac-n,.nomes span,.nomes button,.ganchos button,.mini,.ghost,.filtro,.ia-ex button,.ia-pr-l button){border-color:transparent}
 html[data-estilo=relevo] :is(.hero,.hero.feito,.tile,.tile.zero,.chip,.chip.zero,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.adiar){box-shadow:var(--r-lift)}
@@ -1230,3 +1230,14 @@ html[data-estilo=relevo] nav::before,html[data-estilo=relevo] nav::after{display
 html[data-estilo=relevo] nav .lente{background:var(--cell2);box-shadow:var(--r-sunk);border:0}
 /* texto de botão nunca vira seleção nem menu do iPhone (Copy / Look Up / Translate), nos dois desenhos */
 button,[role=button],.copy,.segurar,[data-seg],[data-a],[data-hero],.chip,.tile,.hero,.nomes span,.lead,.pac-n,nav a,.ck{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* cartões de vidro (Para hoje, Agenda, Como conduzir, IA, pílulas do topo, progresso): no Relevo, base saltada, sem borda */
+html[data-estilo=relevo] .glass{background:var(--bg);border:0;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .glass::before,html[data-estilo=relevo] .glass::after{display:none}
+html[data-estilo=relevo] .glass.q-red{background:var(--redbg)}
+html[data-estilo=relevo] .hero-m{border:0;background:var(--bg)}
+/* urgente: base com faixa e rótulo vermelhos, sem tinta cheia */
+html[data-estilo=relevo] .hero.urg{background:var(--bg)}
+/* acento em vez de tinta: a situação fica no número, no ponto e no rótulo; o cartão segue a base */
+html[data-estilo=relevo] .glass.q-red{background:var(--bg)}
+/* textos de sugestão e mensagens: poço afundado, como os campos */
+html[data-estilo=relevo] :is(.msg,.hero-m,.ia-r .msg){box-shadow:var(--r-sunk);background:var(--bg)}
