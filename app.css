@@ -1345,3 +1345,10 @@ html[data-estilo=relevo] .bandeja>.ghost{box-shadow:var(--r-lift-s);border-radiu
 html[data-estilo=relevo] .hero-a>.link{display:block;margin-top:4px}
 html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.bandeja){box-shadow:none;padding:0;display:block}
 html[data-estilo=relevo] .qn,html[data-estilo=relevo] .q>h3>strong:first-child{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
+/* ficha, respostas geradas (24/12): base na cor do fundo; as abas num leito afundado, com a escolhida saltada e o roxo só no texto */
+html[data-estilo=relevo] .gch{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .gch .ganchos{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:5px;margin:0 0 12px;border-radius:20px;background:var(--bg);box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .gch .ganchos button{position:relative;min-height:44px;padding:4px 6px;border-radius:16px;border:0;background:transparent;box-shadow:none;color:var(--soft);font-size:12.5px;line-height:1.2;white-space:normal}
+html[data-estilo=relevo] .gch .ganchos button[aria-checked=true]{background:var(--bg);box-shadow:var(--r-lift-s);color:var(--lil)}
+html[data-estilo=relevo] .gch .gch-star{position:absolute;top:3px;right:6px;font-size:9px;color:var(--lil)}
+html[data-estilo=relevo] .gch .acoes .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;color:var(--lil)}
