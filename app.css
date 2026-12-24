@@ -1177,6 +1177,15 @@ html[data-estilo=relevo] .abas button{transition:background-color .45s cubic-bez
 .seg.desenho{padding:6px;gap:6px}
 .seg.desenho button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:98px;padding:12px 6px 10px;font-size:14px}
 .seg.desenho svg{width:50px;height:50px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+/* gota do Relevo (app.js, gota()): o conteúdo fica invisível enquanto a massa funde e se divide; depois aparece */
+html[data-estilo=relevo] #app.gota-on{pointer-events:none}
+html[data-estilo=relevo] #app.gota-on > *{opacity:0}
+html[data-estilo=relevo] #app.gota-fim > *{animation:gota-aparece .35s ease both}
+@keyframes gota-aparece{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){html[data-estilo=relevo] #app.gota-on > *,html[data-estilo=relevo] #app.gota-fim > *{animation:none;opacity:1}}
+/* transições de estado (Relevo): o botão e o anel mudam com suavidade, sem pular */
+html[data-estilo=relevo] .copy:not(.hold):not(.segurar){transition:background .45s cubic-bezier(.32,.72,0,1),box-shadow .2s,transform .2s}
+html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset .6s cubic-bezier(.3,.9,.4,1)}
 
 /* Mapa de valores (só o Carlos): tabela com rolagem no celular */
 .mapa-btn{font:inherit;font-size:.9em;padding:5px 10px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
@@ -1188,3 +1197,6 @@ html[data-estilo=relevo] .abas button{transition:background-color .45s cubic-bez
 .mapa-t th:first-child,.mapa-t td:first-child{width:31%}
 .mapa-t thead th{white-space:nowrap;font-size:.92em}
 .mapa-t td:nth-child(n+2){font-variant-numeric:tabular-nums}
+/* entrada do Relevo (gotaIntro): conteúdo escondido enquanto a gota entra; depois cartões vazios, só o relevo, e o texto volta */
+html[data-estilo=relevo] #app.gota-entra > *{visibility:hidden}
+html[data-estilo=relevo] #app.gota-vazio *{color:transparent!important}

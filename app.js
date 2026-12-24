@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 90;
+const VERSAO = 92;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1895,7 +1895,7 @@ async function carregar(silencioso) {
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = `ao vivo · ${hora(novo.agora)}`;
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
-    if (primeira) { render(); restaurarTela(); carregarFontes(); return; }
+    if (primeira) { gotaIntro(() => { render(); restaurarTela(); }); carregarFontes(); return; }
     if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); rolar(0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
@@ -2009,7 +2009,7 @@ async function carregarFontes() {
 }
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
-addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; render(); rolar(0); });
+addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; gota(render, true); rolar(0); });
 // ---------- barra das abas em vidro (v36): a lente escorrega até a aba escolhida, estica no caminho e volta como gota;
 // dá para segurar e arrastar o dedo pela barra (a lente vai junto e cresce, como no iOS 26). A luz segue o dedo ou o mouse.
 const lente = document.createElement('i');
@@ -2467,4 +2467,121 @@ const { ICONE_ARVORE, ARV_SETA, renderAcesso, fecharArvore } = window.criarArvor
 aplicarPrefs();
 liqSync();
 carregar();
+}
+
+
+// ---------- gota do Relevo ----------
+// Técnica do Ata Viva: campo de distância num canvas de baixa resolução, cartões que se juntam numa massa mole e se
+// separam de novo. Entrada (gotaIntro) segue o vídeo do Carlos: fundo limpo, conteúdo escondido, massa, pingos, separa,
+// cartões vazios um instante e então o conteúdo. A gota não recebe toque (pointer-events:none). Troca de aba (gota):
+// versão curta, só fundir e separar.
+let gotaAtiva = false, gotaSegura = false, gotaEntrou = false;
+addEventListener('pointerdown', () => { gotaSegura = true; }, true);
+addEventListener('pointerup', () => { gotaSegura = false; }, true);
+addEventListener('pointercancel', () => { gotaSegura = false; }, true);
+const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const gotaEscuro = () => { const ap = document.documentElement.dataset.aparencia; return ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches); };
+const gotaApp = () => document.getElementById('app');
+const gotaSuave = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const gotaLimite = v => Math.max(0, Math.min(1, v));
+function gotaRets(els) {
+  return [...els].map(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width / 2, h: r.height / 2, r: Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 24, r.height / 2, r.width / 2) }; })
+    .filter(q => q.w > 8 && q.h > 8 && q.y - q.h < innerHeight && q.y + q.h > 0).slice(0, 12);
+}
+// A: formas de partida; B(): formas de chegada (medidas quando a massa começa a se separar)
+// o: { IN, pausa, OUT, pingos }
+function gotaCampo(A, B, o) {
+  return new Promise(resolve => {
+    const W = innerWidth, H = innerHeight, P = W > 900 ? 4 : 3, w = Math.ceil(W / P), hh = Math.ceil(H / P);
+    const cv = document.createElement('canvas');
+    cv.setAttribute('aria-hidden', 'true'); cv.width = w; cv.height = hh;
+    cv.style.cssText = `position:fixed;left:0;top:0;width:${w * P}px;height:${hh * P}px;z-index:30;pointer-events:none;opacity:0;transition:opacity .09s linear`;
+    document.body.append(cv);
+    const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh);
+    const esc = gotaEscuro();
+    const F = esc ? [26, 30, 28] : [226, 233, 229], SB = esc ? [4, 6, 5] : [112, 132, 122], SA = esc ? .72 : .62, LA = esc ? .07 : 1;
+    for (let i = 3; i < px.length; i += 4) px[i] = 255;
+    const CX = W / 2, CY = H * .4, UR = 26;
+    const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa;
+    const ordem = fs => [...fs].sort((a, b) => a.y - b.y);   // de cima para baixo: o atraso entre as formas faz os pingos
+    const t0 = performance.now();
+    let raf = 0, Bx = null, feito = false;
+    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); cv.style.transition = 'opacity .16s linear'; cv.style.opacity = '0'; setTimeout(() => { cv.remove(); resolve(); }, 180); };
+    setTimeout(fim, 6000);
+    const AO = ordem(A), nA = AO.length, gapA = Math.min(o.gap, IN * .5 / Math.max(1, nA - 1)), durA = IN - 90 - gapA * (nA - 1);
+    const gapB = o.gap * .4, durB = OUT - 130 - 250 - gapB * 11;
+    const quadro = now => {
+      const t = now - t0;
+      let forms, k;
+      if (t < solta) {
+        forms = AO;
+        k = i => gotaSuave(gotaLimite((t - 40 - i * gapA) / durA));
+      } else {
+        if (!Bx) { Bx = ordem(B()); if (!Bx.length) return fim(); }
+        forms = Bx;
+        const u = t - solta;
+        if (u > OUT) return fim();
+        k = i => 1 - gotaSuave(gotaLimite((u - (i === 0 ? 0 : 250 + (i - 1) * gapB)) / durB));   // o primeiro cartão forma antes
+      }
+      const L = forms.map((f, i) => {
+        const p = k(i), q = 1 - p, rg = 40 + (t > IN && t < solta ? 3 * Math.sin(t / 130) : 0);
+        return [(f.x * q + CX * p) / P, (f.y * q + CY * p) / P, (f.w * q + rg * p) / P, (f.h * q + rg * p) / P, (f.r * q + rg * p) / P, p];
+      });
+      const km = Math.max(.01, 14 * Math.min(1, L.reduce((m, f) => Math.max(m, f[5]), 0) * 3));
+      for (let y = 0, i = 0; y < hh; y++) for (let x = 0; x < w; x++, i++) {
+        let d = 1e3;
+        for (let j = 0; j < L.length; j++) {
+          const f = L[j], ax = Math.abs(x - f[0]) - f[2] + f[4], ay = Math.abs(y - f[1]) - f[3] + f[4];
+          const e = (ax > 0 && ay > 0 ? Math.sqrt(ax * ax + ay * ay) : ax > ay ? ax : ay) - f[4];
+          const dif = Math.abs(d - e);
+          if (dif < km) { const m = (km - dif) / km; d = (d < e ? d : e) - m * m * km * .25; } else if (e < d) d = e;
+        }
+        D[i] = d;
+      }
+      for (let y = 0, i = 0, c4 = 0; y < hh; y++) for (let x = 0; x < w; x++, i++, c4 += 4) {
+        const c = D[i]; let r = F[0], gg = F[1], b = F[2];
+        if (c > -.5) {
+          const m = c < .5 ? c + .5 : 1, s = D[(y > 2 ? y - 3 : 0) * w + (x > 1 ? x - 2 : 0)], l = D[(y < hh - 2 ? y + 2 : hh - 1) * w + (x < w - 2 ? x + 2 : w - 1)];
+          let a = 1 - (s + 2) / 7; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * (a > 1 ? 1 : a) * SA * m; r += (SB[0] - r) * a; gg += (SB[1] - gg) * a; b += (SB[2] - b) * a;
+          a = 1 - (l + 2) / 5; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * LA * m; r += (255 - r) * a; gg += (255 - gg) * a; b += (255 - b) * a;
+        }
+        px[c4] = r; px[c4 + 1] = gg; px[c4 + 2] = b;
+      }
+      g.putImageData(im, 0, 0);
+      raf = requestAnimationFrame(quadro);
+    };
+    quadro(t0);
+    requestAnimationFrame(() => { cv.style.opacity = '1'; });
+  });
+}
+// entrada: fn() monta a tela escondida; a gota cobre; no fim, cartões vazios um instante; depois o conteúdo
+function gotaIntro(fn) {
+  const app = gotaApp();
+  if (!gotaOn() || !app) { fn(); gotaEntrou = true; return; }
+  app.classList.add('gota-entra');
+  fn();
+  const A = gotaRets(app.children);
+  if (!A.length) { app.classList.remove('gota-entra'); gotaEntrou = true; return; }
+  const P0 = [{ x: innerWidth / 2, y: innerHeight * .4, w: 0, h: 0, r: 0 }];   // a bola nasce do nada, no centro
+  gotaCampo(P0, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: 600, pausa: 400, OUT: 1200, gap: 80 }).then(() => {
+    app.classList.add('gota-vazio');
+    app.classList.remove('gota-entra');
+    gotaEntrou = true;
+    setTimeout(() => { app.classList.remove('gota-vazio'); app.classList.add('gota-fim'); setTimeout(() => app.classList.remove('gota-fim'), 400); }, 320);
+  });
+}
+// troca de aba: versão curta, só fundir e separar
+async function gota(fn, rapido = false) {
+  const app = gotaApp();
+  if (gotaAtiva || !gotaOn() || gotaSegura || !app || !gotaEntrou) return fn();
+  const A = gotaRets(app.children);
+  if (!A.length) return fn();
+  gotaAtiva = true;
+  app.classList.add('gota-on');
+  fn();
+  await gotaCampo(A, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: rapido ? 180 : 260, pausa: 0, OUT: rapido ? 240 : 300, gap: 25 });
+  app.classList.remove('gota-on');
+  app.classList.add('gota-fim');
+  setTimeout(() => app.classList.remove('gota-fim'), 400);
+  gotaAtiva = false;
 }
