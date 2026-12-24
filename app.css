@@ -1142,7 +1142,10 @@ html[data-estilo=relevo]{
   --ink:light-dark(#18201D,#EEF3F0);
   --soft:light-dark(#46524C,#B4BFB9);
   --line:light-dark(rgb(104 124 114/.22),rgb(255 255 255/.07));
-  --r-lift:-7px -7px 16px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.055)),8px 10px 20px light-dark(rgb(104 124 114/.44),rgb(0 0 0/.6));
+  --r-up:-7px -7px 16px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.055));
+  --r-down:8px 10px 20px light-dark(rgb(104 124 114/.44),rgb(0 0 0/.6));
+  --r-in:inset 5px 6px 11px light-dark(rgb(104 124 114/.4),rgb(0 0 0/.55));
+  --r-lift:var(--r-up),var(--r-down);
   --r-lift-s:-4px -4px 9px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.055)),4px 5px 11px light-dark(rgb(104 124 114/.44),rgb(0 0 0/.6));
   --r-sunk:inset 5px 6px 11px light-dark(rgb(104 124 114/.4),rgb(0 0 0/.55)),inset -5px -5px 10px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.045));
   --r-sunk-s:inset 3px 3px 6px light-dark(rgb(104 124 114/.38),rgb(0 0 0/.55)),inset -3px -3px 6px light-dark(rgb(255 255 255/.88),rgb(255 255 255/.05));
