@@ -1386,7 +1386,7 @@ function mapaHtml() {
   if (!mapaAberto) return '<p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-abrir">Mapa de valores (só você vê)</button></p>';
   if (!mapaV || mapaV.carregando) return '<div class="mapa-v" role="status"><p class="leg-c">Montando o mapa com o Faccia. Na primeira vez pode levar alguns minutos; depois fica guardado por 24 h.</p></div>';
   if (mapaV.erro) return `<div class="mapa-v" role="alert"><p class="leg-c">Não consegui montar o mapa agora.${mapaV.msg ? ' ' + esc(mapaV.msg) : ''}</p><p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-atualizar">Tentar de novo</button></p></div>`;
-  const R = v => 'R$ ' + Math.round(Number(v) || 0).toLocaleString('pt-BR');
+  const R = v => Math.round(Number(v) || 0).toLocaleString('pt-BR');
   const linha = (rot, r) => r
     ? `<tr><th scope="row">${esc(rot)}</th><td>${r.n}</td><td>${R(r.mediana)}</td><td>${R(r.p25)} a ${R(r.p75)}</td><td>${R(r.min)} a ${R(r.max)}</td></tr>`
     : `<tr><th scope="row">${esc(rot)}</th><td colspan="4">Sem dados no período.</td></tr>`;
@@ -1395,7 +1395,7 @@ function mapaHtml() {
   const quando = mapaV.em ? new Date(mapaV.em).toLocaleString('pt-BR', { timeZone: 'America/Bahia', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   return `<div class="mapa-v">
     <p class="leg-c"><span>Faccia desde dez/25 · ${mapaV.orcamentos_aprovados} orçamentos aprovados · Qtd.: pacientes no primeiro grupo, orçamentos no segundo</span></p>
-    <p class="leg-c"><span>Meio: 25 a 75% dos casos. Total: do menor ao maior valor.</span></p>
+    <p class="leg-c"><span>Valores em reais. Meio: 25 a 75% dos casos. Total: do menor ao maior valor.</span></p>
     <div class="mapa-tab-w"><table class="mapa-t">${cab}<tbody>${linha('Primeiro tratamento de lead novo', mapaV.novas?.primeiro_tratamento)}${linha('Demais orçamentos (casa)', mapaV.casa)}</tbody></table></div>
     ${procs ? `<h3 class="mapa-h">Por procedimento (valor unitário, 20 primeiros)</h3><div class="mapa-tab-w"><table class="mapa-t">${cab.replace('Grupo', 'Procedimento')}<tbody>${procs}</tbody></table></div>` : ''}
     <p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-atualizar">Atualizar</button> <span>${quando ? 'Atualizado ' + quando : ''}</span></p>
@@ -1410,7 +1410,7 @@ function legendaTipo(dono) {
     else if (contagemNiv.pronta === false) c = '<p class="leg-c">A base do Faccia ainda está sendo montada.</p>';
     else c = `<p class="leg-c"><span>Faccia desde dez/25, só você vê:</span> <span>${iconeTipo('vip')} ${contagemNiv.vip} VIP</span> <span>${iconeTipo('queen')} ${contagemNiv.queen} Queen</span> <span>${iconeTipo('casa')} ${contagemNiv.da_casa} da casa</span> <span>de ${contagemNiv.pacientes} pacientes</span></p>`;
   }
-  return `<div class="leg-tipo"><p class="leg-l">${itens}</p>${c}${dono ? mapaHtml() : ''}</div>`;
+  return `<div class="leg-tipo"><p class="leg-l">${itens}</p>${c}</div>`;
 }
 function linhaEsp(x, comDono) {
   const m = minDesde(x);
@@ -1710,7 +1710,7 @@ function telaCarlos(p) {
   const nav = (D.avaliar || []).length;
   let h = `<div class="topo"><h1>Ao vivo</h1>${IA_MINI}</div>`;
   h += abasHTML(vistaC, [['hoje', `Hoje${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['panorama', 'Panorama']], 'vista-c');
-  if (vistaC === 'panorama') return h + panorama(p);
+  if (vistaC === 'panorama') return h + mapaHtml() + panorama(p);
   const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
   h += pulso(p, txt);
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no Panorama</button>` : ''}</div></article>`;
