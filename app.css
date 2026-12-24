@@ -1190,3 +1190,13 @@ html[data-estilo=relevo] #gota-r i{position:fixed;display:block;background:var(-
 html[data-estilo=relevo] .copy:not(.hold):not(.segurar){transition:background .45s cubic-bezier(.32,.72,0,1),box-shadow .2s,transform .2s}
 html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset .6s cubic-bezier(.3,.9,.4,1)}
 
+/* Mapa de valores (só o Carlos): tabela com rolagem no celular */
+.mapa-btn{font:inherit;font-size:.9em;padding:5px 10px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+.mapa-v{margin-top:8px}
+.mapa-h{font-size:.95em;margin:10px 0 4px}
+.mapa-tab-w{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.mapa-t{width:100%;border-collapse:collapse;font-size:.8em;table-layout:fixed}
+.mapa-t th,.mapa-t td{padding:5px 4px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(127,127,127,.25);overflow-wrap:break-word}
+.mapa-t th:first-child,.mapa-t td:first-child{width:31%}
+.mapa-t thead th{white-space:nowrap;font-size:.92em}
+.mapa-t td:nth-child(n+2){font-variant-numeric:tabular-nums}
