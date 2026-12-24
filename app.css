@@ -1228,8 +1228,8 @@ html[data-estilo=relevo] :is(.adiar input,.ia-pr input,.campo input,#iaq){box-sh
 html[data-estilo=relevo] nav{background:var(--bg);border-color:transparent;box-shadow:var(--r-lift)}
 html[data-estilo=relevo] nav::before,html[data-estilo=relevo] nav::after{display:none}
 html[data-estilo=relevo] nav .lente{background:var(--cell2);box-shadow:var(--r-sunk);border:0}
-/* texto de botão nunca vira seleção nem menu do iPhone (Copy / Look Up / Translate), nos dois desenhos */
-button,[role=button],.copy,.segurar,[data-seg],[data-a],[data-hero],.chip,.tile,.hero,.nomes span,.lead,.pac-n,nav a,.ck{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* o que se toca ou segura nunca vira seleção nem menu do iPhone (Copy / Look Up / Translate), nos dois desenhos; texto corrido continua selecionável */
+button,[role=button],.copy,.segurar,[data-seg],[data-a],[data-hero],.chip,.tile,.nomes span,.pac-n,nav a,.ck{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 /* cartões de vidro (Para hoje, Agenda, Como conduzir, IA, pílulas do topo, progresso): no Relevo, base saltada, sem borda */
 html[data-estilo=relevo] .glass{background:var(--bg);border:0;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:var(--r-lift)}
 html[data-estilo=relevo] .glass::before,html[data-estilo=relevo] .glass::after{display:none}
