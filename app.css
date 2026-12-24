@@ -1097,6 +1097,10 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .arv-as-i.on .arv-as-b{min-height:52px}.arv-as-i.on .arv-as-b b{color:var(--brown)}.arv-as-i.on .arv-as-b svg{transform:rotate(180deg)}
 .arv-as-i.on .arv-l{border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:none}
 /* completar a mensagem */
+html[data-estilo=relevo] .arv-as{gap:16px}
+html[data-estilo=relevo] :is(.arv-as-i,.arv-l){box-shadow:var(--r-up),var(--r-down)}
+html[data-estilo=relevo] .arv-as-i .arv-l{box-shadow:none}
+html[data-estilo=relevo] .arv-c input{border-color:transparent;box-shadow:var(--r-in)}
 .arv-fo{margin-top:12px}
 .arv-c{margin-bottom:12px}
 .arv-c label{display:block;font:600 14.5px/1.35 Inter,system-ui,sans-serif}
