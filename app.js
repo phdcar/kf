@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 74;
+const VERSAO = 109;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -19,8 +19,8 @@ const MOTIVOS = ['Pediu um tempo', 'Aguarda a paciente', 'Sem resposta', 'Sem ho
 // mandar paciente entre Renata e Deise (Carlos, 10/12): motivos rápidos conforme o destino
 const MOTIVOS_MANDAR = {
   deise: ['Já é paciente da casa', 'É retorno ou recorrência', 'Quer remarcar no Faccia', 'Assunto de saldo ou pagamento'],
-  renata: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta'],
-  isis: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta'],
+  renata: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta', 'É recorrência ou retorno', 'Pede orçamento ou procedimento novo'],
+  isis: ['É lead novo', 'Ainda não veio à clínica', 'Quer marcar a primeira consulta', 'É recorrência ou retorno', 'Pede orçamento ou procedimento novo'],
 };
 // Leads (Carlos, 15/12): a Isis tem a mesma posição da Renata no atendimento, então recebe as mesmas listas e quadros.
 const LEADS = ['renata', 'isis'];
@@ -30,7 +30,7 @@ const PEDIU_TEMPO = /(pediu|preciso|precisa|quer) (de )?(um )?tempo|vou pensar|v
 const VOLTAS = [[1, 'Amanhã'], [2, 'Em 2 dias'], [7, 'Em 1 semana']];
 const diaVolta = (base, n) => { const d = new Date(base + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const rotVolta = (v, base) => { if (!v) return 'amanhã'; const n = difDias(v, base); return n <= 1 ? 'amanhã' : `${diaSemana(v)}, ${dataCurta(v)}`; };
-const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} foi bem cuidada.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷'];
+const VIVAS = ['Feito. Uma a menos na cabeça.', 'Pronto. {n} está em dia.', 'Isso. Ninguém ficou esperando.', 'Boa. Próxima.', 'Feito com carinho 🌷'];
 
 // ---------- chave pessoal ----------
 let chave = new URLSearchParams(location.search).get('k') || '';
@@ -48,16 +48,18 @@ if (chave) try {
 
 // ---------- preferências do aparelho (aparência e tamanho do texto) ----------
 const PK = 'kf-plano-prefs';
-let P = { tema: 'auto', texto: 1 };
+let P = { tema: 'auto', texto: 1, estilo: 'classico' };
 try { Object.assign(P, JSON.parse(localStorage.getItem(PK)) || {}); } catch (e) {}
 const escuro = () => P.tema === 'dark' || (P.tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
 function aplicarPrefs() {
   const r = document.documentElement;
   if (P.tema === 'auto') delete r.dataset.aparencia; else r.dataset.aparencia = P.tema;
   r.style.setProperty('--z', P.texto);
+  r.dataset.estilo = P.estilo === 'relevo' ? 'relevo' : 'classico';
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = escuro() ? '#0d0d0f' : '#f4f4f2';
   for (const b of document.querySelectorAll('[data-tema-ui]')) b.setAttribute('aria-checked', b.dataset.temaUi === P.tema);
   for (const b of document.querySelectorAll('[data-texto]')) b.setAttribute('aria-checked', Number(b.dataset.texto) === P.texto);
+  for (const b of document.querySelectorAll('[data-estilo-ui]')) b.setAttribute('aria-checked', b.dataset.estiloUi === P.estilo);
 }
 const salvarPrefs = () => { try { localStorage.setItem(PK, JSON.stringify(P)); } catch (e) {} aplicarPrefs(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarPrefs);
@@ -73,7 +75,7 @@ let mudando = null, mudCampo = 'nivel', mudValor = '', mudPorque = '', mudPedir 
 let desfazendo = null, desPorque = '';
 let mandando = null, mandPara = null, mandPorque = '';
 let vendoAj = null;  // gaveta com a sugestão original e o porquê de cada mudança
-const MOTIVOS_DES = ['Marquei por engano', 'Ainda não fiz', 'Ela não respondeu'];
+const MOTIVOS_DES = ['Marquei por engano', 'Ainda não fiz', 'Não respondeu'];
 let ocupado = 0, ultimaCarga = 0;
 
 // texto escrito pela equipe (porquê, motivo, nota, mensagem) sai com a primeira letra maiúscula e sem espaços sobrando
@@ -109,7 +111,7 @@ async function funcao(body, signal) {
 
 // ---------- datas e horas (sempre no horário de Salvador) ----------
 const dia = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ });
-const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+const hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }); };
 const dataLonga = s => {
   const [y, m, d] = s.split('-').map(Number);
   const t = new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
@@ -313,7 +315,7 @@ function facciaDe(n) {
   for (const p of D?.pessoas || []) for (const t of p.tarefas) if (t.dados?.casa && mesmoNome(t.dados.n, n)) { const l = linhaCasa({ casa: t.dados.casa }); if (l) return h + l; }
   return h;
 }
-// objeção que ela falou: a do plano (dados.obj) ou a que aparece no que ela disse; textos só da base aprovada (objecoes.js)
+// objeção que a pessoa falou: a do plano (dados.obj) ou a que aparece no que foi dito; textos só da base aprovada (objecoes.js)
 function objecaoDe(t) {
   const lista = window.OBJECOES || [];
   if (t.obj) return lista.find(o => o.id === t.obj) || null;
@@ -323,16 +325,54 @@ function objecaoDe(t) {
   for (const o of lista) for (const f of o.falas) { const k = f.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (q.includes(k) && k.length > tam) { melhor = o; tam = k.length; } }
   return melhor;
 }
+// tons da base aprovada, do mais suave ao mais incisivo: Acolher > Valor > Firme (Saída honrosa por último)
+const TOM_OBJ = { Acolher: [0, 'Suave'], Valor: [1, 'Mais amena'], Firme: [2, 'Mais incisiva'], 'Saída honrosa': [3, 'Saída honrosa'] };
+function listaObj(abs, rec, nome) {
+  return abs.map((a, i) => ({ ...a, i })).sort((a, b) => (TOM_OBJ[a.nome]?.[0] ?? a.i) - (TOM_OBJ[b.nome]?.[0] ?? b.i))
+    .map(a => `<li${a.i === rec ? ' class="rec"' : ''}><b>${esc(TOM_OBJ[a.nome] && TOM_OBJ[a.nome][1] !== a.nome ? `${TOM_OBJ[a.nome][1]} (${a.nome.toLowerCase()})` : a.nome)}${a.i === rec ? ' · recomendada' : ''}</b><br><span data-txt>${esc(String(a.mensagem).replace(/\[Nome\]/g, nome))}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('');
+}
+// saída de objeção escrita pela IA para esta paciente (23/12), guardada no aparelho até o fim do dia; sem dado da paciente além do nome
+const OBJK = 'kf-objecoes';
+const chaveObj = (n, id) => chaveG(n) + '|' + id;
+function objecaoGuardada(k) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; return g.data === D?.data ? (g.itens || {})[k] || null : null; } catch (e) { return null; } }
+function guardarObjecao(k, r) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; const it = g.data === D?.data ? (g.itens || {}) : {}; it[k] = r; localStorage.setItem(OBJK, JSON.stringify({ data: D.data, itens: it })); } catch (e) {} }
+// o que vai para a IA sobre a objeção: conduta e fatos aprovados, sem as frases prontas da base (23/12)
+// (proxima_duvida e convite entram quando a base tiver: a IA os usa como gancho, sem mudar a conduta)
+// a IA recebe a conduta sem trechos de relato (conduta_ia) e sem rótulos de prova social: nada de material que a base não traz
+const resumoObj = o => ({ id: o.id, titulo: o.titulo, conduta: o.conduta_ia || o.conduta, abordagens: o.abordagens.map(a => ({ nome: a.nome, base: /prova social/i.test(a.base) ? 'Escolha informada' : a.base })), nao_diga: o.nao_diga, fato_obrigatorio: o.fato_obrigatorio, proxima_duvida: o.proxima_duvida, convite: o.convite });
+const soCaminho = (o, dono) => !!o.arvore && (!!o.so_consulta || dono === 'renata' || dono === 'isis');
+// de quem é a conversa no Pergunte à IA: o dono da paciente aberta ou, sem paciente, a lista que está na tela
+const donoIA = () => { const t = iaCtx?.n ? tarefaDe(iaCtx.n)?.t : null; return (t && acharV(t.id)[1]?.id) || aba; };
+let objCarr = null, objErro = null;
 function blocoObjecao(t) {
   const o = objecaoDe(t);
   if (!o) return '';
+  // cada fala tem uma resposta só, a do Caminho até a consulta (Carlos, 23/12). Na lista da Deise, "vou pensar",
+  // "achei caro" e parecidas costumam ser sobre o tratamento: fica o texto padrão, com o caminho a um toque.
+  const caminho = o.arvore ? `<button type="button" class="arv-ob" data-arv-no="${o.arvore}" data-arv-n="${esc(t.n || '')}">${ICONE_ARVORE}<span>${soCaminho(o, acharV(t.id)[1]?.id) ? 'Ver a resposta no caminho' : 'Abrir no Caminho até a consulta'}</span></button>` : '';
+  if (soCaminho(o, acharV(t.id)[1]?.id)) return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p>${caminho}</div>`;
   const nome = String(t.n || '').trim().split(/\s+/)[0] || '[Nome]';
-  // tons da base aprovada, do mais suave ao mais incisivo: Acolher > Valor > Firme (Saída honrosa por último)
-  const TOM = { Acolher: [0, 'Suave'], Valor: [1, 'Mais amena'], Firme: [2, 'Mais incisiva'], 'Saída honrosa': [3, 'Saída honrosa'] };
-  const rec = o.recomendada || 0;
-  const ab = o.abordagens.map((a, i) => ({ ...a, i })).sort((a, b) => (TOM[a.nome]?.[0] ?? a.i) - (TOM[b.nome]?.[0] ?? b.i))
-    .map(a => `<li${a.i === rec ? ' class="rec"' : ''}><b>${esc(TOM[a.nome] && TOM[a.nome][1] !== a.nome ? `${TOM[a.nome][1]} (${a.nome.toLowerCase()})` : a.nome)}${a.i === rec ? ' · recomendada' : ''}</b><br><span data-txt>${esc(a.mensagem.replace(/\[Nome\]/g, nome))}</span> <button class="mini" data-a="copiar-se">Copiar</button></li>`).join('');
-  return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p><p class="obj-c">${esc(o.conduta)}</p><ul class="if">${ab}</ul>${o.nao_diga ? `<p class="warn">Não diga: ${esc(Array.isArray(o.nao_diga) ? o.nao_diga.join(' · ') : o.nao_diga)}</p>` : ''}</div>`;
+  const k = chaveObj(t.n, o.id);
+  const pers = objecaoGuardada(k);
+  const erro = objErro && objErro.k === k ? objErro.m : '';
+  const ab = pers ? listaObj(pers.abordagens, pers.recomendada || 0, nome) : listaObj(o.abordagens, o.recomendada || 0, nome);
+  const botao = objCarr === k ? '<button class="link lil" disabled>Escrevendo…</button>'
+    : `<button class="link lil" data-a="obj-ia">${pers ? 'Escrever de novo' : 'Escrever resposta'}</button>`;
+  const cabeca = pers ? 'Escrita agora pela IA, com a conduta da KF' : 'Texto padrão da KF';
+  return `<div class="obj"><p class="obj-t">Objeção: <b>${esc(o.titulo)}</b></p><p class="obj-c">${esc(o.conduta)}</p><p class="obj-s">${cabeca} · ${botao}${erro ? `<br><span class="warn">${esc(erro)}</span>` : ''}</p><ul class="if">${ab}</ul>${o.nao_diga ? `<p class="warn">Não diga: ${esc(Array.isArray(o.nao_diga) ? o.nao_diga.join(' · ') : o.nao_diga)}</p>` : ''}${caminho}</div>`;
+}
+// gera as saídas para esta paciente quando a equipe pede (não para a lista toda); o texto padrão segue na tela se falhar
+async function gerarObjecao(t) {
+  const o = objecaoDe(t); if (!o) return;
+  const k = chaveObj(t.n, o.id);
+  objCarr = k; objErro = null; render();
+  try {
+    const out = await funcao({ acao: 'objecao', objecao: resumoObj(o), contexto: { n: t.n, x: t.x || '', s: t.s || '', i: t.i || '', falado: t.falado || '' }, evitar: angulosUsados() });
+    if (out.erro) objErro = { k, m: out.erro };
+    else if (out.r?.abordagens?.length) guardarObjecao(k, { abordagens: out.r.abordagens, recomendada: out.r.recomendada || 0, em: Date.now() });
+    else objErro = { k, m: 'A IA não trouxe saídas. Use o texto padrão.' };
+  } catch (e) { objErro = { k, m: erroIA(e, 'Não consegui agora.') }; }
+  objCarr = null; render();
 }
 function blocoNota(t) {
   const r = notaDe(t);
@@ -348,27 +388,93 @@ const ehPaciente = n => n && !NAO_PACIENTE.test(n) && !/ e /.test(n);
 // tocar no nome abre o histórico da paciente (item 4, 10/12); de lá, um toque abre o Kommo
 const nomeK = (n, lead) => lead || ehPaciente(n) ? `<button type="button" class="nk" data-hist="${esc(lead || '')}" data-hn="${esc(n)}" aria-label="Histórico de ${esc(n)}">${esc(n)}</button>` : esc(n);
 const kommoCache = new Map();
-function abrirKommo(nome) {
-  const q = nome.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+\p{L}\.$/u, '').trim();
-  const busca = `${KOMMO_URL}/leads/list/?term=${encodeURIComponent(q)}`;
-  if (kommoCache.has(q)) { open(kommoCache.get(q), '_blank', 'noopener'); return; }
-  const w = open('about:blank', '_blank');
-  funcao({ acao: 'kommo', q }).then(j => { const u = j?.url || busca; kommoCache.set(q, u); if (w) w.location.href = u; else location.href = u; })
-    .catch(() => { if (w) w.location.href = busca; else location.href = busca; });
+const nomeKommo = nome => nome.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+\p{L}\.$/u, '').trim();
+// só com o nome: o lead é procurado enquanto a pessoa segura. Ao soltar, abre o lead achado ou, se ainda não veio, a busca do Kommo
+const urlKommo = nome => kommoCache.get(nomeKommo(nome)) || `${KOMMO_URL}/leads/list/?term=${encodeURIComponent(nomeKommo(nome))}`;
+function procurarKommo(nome) {
+  const q = nomeKommo(nome); if (kommoCache.has(q)) return;
+  funcao({ acao: 'kommo', q }).then(j => { if (j?.url) kommoCache.set(q, j.url); }).catch(() => {});
 }
 
 // ---------- histórico por paciente (item 4): o que foi feito, adiado, desfeito e mudado, por quem e por quê ----------
 let histCtl = 0, histAtual = null;
-const algumaFolha = semQd => !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden || !$('gav').hidden || (!semQd && !$('qd').hidden);
+// ---------- transferir de qualquer ficha (Carlos, 23/12): com quem está hoje, para quem vai, motivo de um toque ----------
+// Vale também sem tarefa no plano do dia (Esperando, pendências do Kommo). Com tarefa hoje, ela vai junto. A gaveta fica
+// só para a tarefa sem número de lead.
+let pacAberto = false;
+// a flor da responsável (Carlos, 23/12): cada uma tem cor e número de pétalas próprios, para reconhecer de relance;
+// a inicial e o nome dizem o mesmo por escrito. Cores longe das de alerta (vermelho, amarelo) e do lilás da IA.
+const PETALAS = { renata: 8, deise: 5, isis: 6 };
+const contorno = petalas => {
+  const pt = [];
+  for (let i = 0; i < 240; i++) { const g = i / 240 * 2 * Math.PI, d = 18.5 + 5 * Math.sqrt(Math.abs(Math.cos(petalas * g / 2))); pt.push(`${(24 + d * Math.sin(g)).toFixed(1)} ${(24 - d * Math.cos(g)).toFixed(1)}`); }
+  return `M${pt.join('L')}Z`;
+};
+const FLOR = Object.fromEntries(Object.entries(PETALAS).map(([p, n]) => [p, contorno(n)]));
+const flor = p => `<svg class="flor" viewBox="0 0 48 48" aria-hidden="true"><path d="${FLOR[p] || contorno(12)}"/>${FLOR[p] ? `<text x="24" y="24" dy=".355em">${esc((QUEM[p] || p)[0])}</text>` : '<circle cx="24" cy="24" r="3"/>'}</svg>`;
+let florVista = '';
+const chaveNome = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function itemDaFicha(lead, n) {
+  if (!F) return null;
+  const todos = [...(F.sinais?.aguardando || []), ...(F.sinais?.semRetorno || []), ...(F.pendencias?.itens || []).filter(t => t.lead).map(t => ({ ...t, id: t.lead.id, nome: t.lead.nome }))];
+  const k = chaveNome(n);
+  return todos.find(x => lead ? String(x.id) === String(lead) : chaveNome(x.nome) === k) || null;
+}
+function renderHistT() {
+  const el = $('histT'); if (!el || !histAtual || !D || (el.querySelector('.segurando') && adiaRedesenho())) return;
+  const { lead, n } = histAtual;
+  const tt = tarefaDeHoje(lead, n), it = tt ? null : itemDaFicha(lead, n);
+  const dono = tt ? tt[1].id : (it?.dono || null);
+  const troca = tt ? (tt[0].recebida ? { de: tt[0].recebida.de, quem: tt[0].recebida.quem, porque: tt[0].recebida.porque } : null) : (it?.transferida || null);
+  const pode = ehDono(D.eu) || ehEquipe(D.eu);
+  // a troca feita direto no Kommo também aparece, sem nome: o Kommo não diz qual colega mudou
+  const quem = !troca ? '' : troca.quem === 'Kommo' ? `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, t` : 'T'}rocada no Kommo</small>` : `<small>${troca.de ? `Veio da ${esc(QUEM[troca.de] || troca.de)}, ` : ''}transferida por ${esc(troca.quem)}${troca.porque && troca.porque !== 'Transferida pela equipe' ? `: ${esc(troca.porque)}` : ''}</small>`;
+  const gaveta = tt && !lead;
+  // setinhas discretas ao lado do nome da dona; o pop-up com as três nomes abre logo acima
+  const seta = pode && !gaveta ? `<div class="pac-wrap"><button type="button" class="pac-t" data-a="pac-abrir" aria-expanded="${pacAberto}" aria-label="Transferir para outra colega">${TROCA}</button>${pacAberto ? `<div class="pac-pop" role="group" aria-label="Transferir para"><p>Transferir para</p>${EQUIPE.map(x => `<button type="button" class="pac-n${x === dono ? ' atual' : ''}" data-resp="${x}" data-seg="pac" data-para="${x}"${x === dono ? ' disabled' : ''}><span class="seg-f" aria-hidden="true"></span>${flor(x)}<span class="seg-n">${esc(QUEM[x])}</span>${x === dono ? '<span class="pac-at">atual</span>' : ''}</button>`).join('')}<small>Segure o nome por um instante para transferir.</small></div>` : ''}</div>` : '';
+  // a flor abre só quando a ficha abre ou a responsável muda, não a cada atualização da página
+  const vez = `${lead || chaveNome(n)}|${dono}`, abre = vez !== florVista; florVista = vez;
+  el.innerHTML = `<div class="hist-com${abre ? ' abre' : ''}" data-resp="${FLOR[dono] ? dono : ''}">${flor(dono || '')}<div class="hc-t"><small>Responsável</small><strong>${dono ? esc(QUEM[dono] || dono) : 'Fora das listas de hoje'}</strong>${quem}</div>${gaveta && pode ? `<button type="button" class="pac-t" data-a="ficha-transf" data-id="${tt[0].id}" aria-label="Transferir para outra colega">${TROCA}</button>` : seta}</div>`;
+  el.querySelectorAll('[data-seg="pac"]:not([disabled])').forEach(b => ligarSegurar(b, () => confirmarPac(b.dataset.para), () => toast('Segure o nome por um instante para transferir.'), true));
+}
+// o responsável do lead muda também no Kommo; se o Kommo não aceitar, a troca do aplicativo continua valendo
+function responsavelNoKommo(lead, para) {
+  const falhou = () => toast('A troca ficou no Tarefas. O Kommo não foi atualizado.');
+  if (Number(lead) > 0) funcao({ acao: 'responsavel_kommo', lead: Number(lead), para }).then(r => { if (r && r.motivo === 'falhou') falhou(); }).catch(falhou);
+}
+// a troca de lista: quem recebe vê de quem veio; o motivo fica com a troca (sem tela de motivo: o Carlos pediu o gesto de segurar)
+async function confirmarPac(para) {
+  if (!histAtual || !para) return;
+  const { lead, n } = histAtual;
+  const tt = tarefaDeHoje(lead, n);
+  const dono = tt ? tt[1].id : itemDaFicha(lead, n)?.dono || null;
+  if (dono === para) return;
+  ocupado++;
+  try { await rpc('transferir_paciente', { p_chave: chave, p_lead: lead ? String(lead) : null, p_chave_nome: chaveNome(n), p_para: para, p_de: dono, p_porque: 'Transferida pela equipe' }); }
+  catch (e) {
+    toast(e.negado ? 'Este link não vale mais.' : e.code === 'PGRST202' ? 'A transferência ainda não foi liberada no banco.' : /já está/.test(e.message) ? `Já está com a ${QUEM[para]}.` : 'Não transferiu: confira a internet e toque de novo.');
+    return;
+  } finally { ocupado--; }
+  pacAberto = false;
+  toast(`Transferida para a ${QUEM[para]}. Ela vê de quem veio.`);
+  responsavelNoKommo(lead, para);
+  if (tt) await carregar(true);  // a tarefa de hoje foi junto para a lista de quem recebeu
+  renderHistT();
+  carregarFontes().then(() => { renderHistT(); redesenhar(); }).catch(() => {});
+}
+const algumaFolha = semQd => !$('arv').hidden || !$('iaf').hidden || !$('folha').hidden || !$('hist').hidden || !$('gav').hidden || (!semQd && !$('qd').hidden);
 // o véu só apaga quando nenhuma folha fica aberta (a do quadro costuma ficar por baixo da gaveta, da ficha e da IA)
 const veuFora = () => { if (!quadro) $('veu').classList.remove('on'); };
 function abrirHist(lead, n, auto, esp) {
   histAtual = { lead, n };
+  pacAberto = false;
   const k = lead ? `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}` : '';
-  $('hh').textContent = n || 'Histórico';
+  $('hh').innerHTML = `${esc(n || 'Histórico')}${iconesTipo(esp?.tp || null)}`;  // 23/12: ícones de tipo também no cabeçalho da ficha
   const espL = esp ? (() => { const m = minDesde(esp), j = esp.situacao?.janela; const txtJ = j ? (j.aberta ? `Restam ${fmtRestam(j.restaMin)} para responder` : 'Janela de 24 h fechada · use o modelo') : ''; return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>${j ? `<p class="jan-l ${j.aberta ? (j.restaMin <= 120 ? 'jan-urg' : 'jan-a') : 'jan-f'}">${txtJ}</p>` : ''}`; })() : '';
-  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
+  // Transferir (Carlos, 23/12): a ficha mostra com quem está a paciente hoje e, de lá, leva à troca de lista
+  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div id="histT"></div><div id="arvac"></div><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   ligarSegurarTodos();
+  renderHistT(); renderAcesso();
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
   abrirGanchos(n, auto, esp);
@@ -378,6 +484,7 @@ function abrirHist(lead, n, auto, esp) {
     .catch(e => { if (eu === histCtl) $('histl').innerHTML = `<p class="ia-av">${e.code === 'PGRST202' ? 'O histórico aparece quando o banco for atualizado.' : e.negado ? 'Este link não vale mais.' : 'Não consegui ler o histórico agora. Confira a internet e tente de novo.'}</p>`; });
 }
 function fecharHist() {
+  florVista = '';
   histCtl++; histAtual = null; fecharGanchos();
   veuFora(); $('hist').classList.remove('on');
   setTimeout(() => { $('hist').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250);
@@ -391,7 +498,7 @@ const erroIA = (e, ini) => e && e.message === 'acesso negado' ? 'Este link não 
   : e instanceof TypeError ? `${ini} Confira a internet e tente de novo.`
   : /limite/i.test(e?.message || '') ? e.message
   : souDono() ? `${ini} A IA está fora do ar no servidor; confira a chave da IA no Supabase.` : `${ini} A IA está fora do ar no servidor; tente de novo mais tarde e, se continuar, avise o Carlos.`;
-const GK = 'kf-ganchos';
+const GK = 'kf-ganchos2';  // 23/12: chave nova; sugestões guardadas antes (v71 e antes) não voltam
 let gch = null, gCtl = null, gSeq = 0;
 const chaveG = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 function ganchosGuardados() { try { const g = JSON.parse(localStorage.getItem(GK)) || {}; return g.data === D?.data ? g.itens || {} : {}; } catch (e) { return {}; } }
@@ -412,8 +519,9 @@ function angulosUsados() { try { return JSON.parse(localStorage.getItem(ANG_K)) 
 function lembrarAngulos(nomes) { try { localStorage.setItem(ANG_K, JSON.stringify([...new Set([...nomes, ...angulosUsados()].filter(Boolean))].slice(0, 12))); } catch (e) {} }
 function evitarAngulos() { const a = angulosUsados(); return a.length ? `Evite estes ângulos já usados nas últimas sugestões, mesmo com outras palavras: ${a.join('; ')}.` : ''; }
 function pedidoGanchos(t, n, esp) {
-  const l = esp ? [pedidoEsp(esp, n)] : ['Ela não mandou nada novo para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que ela já disse ou fez, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
-  if (!t?.casa) l.push(REGRAS_CAD);
+  const l = esp ? [pedidoEsp(esp, n)] : ['Não há mensagem nova para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que já foi dito ou feito, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
+  // 23/12: com esp, pedidoEsp já traz a regra certa (REGRAS_PRIMEIRO ou REGRAS_CAD); não repetir a cadência fixa aqui
+  if (!t?.casa && !esp) l.push(REGRAS_CAD);
   if (!esp && evitarAngulos()) l.push(evitarAngulos());
   if (t?.m) l.push(`Mensagem que o plano sugeriu (pode melhorar): "${t.m}"`);
   if (t?.nt) l.push(`Nota do plano: ${t.nt}`);
@@ -425,15 +533,33 @@ function pedidoGanchos(t, n, esp) {
   return l.join('\n');
 }
 // quem está esperando resposta (Carlos, 11/12): três respostas para mandar agora, cada uma com um objetivo.
-// O servidor só lê os dados do Kommo (etapa, hora), não o texto da mensagem; por isso a IA não inventa o que ela disse.
+// O servidor só lê os dados do Kommo (etapa, hora), não o texto da mensagem; por isso a IA não inventa o que foi dito.
+// 23/12: ângulo de partida por pessoa e por mensagem (antes, todas recebiam o mesmo trio e a mesma abertura).
+const ANG_ESP = ['uma pergunta curiosa sobre o que trouxe a pessoa agora',
+  'um próximo passo pequeno, sem falar de valor',
+  'perguntar o que a pessoa imagina para o resultado',
+  'um convite com dois horários ([dia A] ou [dia B])',
+  'tranquilizar a dúvida mais provável, sem prometer resultado',
+  'perguntar o que a pessoa já tentou ou pesquisou antes',
+  'perguntar qual é a melhor hora para a conversa continuar'];
+function anguloEsp(n, desde) {
+  const h = [...`${String(n || '')}|${String(desde || '')}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return ANG_ESP[h % ANG_ESP.length];
+}
+// contato novo, sem nota "Falado": o pedido não traz o roteiro fixo de valor e convite (23/12)
+const ORIGEM_TXT = { trafego: 'tráfego pago (anúncio)', bio: 'bio da Dra. Kamila no Instagram', casa: 'paciente da casa (já fez atendimento)' };
+const REGRAS_PRIMEIRO = 'Sem registro da equipe: uma pergunta aberta por mensagem, responder primeiro ao que foi dito e sem valor da consulta nesta mensagem. O convite só entra se o ângulo pedir. Não comece com "Obrigada por procurar" nem com fórmula de boas-vindas.';
 function pedidoEsp(x, n) {
-  const m = minDesde(x), nome = nomeBonito(String(n || '').trim()).split(/\s+/)[0] || 'Ela';
+  const m = minDesde(x), nome = nomeBonito(String(n || '').trim()).split(/\s+/)[0] || 'A pessoa';
+  const primeiro = !x.conversou && !x.situacao?.falado;  // sem registro da equipe: a cadência fixa não entra
   return [`${nome} escreveu no Kommo às ${hora(x.desde)} e ainda espera resposta (há ${idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) })}).${x.etapa ? ` Etapa no Kommo: ${x.etapa}.` : ''}${x.novo ? ' É um contato novo.' : ''}${x.situacao ? ` ${x.situacao.frase}${x.situacao.falado ? ` A equipe registrou no Kommo: "${x.situacao.falado}".` : ''} ${x.situacao.passo}` : ''}`,
-    (x.situacao?.janela?.aberta === false ? 'Não tenho o texto da mensagem dela; não invente o que ela disse. A janela de 24 h está fechada: a resposta é o modelo aprovado sugerido na situação. Depois, dê 3 ganchos livres para quando ela responder, cada um com um objetivo diferente:' : 'Não tenho o texto da mensagem dela; não invente o que ela disse. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:'),
-    'Escolha 3 ângulos diferentes entre si, pensados para o que ela disse e fez. Não use um trio fixo: valor e convite com horários só entram quando o ângulo pedir, e seguem as regras. Cada mensagem termina com uma pergunta aberta. Não peça desculpas pela demora: a equipe pode já ter conversado com ela fora deste registro.',
+    (x.situacao?.janela?.aberta === false ? 'Não tenho o texto da mensagem recebida; não invente o que foi dito. A janela de 24 h está fechada: a resposta é o modelo aprovado sugerido na situação. Depois, dê 3 ganchos livres para quando a pessoa responder, cada um com um objetivo diferente:' : 'Não tenho o texto da mensagem recebida; não invente o que foi dito. Quero 3 respostas curtas para mandar agora, cada uma com um objetivo diferente:'),
+    'Escolha 3 ângulos diferentes entre si, pensados para o que foi dito e feito. Não use um trio fixo: valor e convite com horários só entram quando o ângulo pedir, e seguem as regras. Cada mensagem termina com uma pergunta aberta. Não peça desculpas pela demora: a equipe pode já ter conversado com a pessoa fora deste registro. Diversidade: as três mensagens têm aberturas diferentes, e no máximo uma delas fala de data, horário ou da consulta. Não comente o horário em que a pessoa escreveu. Se a pessoa ainda não respondeu à equipe, não diga que a resposta chegou: ela escreveu primeiro.',
     evitarAngulos(),
-    x.conversou ? 'A equipe já respondeu a ela antes da última mensagem dela: não é primeiro contato. Não repita a queixa nem o valor da consulta, não peça desculpas e continue o que já foi tratado.' : '',
-    REGRAS_CAD].filter(Boolean).join('\n');
+    `Ângulo de partida para esta pessoa: ${anguloEsp(n, x.desde)}. Use como ponto de partida, com as suas palavras.`,
+    `Origem: ${ORIGEM_TXT[x.origem] || 'não informada'}. Personalize o ângulo por isso, sem dizer à paciente de onde ela veio.`,
+    x.conversou ? 'A equipe já respondeu antes da última mensagem recebida: não é primeiro contato. Não repita a queixa nem o valor da consulta, não peça desculpas e continue o que já foi tratado.' : '',
+    primeiro ? REGRAS_PRIMEIRO : REGRAS_CAD].filter(Boolean).join('\n');
 }
 function abrirGanchos(n, auto, esp) {
   gCtl?.abort(); gSeq++;
@@ -441,20 +567,20 @@ function abrirGanchos(n, auto, esp) {
   // quem já recebeu resposta da equipe sai de "Esperando": a ficha não mostra mais as respostas de espera (nem o pedido de desculpas)
   if (esp && !esperandoIds().includes(chaveEsp(esp))) esp = null;
   const ach = tarefaDe(n);
-  // a resposta de espera vale só para aquela mensagem (hora em que ela escreveu): uma nova mensagem gera outra
+  // a resposta de espera vale só para aquela mensagem (hora em que a pessoa escreveu): uma nova mensagem gera outra
   const k = esp ? 'esp:' + (esp.desde || '') + ':' + chaveG(n) : chaveG(n);
   gch = { k, n, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null };
   if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
   const minha = ach && ach.p.id === D.eu.id && ach.t.estado === 'aberta' && podeMarcar(ach.p);
   if (!gch.r && (auto || minha)) criarGanchos(true); else desenharGanchos();
 }
-// "Já conversamos": a paciente sai de Esperando (volta sozinha se ela escrever de novo). Nada muda no Kommo.
+// "Já conversamos": a paciente sai de Esperando (volta sozinha se a pessoa escrever de novo). Nada muda no Kommo.
 async function marcarJaConversamos() {
   const e = gch?.esp; if (!e?.id) return;
   try {
     await funcao({ acao: 'ja_conversamos', lead: e.id, nota: '' });
     if (F?.sinais) { F.sinais.aguardando = (F.sinais.aguardando || []).filter(x => x.id !== e.id); F.sinais.semRetorno = (F.sinais.semRetorno || []).filter(x => x.id !== e.id); }
-    fecharGanchos(); toast(`${String(e.nome).split(/\s+/)[0]} sai da espera. Se ela escrever de novo, volta.`);
+    fecharGanchos(); toast(`${String(e.nome).split(/\s+/)[0]} sai da espera. Se a pessoa escrever de novo, volta.`);
     desenharGanchos(); carregar(true);
   } catch (err) { if (gch) { gch.erro = erroIA(err, 'Não consegui marcar agora. Tente de novo.'); desenharGanchos(); } }
 }
@@ -469,7 +595,7 @@ async function criarGanchos(forcar) {
   try {
     const out = await funcao({ acao: 'ia', pergunta: pedidoGanchos(t, g.n, g.esp), contexto: ctx }, gCtl.signal);
     if (eu !== gSeq) return;
-    const ab = (out.r?.abordagens || []).filter(a => a && a.mensagem);
+    const ab = (out.r?.abordagens || []).filter(a => a && a.mensagem && !/obrigad[ao] por (nos )?procurar|obrigad[ao] por entrar em contato/i.test(a.mensagem));
     if (out.erro) g.erro = out.erro;
     else if (ab.length) { g.r = { ...out.r, abordagens: ab }; g.sel = Math.min(Math.max(Number(out.r.recomendada) || 0, 0), ab.length - 1); guardarGanchos(g.k, g.r); lembrarAngulos(ab.map(a => a.nome)); }
     else g.erro = out.r?.conduta || 'A IA não trouxe ganchos para este caso. Tente de novo.';
@@ -487,16 +613,16 @@ function desenharGanchos() {
   const sit = gch.esp?.situacao;
   let h = gch.esp ? (sit?.modelo_texto ? '<h3>Mande este modelo agora</h3>' : '<h3>Respostas para mandar agora</h3>') : '<h3>Ideias de gancho</h3>';
   if (sit?.modelo_texto) h += `<div class="modelo"><div class="modelo-n"><b>${esc(sit.modelo)}</b>${sit.modelo_aprovado ? '<span class="selo" aria-label="Modelo aprovado pela Meta">Modelo Meta ✓</span>' : ''}<button class="mini" type="button" data-a="copiar-nome" data-nome="${esc(sit.modelo)}">Copiar nome</button></div><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
-  if (sit?.modelo_texto) h += '<h3 class="gch-quando">Quando ela responder</h3>';
+  if (sit?.modelo_texto) h += '<h3 class="gch-quando">Quando a pessoa responder</h3>';
   if (gch.carregando) h += `<p class="gch-s">${gch.esp ? `Pensando em três respostas para ${nome}: acolher, explicar a consulta e convidar…` : `Pensando em três jeitos de puxar a conversa com ${nome}…`}</p><div class="ia-load"><i></i><i></i><i></i></div>`;
   else if (ab.length) {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
-    h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? ' ★' : ''}</button>`).join('')}</div>
+    h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? '<span class="gch-star" aria-hidden="true"> ★</span>' : ''}</button>`).join('')}</div>
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
       <div class="acoes"><button class="copy" data-a="gch-copiar">Copiar mensagem</button><button class="link lil" data-a="gch-outras">Outras ideias</button></div>
-      <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA não lê as mensagens dela; lê a hora, a etapa no Kommo e as notas "Falado:" da ficha. Para uma resposta sob medida, cole a mensagem em Perguntar à IA.' : ''}</p>`;
-  } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que ela já disse.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
-  if (gch.esp && gch.esp.id) h += `<div class="acoes"><button type="button" class="segurar" id="gchja" aria-label="Falado: já conversamos com ela"><span class="seg-f" aria-hidden="true"></span><span class="seg-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span class="seg-n">Falado</span></span></button></div>`;
+      <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA não lê as mensagens recebidas; lê a hora, a etapa no Kommo e as notas "Falado:" da ficha. Para uma resposta sob medida, cole a mensagem em Perguntar à IA.' : ''}</p>`;
+  } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que já foi dito.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
+  if (gch.esp && gch.esp.id) h += `<div class="acoes"><button type="button" class="segurar" id="gchja" aria-label="Falado: já conversamos com a pessoa"><span class="seg-f" aria-hidden="true"></span><span class="seg-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span class="seg-n">Falado</span></span></button></div>`;
   el.innerHTML = h;
   ligarSegurar($('gchja'), marcarJaConversamos);
 }
@@ -504,26 +630,32 @@ function desenharGanchos() {
 // só vale se a pessoa segurar até o fim. Soltar antes cancela; no toque rápido o botão mostra "Segure" (ou avisa, se houver
 // aoTocar). Mexer o dedo (rolagem) cancela. Teclado: Espaço ou Enter, segurados. O tempo fica só aqui.
 const SEGURAR_MS = 1600;
-function ligarSegurar(b, fazer, aoTocar) {
+// no começo do toque o dedo ainda pode estar rolando a página; passado isso, tremer ou escorregar um pouco não cancela (23/12)
+const ROLA_MS = 250, longe = (e, x, y, desde) => Math.hypot(e.clientX - x, e.clientY - y) > (Date.now() - desde < ROLA_MS ? 10 : 48);
+function ligarSegurar(b, fazer, aoTocar, peso = false) {
   if (!b || b._lig) return; b._lig = true;
-  const DUR = SEGURAR_MS, MOVE = 10;
+  const DUR = SEGURAR_MS;
   const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n'), rot = n ? n.textContent : '';
-  let t = null, feito = false, x0 = 0, y0 = 0;
-  const pronto = () => { clearTimeout(t); t = null; b.classList.remove('segurando'); f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; };
+  let t = null, feito = false, x0 = 0, y0 = 0, t0 = 0;
+  // peso (Carlos, 23/12): começa resistente, acelera e, se soltar antes, o preenchimento volta devagar
+  const pronto = () => { clearTimeout(t); t = null; b.classList.remove('segurando'); if (peso && !feito && !pausa) { f.style.transition = 'transform 320ms cubic-bezier(.2,.8,.2,1)'; } else f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; };
   const dica = () => { if (aoTocar) return aoTocar(); n.textContent = 'Segure'; clearTimeout(b._dica); b._dica = setTimeout(() => { n.textContent = rot; }, 1300); };
   const comeca = (x, y) => {
     if (feito || t) return;
-    x0 = x; y0 = y;
+    x0 = x; y0 = y; t0 = Date.now();
     b.classList.add('segurando');
     f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; void f.offsetWidth;
-    f.style.transition = pausa ? 'none' : `transform ${DUR}ms linear`;
+    f.style.transition = pausa ? 'none' : peso ? `transform ${DUR}ms cubic-bezier(.62,0,.8,.36)` : `transform ${DUR}ms linear`;
     f.style.transform = 'scaleX(1)';
-    t = setTimeout(() => { t = null; feito = true; b.classList.remove('segurando'); b.disabled = true; fazer(); }, DUR);
+    t = setTimeout(() => { t = null; feito = true; b.classList.remove('segurando'); if (peso) b.classList.add('confirmado'); b.disabled = true; fazer(); }, DUR);
   };
   const solta = () => { if (feito || !t) return; pronto(); dica(); };
+  // iPhone: o toque longo abriria a seleção de texto e cancelaria o segurar. Só nos nomes do pop-up, onde não se rola a página
+  if (peso) b.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
-  b.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > MOVE) pronto(); });
+  b.addEventListener('pointermove', e => { if (t && longe(e, x0, y0, t0)) pronto(); });
+  b.addEventListener('touchmove', e => { if (e.cancelable && t && Date.now() - t0 >= ROLA_MS) e.preventDefault(); }, { passive: false });
   b.addEventListener('pointerup', solta);
   b.addEventListener('pointerleave', () => { if (!feito) pronto(); });
   b.addEventListener('pointercancel', () => { if (!feito) pronto(); });
@@ -534,44 +666,89 @@ function ligarSegurar(b, fazer, aoTocar) {
 }
 // botões de envio que pedem segurar (data-seg="sub"): o segurar envia o formulário
 function ligarSegurarTodos() {
-  document.querySelectorAll('button.segurar[data-seg="sub"]').forEach(b => ligarSegurar(b, () => b.form?.requestSubmit(b)));
-  document.querySelectorAll('button.hold[data-abrir]').forEach(b => ligarAbrir(b, () => abrirUrl(b.dataset.abrir)));
-  document.querySelectorAll('button.hold[data-kommo]').forEach(b => ligarAbrir(b, () => { abrirKommo(b.dataset.kommo); return true; }));
+  // o segurar completo desativa o botão, e o envio ignora botão desativado: reativa antes de enviar. Toque rápido ou Enter não envia
+  document.querySelectorAll('button.segurar[data-seg="sub"]').forEach(b => {
+    if (!b._lig) b.addEventListener('click', e => e.preventDefault());
+    ligarSegurar(b, () => { b.disabled = false; b.form?.requestSubmit(b); });
+  });
+  document.querySelectorAll('button.hold[data-abrir]').forEach(b => ligarAbrir(b, () => b.dataset.abrir));
+  document.querySelectorAll('button.hold[data-kommo]').forEach(b => ligarAbrir(b, () => urlKommo(b.dataset.kommo), () => procurarKommo(b.dataset.kommo)));
 }
 // "Abrir no Kommo" (Carlos, 22/12): segurar 1,6 s; ao completar mostra "Solte para abrir". A abertura acontece no soltar
-// o dedo (gesto da pessoa, o iPhone deixa). Soltar antes cancela. Se mesmo assim não abrir, aparece um link pronto para tocar.
-function ligarAbrir(b, abrir) {
+// o dedo (gesto da pessoa, o iPhone deixa). Soltar antes cancela.
+// Refeito em 23/12: depois de completar, escorregar o dedo virava rolagem e perdia a abertura. Agora, passado o começo do
+// toque, o dedo não rola mais a página, e depois de completar nada se perde: se a janela não abrir, o botão vira um link.
+let reserva = null;  // { k, url, ate }: link no lugar do botão, mantido quando a tela se redesenha
+function ligarAbrir(b, url, prepara) {
   if (!b || b._lig) return; b._lig = true;
-  const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n'), rot = n.textContent;
+  const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n'), rot = n.textContent, k = b.dataset.abrir || b.dataset.kommo;
   const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let t = null, pronto = false, x0 = 0, y0 = 0;
+  let t = null, pronto = false, x0 = 0, y0 = 0, t0 = 0;
   const limpa = () => { clearTimeout(t); t = null; pronto = false; b.classList.remove('segurando', 'solte'); f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; n.textContent = rot; };
   const dica = () => { n.textContent = 'Segure'; clearTimeout(b._dica); b._dica = setTimeout(() => { n.textContent = rot; }, 1300); };
+  const poeLink = () => {
+    if (!b.isConnected || b.hidden) return;
+    const a = document.createElement('a');
+    a.className = `${b.className} seg-link`; a.href = reserva.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Toque para abrir'; a.style.minWidth = b.style.minWidth;
+    b.hidden = true; b.after(a);
+    setTimeout(() => { a.remove(); b.hidden = false; }, Math.max(0, reserva.ate - Date.now()));
+  };
+  const guarda = () => { reserva = { k, url: url(), ate: Date.now() + 20e3 }; document.querySelectorAll('button.hold').forEach(x => { if ((x.dataset.abrir || x.dataset.kommo) === k) x._link?.(); }); };
+  b._link = poeLink;
   const comeca = (x, y) => {
     if (t || pronto) return;
-    x0 = x; y0 = y; b.classList.add('segurando');
+    x0 = x; y0 = y; t0 = Date.now(); b.style.minWidth = `${b.offsetWidth}px`; b.classList.add('segurando'); prepara?.();  // a largura não muda com o texto
     f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; void f.offsetWidth;
     f.style.transition = pausa ? 'none' : `transform ${SEGURAR_MS}ms linear`; f.style.transform = 'scaleX(1)';
     t = setTimeout(() => { t = null; pronto = true; b.classList.remove('segurando'); b.classList.add('solte'); n.textContent = 'Solte para abrir'; }, SEGURAR_MS);
   };
   const solta = () => {
     if (!pronto) { if (t) { limpa(); dica(); } return; }
-    const ok = abrir(); limpa();
-    if (!ok && !b.nextElementSibling?.classList.contains('seg-link')) b.insertAdjacentHTML('afterend', `<a class="seg-link" href="${esc(b.dataset.abrir || '#')}" target="_blank" rel="noopener">Abrir no Kommo ›</a>`);
+    irPara(url()); limpa();
+    if (noIOS()) return;  // sem janela nova, não há o que bloquear
+    // se a pessoa continua aqui, a abertura não aconteceu: deixa o link
+    let saiu = false; const sai = () => { saiu = true; };
+    document.addEventListener('visibilitychange', sai, { once: true }); addEventListener('blur', sai, { once: true }); addEventListener('pagehide', sai, { once: true });
+    setTimeout(() => { document.removeEventListener('visibilitychange', sai); removeEventListener('blur', sai); removeEventListener('pagehide', sai); if (!saiu && document.visibilityState === 'visible') guarda(); }, 2500);
   };
   b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
-  b.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) limpa(); });
-  b.addEventListener('pointerup', solta);
-  b.addEventListener('pointerleave', () => { if (!pronto) limpa(); });
-  b.addEventListener('pointercancel', limpa);
+  b.addEventListener('pointermove', e => { if (t && longe(e, x0, y0, t0)) limpa(); });
+  b.addEventListener('touchmove', e => { if (e.cancelable && (pronto || (t && Date.now() - t0 >= ROLA_MS))) e.preventDefault(); }, { passive: false });
+  // com o mouse, só o clique (que vem logo depois de soltar) vale como gesto da pessoa para abrir outra aba
+  b.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && pronto) return; solta(); });
+  b.addEventListener('click', () => { if (pronto) solta(); });
+  b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') limpa(); });
+  b.addEventListener('pointercancel', () => { const vale = pronto; limpa(); if (vale) guarda(); });
   b.addEventListener('contextmenu', e => e.preventDefault());
   b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); comeca(0, 0); } });
   b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); solta(); } });
   b.addEventListener('blur', () => { if (!pronto) limpa(); });
+  if (reserva && reserva.k === k && reserva.ate > Date.now()) poeLink();
 }
-function abrirUrl(url) { const w = open(url, '_blank'); if (w) { try { w.opener = null; } catch (e) { /* ok */ } return true; } return false; }
+// enquanto alguém segura um botão, a tela não se redesenha: trocar o botão no meio perderia o gesto. Redesenha ao soltar
+let esperaSoltar = null;
+const segurando = () => !!document.querySelector('.segurando,.solte');
+function adiaRedesenho() {
+  if (!segurando()) return false;
+  const ate = Date.now() + 15e3;
+  esperaSoltar ??= setInterval(() => {
+    if (segurando() && Date.now() < ate) return;
+    clearInterval(esperaSoltar); esperaSoltar = null;
+    document.querySelectorAll('.segurando,.solte').forEach(x => x.classList.remove('segurando', 'solte'));
+    if (D) redesenhar(); if (histAtual) renderHistT();
+  }, 150);
+  return true;
+}
+// Nunca por window.open: depois de um toque longo, o iPhone não conta o soltar como toque e pergunta se o site pode abrir
+// uma janela (Carlos, 23/12, v84). No iPhone o endereço abre sem janela nova: pelo ícone da Tela de Início, o Kommo aparece
+// por cima do Tarefas; no Safari comum, abre no lugar dele e o voltar traz de volta. Nos outros aparelhos, em outra aba.
+const noIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function irPara(url) {
+  if (noIOS()) { guardarTela(); location.href = url; return; }
+  const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click();
+}
 function linhaTempo(l) {
-  if (!l.length) return '<p class="vazio-p">Nada registrado no plano do dia para ela nos últimos 90 dias.</p>';
+  if (!l.length) return '<p class="vazio-p">Nada registrado no plano do dia nos últimos 90 dias.</p>';
   const ev = l.flatMap(t => t.eventos), fe = l.filter(t => t.estado === 'feita').length, ad = ev.filter(e => e.estado === 'adiada').length, de = ev.filter(e => (e.motivo || '').startsWith('desfeito: ')).length, mu = l.reduce((n, t) => n + t.ajustes.length, 0);
   let h = `<div class="cn hist-cn"><i class="g">${fe}<small>feitas</small></i><i class="a">${ad}<small>adiadas</small></i><i>${mu}<small>mudanças</small></i>${de ? `<i class="r">${de}<small>desfeitas</small></i>` : ''}</div>`;
   for (const t of l) {
@@ -629,7 +806,7 @@ function formMudar(t) {
   let h = `<form class="mudarf"><label>O que mudar?</label><div class="rapidos">${campos.map(([c, l]) => `<button type="button" class="mq${mudCampo === c ? ' on' : ''}" data-mcampo="${c}">${l}</button>`).join('')}</div>`;
   if (mudCampo === 'nivel') h += `<label>Nova prioridade</label><div class="rapidos">${NIVEIS.map(([v, l]) => `<button type="button" class="mq${mudValor === v ? ' on' : ''}${t.nivel === v ? ' atual' : ''}" data-mnivel="${v}"${t.nivel === v ? ' disabled' : ''}>${l}${t.nivel === v ? ' (agora)' : ''}</button>`).join('')}</div>`;
   else h += `<label for="mudm">Nova mensagem</label><div class="campo"><textarea id="mudm" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" rows="6" maxlength="2000">${esc(mudValor)}</textarea>${MIC('mudm')}</div>`;
-  h += `<label for="mudp">Por quê? (obrigatório)</label><div class="campo"><input id="mudp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: ela já respondeu e pediu para falar à tarde" value="${esc(mudPorque)}">${MIC('mudp')}</div>`;
+  h += `<label for="mudp">Por quê? (obrigatório)</label><div class="campo"><input id="mudp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: já respondeu e pediu para falar à tarde" value="${esc(mudPorque)}">${MIC('mudp')}</div>`;
   h += regra ? `<p class="pd-aviso">${esc(regra)}: o Carlos recebe para avaliar.</p>` : `<label class="pedir"><input type="checkbox" id="mudpedir"${mudPedir ? ' checked' : ''}> Pedir para o Carlos avaliar</label>`;
   h += `<p class="nota-f">Fica registrado quem mudou, a hora e o porquê. A sugestão original continua visível.</p><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Salvar mudança</button><button class="link" type="button" data-a="mudar-cancelar">Cancelar</button></div></form>`;
   return h;
@@ -678,6 +855,15 @@ const destinos = p => EQUIPE.filter(x => x !== p.id);
 const TROCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>';
 // o Carlos também transfere, olhando a aba da Renata ou da Deise (antes só a dona via o botão)
 const podeMandar = (t, p) => (podeMarcar(p) || souDono()) && ehEquipe(p) && t.estado === 'aberta';
+// a tarefa aberta de hoje desta paciente, na lista de qualquer colega que esta tela mostra (para a ficha)
+const tarefaDeHoje = (lead, n) => {
+  for (const p of D?.pessoas || []) for (const t of p.tarefas) {
+    if (t.estado !== 'aberta') continue;
+    const v = vis(t, p);
+    if (lead ? String(v.lead || '') === String(lead) : (!v.lead && v.n === n)) return [v, p];
+  }
+  return null;
+};
 function formMandar(t, p) {
   const ds = destinos(p), para = mandPara || ds[0];
   const ok = mandPorque.trim().length >= 5 && !!para;
@@ -686,7 +872,7 @@ function formMandar(t, p) {
   h += `<p class="nota-f">${esc(PAPEL_EQUIPE[para] || '')}</p>`;
   h += `<label for="mandp">Por quê? (obrigatório)</label><div class="campo"><input id="mandp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="${para === 'deise' ? 'Ex.: já é paciente, quer marcar o retorno' : 'Ex.: é lead novo, nunca veio à clínica'}" value="${esc(mandPorque)}">${MIC('mandp')}</div>`;
   h += `<div class="rapidos">${(MOTIVOS_MANDAR[para] || []).map(m => `<button type="button" class="mq${mandPorque === m ? ' on' : ''}" data-mandmot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
-  h += `<p class="nota-f">Sai da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(QUEM[p.id] || p.nome)} e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o porquê. Fica no histórico da paciente. A agenda do Faccia e o Kommo não mudam.</p>`;
+  h += `<p class="nota-f">Sai da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(QUEM[p.id] || p.nome)} e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o porquê. Fica no histórico da paciente. ${t.lead ? 'A responsável no Kommo também muda; a agenda do Faccia, não.' : 'A agenda do Faccia e o Kommo não mudam.'}</p>`;
   return h + `<div class="acoes"><button class="copy segurar" data-seg="sub" type="submit"${ok ? '' : ' disabled'}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Transferir para a ${esc(QUEM[para])}</span></button><button class="link" type="button" data-a="mandar-cancelar">Cancelar</button></div></form>`;
 }
 async function mandarItem(id) {
@@ -699,6 +885,7 @@ async function mandarItem(id) {
   try { r = await rpc('tarefas_mandar', { p_chave: chave, p_id: id, p_para: para, p_porque: q }); }
   catch (e) {
     toast(e.negado ? 'Este link não vale mais.' : e.code === 'PGRST202' ? 'A transferência ainda não foi liberada no banco.' : /aberta/.test(e.message) ? 'Só dá para transferir o que ainda está aberto.' : /lista dela/.test(e.message) ? `Já está na lista da ${QUEM[para]}.` : 'Não transferiu: confira a internet e toque de novo.');
+    render();  // o botão volta a aceitar o segurar
     return;
   } finally { ocupado--; }
   // sai da lista de quem mandou; o Carlos vê a tarefa na lista de quem recebeu
@@ -709,6 +896,7 @@ async function mandarItem(id) {
   mandando = null; mandPara = null; mandPorque = ''; abertos.delete(id);
   redesenhar();
   toast(`Transferida para a ${QUEM[para]}. Ela vê quem transferiu e o porquê.`);
+  responsavelNoKommo(t.lead, para);
 }
 // o que esta pessoa mandou hoje (saiu da lista dela): para onde foi e se já foi feito
 function blocoMandadas(p) {
@@ -783,7 +971,7 @@ function tarefa(t, c, p) {
   else if (t.combinado) selo = `<span class="prazo">combinado para hoje</span>`;
   else if (t.atraso) selo = `<span class="atr${t.atraso > 1 ? ' forte' : ''}">${quando(t.atraso)}</span>`;
   else if (t.h) selo = `<span class="prazo">${esc(t.h)}</span>`;
-  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (t.recebida ? `<span class="mot mand">Veio da ${esc(QUEM[t.recebida.de] || t.recebida.de)}${t.recebida.quem !== (QUEM[t.recebida.de] || '') ? ` (transferida por ${esc(t.recebida.quem)})` : ''}, ${t.recebida.em && dia(t.recebida.em) !== D.data ? esc(dataCurta(dia(t.recebida.em))) + ' ' : ''}${hora(t.recebida.em)}: ${esc(t.recebida.porque)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
+  const extra = (adiada && t.raw.motivo ? `<span class="mot">${esc(t.raw.motivo)}</span>` : '') + (adiada && t.raw.nota ? `<span class="mot">Nota: ${esc(t.raw.nota)}</span>` : '') + (t.atraso && t.motivo_ontem ? `<span class="mot">Ontem: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.motivo_ontem ? `<span class="mot">${t.volta_de ? `Combinado em ${esc(dataCurta(t.volta_de))}` : 'Adiada antes'}: ${esc(t.motivo_ontem)}</span>` : '') + (t.combinado && t.nota_ontem ? `<span class="mot">Nota: ${esc(t.nota_ontem)}</span>` : '') + (t.recebida ? `<span class="mot mand">Veio da ${esc(QUEM[t.recebida.de] || t.recebida.de)}${t.recebida.quem === 'Kommo' ? '' : t.recebida.quem !== (QUEM[t.recebida.de] || '') ? ` (transferida por ${esc(t.recebida.quem)})` : ''}, ${t.recebida.em && dia(t.recebida.em) !== D.data ? esc(dataCurta(dia(t.recebida.em))) + ' ' : ''}${hora(t.recebida.em)}: ${esc(t.recebida.porque)}</span>` : '') + (!feita && t.raw.desfeito ? `<span class="mot">Desfeito por ${esc(t.raw.desfeito.quem)}, ${hora(t.raw.desfeito.em)}: ${esc(t.raw.desfeito.porque)}</span>` : '');
   let b = '';
   const chips = [...(t.tags || []).map(([a, k]) => `<span class="tag c-${esc(k)}">${esc(a)}</span>`)];
   const nl = notaLead(t), nc = nl ? null : notaCasa(t);
@@ -847,7 +1035,7 @@ function formAdiar(t, p) {
   }
   if (modoAdiar === 'nota') h += `<label for="nota">Nota para o retorno</label><div class="campo"><textarea id="nota" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" rows="3" maxlength="500" placeholder="O que lembrar na hora de retornar">${esc(notaAdiar)}</textarea>${MIC('nota')}</div>`;
   if (modoAdiar !== 'adiar') h += `<label>Gerar pendência para o Carlos?</label><div class="rapidos"><button type="button" class="mq${pendAdiar ? ' on' : ''}" data-pend="1">Sim, para ele avaliar</button><button type="button" class="mq${!pendAdiar ? ' on' : ''}" data-pend="0">Não</button></div>`;
-  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${casa ? 'Ex.: ela pediu para falar depois do dia 15' : 'Ex.: ela pediu para falar amanhã'}" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${mots.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
+  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${casa ? 'Ex.: pediu para falar depois do almoçoa 15' : 'Ex.: pediu para falar amanhã'}" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${mots.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
   return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>${rot}</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
 }
 // combinadas para os próximos dias (adiadas, reagendadas e notas que ainda vão voltar)
@@ -951,7 +1139,7 @@ function proxima(p) {
 }
 function heroi(p) {
   const cf = CONFIRMA.includes(p.id) && !atrasadas(p).length ? aConfirmar() : [];
-  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><button class="copy" data-a="copiar-hero">Copiar mensagem</button>${ehPaciente(a.p) ? `<button type="button" class="ghost hold" data-kommo="${esc(a.p)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
+  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja"><button class="copy" data-a="copiar-hero">Copiar mensagem</button>${ehPaciente(a.p) ? `<button type="button" class="ghost hold" data-kommo="${esc(a.p)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
   const pr = proxima(p);
   // plano feito, mas o Kommo mostra paciente esperando resposta: o dia não acabou (Carlos, 10/12)
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
@@ -959,16 +1147,17 @@ function heroi(p) {
   if (!pr && esp.length) return `<article class="hero urg"><span class="hero-k">Plano feito · falta responder</span><h3>${esp.length} ${esp.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta</h3><p class="hero-x">${esc(listaNomes(esp.map(x => x.nome).filter(Boolean)))}. ${esp.length > 1 ? 'Escreveram e ainda não tiveram' : 'Escreveu e ainda não teve'} resposta no Kommo.</p><div class="hero-a"><button class="copy" data-vai="responder">${esp.length > 1 ? 'Ver quem são' : 'Ver quem é'}</button></div></article>`;
   if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Conferindo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
   if (!pr && semPlano(p)) return `<article class="hero"><span class="hero-k">Plano de hoje</span><h3>O plano de hoje ainda não chegou.</h3><p class="hero-x">Quando o plano for gravado, as tarefas aparecem aqui. ${esc(p.nome)}, veja com o Carlos se ele não aparecer até o início do dia.</p></article>`;
+  if (!pr && !lista(p).length) return `<article class="hero"><span class="hero-k">Sem tarefas hoje</span><h3>Nada marcado para você hoje.</h3><p>Quando algo chegar, aparece aqui.</p></article>`;
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
   const [t, g] = pr, m = t.m || '';
-  const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
+  const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? t.recebida?.quem === 'Kommo' ? 'trocada no Kommo' : `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
   const marca = podeMarcar(p);
-  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>' : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
+  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? '<div class="bandeja"><button class="copy" data-a="copiar-hero">Copiar mensagem</button>' : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}</div><button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
 }
 
 function frase(p) {
   const at = atrasadas(p).length, f = faltam(p).length;
-  if (at) return `${at === 1 ? 'Uma coisa espera' : at + ' coisas esperam'} desde ontem ou antes. Comece por ${at === 1 ? 'ela' : 'elas'}.`;
+  if (at) return `${at === 1 ? 'Uma coisa espera' : at + ' coisas esperam'} desde ontem ou antes. Comece por ${at === 1 ? 'esta pessoa' : 'estas pessoas'}.`;
   if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : !kommoLido() ? 'O plano da manhã está feito. Conferindo o Kommo…' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
   return p.plano?.sub || '';
 }
@@ -999,7 +1188,7 @@ const consultaFutura = x => { const agora = Date.now(); return (F?.agenda?.itens
 const agendadaNoKommo = x => { const e = String(x.etapa || ''); return /agendad/i.test(e) && !/n[aã]o\s+agendad/i.test(e); };
 const esperaDeVerdade = x => !agendadaNoKommo(x) && !consultaFutura(x);
 // Fila de leads: Renata e Isis veem os leads que entram nas duas listas (regra do Carlos, 17/12).
-const minhaFila = (t, p) => ehDono(p) || t.dono === p.id || (LEADS.includes(t.dono) && LEADS.includes(p.id));
+const minhaFila = (t, p) => ehDono(p) || t.dono === p.id || (!t.transferida && LEADS.includes(t.dono) && LEADS.includes(p.id));
 const sinaisDe = (p, k) => { let it = F?.sinais?.[k] || []; if (k === 'semPasso') it = it.filter(t => !ETAPA_POOL.test(String(t.etapa || '').trim())); if (k === 'aguardando' || k === 'semRetorno') it = it.filter(esperaDeVerdade); return ehDono(p) ? it : it.filter(t => minhaFila(t, p)); };
 const linkLead = x => x.id ? `<a class="nk" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${esc(x.nome)}</a>` : esc(x.nome);
 // ---------- responder agora (Carlos, 10/12: "entrou lead, tem que estar vivo") ----------
@@ -1025,7 +1214,7 @@ function blocoResponder(p, comDono) {
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
   let fechou = false;
   const linhas = it.slice(0, 15).map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div></div></div></div>`; }).join('');
-  const em = F?.sinais?.em ? `Kommo às ${hora(F.sinais.em)}.` : '';
+  const em = F?.sinais?.em && hora(F.sinais.em) ? `Kommo às ${hora(F.sinais.em)}.` : '';
   return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}${it.length > 15 ? `<p class="nota-f">E mais ${it.length - 15}.</p>` : ''}</section>`;
 }
 function blocoSinais(p) {
@@ -1107,7 +1296,7 @@ function panorama(p) {
     const ds = Object.keys(porDia).sort();
     c = ds.length ? ds.slice(0, 10).map(d => `<h4 class="dia">${d === '—' ? 'Sem prazo' : diaSemana(d) + ', ' + dataCurta(d)}</h4>${porDia[d].a.length ? `<div class="agenda">${porDia[d].a.map(linhaAg).join('')}</div>` : ''}${porDia[d].k.map(t => linhaPend(t, comDono)).join('')}`).join('') : '<p class="vazio-p">Nada marcado nos próximos dias.</p>';
   }
-  const em = F.pendencias ? `Kommo às ${hora(F.pendencias.em)}` : '';
+  const em = F.pendencias && hora(F.pendencias.em) ? `Kommo às ${hora(F.pendencias.em)}` : '';
   return blocoSinais(p) + `<section id="panorama"><h2>Panorama<span class="cont">${esc(em)}</span></h2><p>Tarefas abertas no Kommo${comDono ? ' da equipe toda' : ''} e a agenda do Faccia. Toque no código para abrir o card.</p><div class="seg s3 pv" role="tablist">${abas.map(([k, l]) => `<button role="tab" aria-selected="${k === pv}" data-pv="${k}">${l}</button>`).join('')}</div><div class="pz-l">${c}</div>${pv === 'prox' ? '<p class="nota-f">A agenda é só leitura. Quem mexe nela é a Dra. Kamila, a Renata ou a Deise.</p>' : ''}</section>`;
 }
 
@@ -1187,6 +1376,35 @@ function iconesTipo(tp) { if (!tp) return ''; return [tp.nivel ? iconeTipo(tp.ni
 // legenda curta para a equipe; para o Carlos, a contagem do Faccia (só números)
 let contagemNiv = null, contagemEm = 0;
 function pedirContagem() { if (Date.now() - contagemEm < 600e3) return; contagemEm = Date.now(); funcao({ acao: 'contagem_niveis' }).then(c => { contagemNiv = c; render(); }).catch(() => { contagemNiv = { erro: true }; }); }
+// Mapa de valores (24/12, só o Carlos): primeiro tratamento de quem entra como lead novo, demais orçamentos e valor por procedimento.
+// Só números agregados vindos da função; a primeira montagem no servidor pode demorar, por isso o aviso fica na tela.
+let mapaV = null, mapaAberto = false, mapaEm = 0;
+function pedirMapa(forcar) {
+  if (mapaV && mapaV.carregando) return;
+  if (!forcar && mapaV && !mapaV.erro && Date.now() - mapaEm < 600e3) return;
+  mapaEm = Date.now(); mapaV = { carregando: true }; render();
+  funcao({ acao: 'mapa_valores' }).then(m => { mapaV = m && !m.erro ? m : { erro: true, msg: m?.erro || '' }; render(); })
+    .catch(() => { mapaV = { erro: true, msg: '' }; render(); });
+}
+function mapaHtml() {
+  if (!mapaAberto) return '<p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-abrir">Mapa de valores (só você vê)</button></p>';
+  if (!mapaV || mapaV.carregando) return '<div class="mapa-v" role="status"><p class="leg-c">Montando o mapa com o Faccia. Na primeira vez pode levar alguns minutos; depois fica guardado por 24 h.</p></div>';
+  if (mapaV.erro) return `<div class="mapa-v" role="alert"><p class="leg-c">Não consegui montar o mapa agora.${mapaV.msg ? ' ' + esc(mapaV.msg) : ''}</p><p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-atualizar">Tentar de novo</button></p></div>`;
+  const R = v => Math.round(Number(v) || 0).toLocaleString('pt-BR');
+  const linha = (rot, r) => r
+    ? `<tr><th scope="row">${esc(rot)}</th><td>${r.n}</td><td>${R(r.mediana)}</td><td>${R(r.p25)} a ${R(r.p75)}</td><td>${R(r.min)} a ${R(r.max)}</td></tr>`
+    : `<tr><th scope="row">${esc(rot)}</th><td colspan="4">Sem dados no período.</td></tr>`;
+  const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Qtd.</th><th scope="col">Mediana</th><th scope="col">Meio</th><th scope="col">Total</th></tr></thead>';
+  const procs = (mapaV.por_procedimento || []).map(p => linha(p.nome, p)).join('');
+  const quando = mapaV.em ? new Date(mapaV.em).toLocaleString('pt-BR', { timeZone: 'America/Bahia', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  return `<div class="mapa-v">
+    <p class="leg-c"><span>Faccia desde dez/25 · ${mapaV.orcamentos_aprovados} orçamentos aprovados · Qtd.: pacientes no primeiro grupo, orçamentos no segundo</span></p>
+    <p class="leg-c"><span>Valores em reais. Meio: 25 a 75% dos casos. Total: do menor ao maior valor.</span></p>
+    <div class="mapa-tab-w"><table class="mapa-t">${cab}<tbody>${linha('Primeiro tratamento de lead novo', mapaV.novas?.primeiro_tratamento)}${linha('Demais orçamentos (casa)', mapaV.casa)}</tbody></table></div>
+    ${procs ? `<h3 class="mapa-h">Por procedimento (valor unitário, 20 primeiros)</h3><div class="mapa-tab-w"><table class="mapa-t">${cab.replace('Grupo', 'Procedimento')}<tbody>${procs}</tbody></table></div>` : ''}
+    <p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-atualizar">Atualizar</button> <span>${quando ? 'Atualizado ' + quando : ''}</span></p>
+  </div>`;
+}
 function legendaTipo(dono) {
   const TP = window.TipoPaciente?.ICONES; if (!TP) return '';
   const itens = ['casa', 'vip', 'queen', 'trafego', 'bio'].map(k => `<span class="leg-i">${iconeTipo(k)}${esc(TP[k].rotulo)}</span>`).join('');
@@ -1240,7 +1458,7 @@ function quadrosEquipe(p) {
     { k: 'atr', l: 'Atrasadas', t: 'Atrasadas', n: atr.length, st: atr.length ? 'red' : 'ok',
       rows: atr.map(t => linhaT(t, 'atr')), vazio: 'Nada ficou para trás',
       html: () => secao(p, gAtr, ts) || vazioQ('Nada ficou para trás. Obrigado 🌷') },
-    { k: 'hoje', l: 'Para hoje', t: 'Para hoje', n: hojeAb.length + kh.length, de: hoje.length + kh.length, st: hojeAb.some(t => t.nivel === 'agora' || (t.obrig && diaEncerrado())) ? 'red' : hojeAb.length + kh.length ? 'amb' : 'ok',
+    { k: 'hoje', l: 'Para hoje', t: 'Para hoje', n: hojeAb.length + kh.length, st: hojeAb.some(t => t.nivel === 'agora' || (t.obrig && diaEncerrado())) ? 'red' : hojeAb.length + kh.length ? 'amb' : 'ok',
       rows: [...hojeAb.map(t => linhaT(t, 'hoje')), ...kh.map(linhaPendQ), ...hoje.filter(t => !aberta(t)).map(t => linhaT(t, 'hoje'))], vazio: ts.length ? 'Tudo feito' : 'Plano ainda não gravado',
       html: () => (D.data > D.hoje ? '<p class="aviso">Este é o plano de amanhã.</p>' : '') + blocoEncerrar(p, ts) + ['recebidas', 'agora', 'hoje'].map(g => secao(p, grupoId(g), ts)).join('') + blocoKommo(kh, 'Do Kommo, vencem hoje', 'Tarefas abertas no Kommo com prazo para hoje. Toque no código para abrir o card.', comDono) + (comDono ? '' : blocoMandadas(p)) + (hoje.length || kh.length ? '' : vazioQ(ts.length ? 'O que era de hoje está feito 🌷' : 'O plano deste dia ainda não foi gravado.')) },
     { k: 'radar', l: 'Radar', t: 'Radar', n: al.length + (sp.length ? 1 : 0), st: alRed ? 'red' : al.length || sp.length ? 'amb' : 'ok',
@@ -1273,7 +1491,7 @@ function blocoCad() {
 <section class="cad"><h2>Ticket alto</h2><p class="d">${esc(CAD.ticket)}</p></section>`;
 }
 // linhas que a IA recebe junto do pedido, para as sugestões seguirem a mesma cadência
-const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que ela disse, valor da consulta cedo junto com o que a consulta entrega, convite com dois horários concretos ([dia A] ou [dia B]), reservar a vaga com o Pix, e toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
+const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que a pessoa disse, valor da consulta cedo junto com o que a consulta entrega, um passo para marcar, quando couber, reservar a vaga com o Pix, e toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
 
 function quadrosCarlos(p) {
   const eq = D.pessoas.filter(x => ehEquipe(x)), lido = kommoLido();
@@ -1376,9 +1594,9 @@ function quadroHTML(q) {
   const li = r => `<li class="${r.cls || ''}"><button type="button" ${r.at}><i class="d ${r.c || ''}"></i><span class="n">${esc(r.n)}</span>${r.ico ? `<span class="ico">${r.ico}</span>` : ''}${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}</button></li>`;
   // enquanto o Faccia e o Kommo não respondem, a caixa vazia diz que está lendo; não afirma "nada" nem "tudo certo" antes da hora
   const lendo = !F && (FONTE_Q[q.k] || 'F') === 'F' && !q.rows.length;
-  const st = lendo && q.st === 'ok' ? 'esp' : q.st;
+  const st = lendo && q.st === 'ok' ? 'esp' : q.st === 'ok' && !q.n ? 'esp' : q.st;
   const vazio = lendo && !/^(Lendo|Conferindo)/.test(q.vazio) ? 'Lendo o Kommo e o Faccia…' : q.vazio;
-  const n = q.n === '…' || lendo ? '…' : q.st === 'ok' && !q.n ? '✓' : q.n;
+  const n = q.n === '…' || lendo ? '…' : q.st === 'ok' && !q.n ? '0' : q.n;
   const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
   const onda = q.k === 'esp' && (q.st === 'red' || q.st === 'amb') ? `<i class="qonda${q.st === 'amb' ? ' onda-amb' : ''}" aria-hidden="true"></i>` : '';
   return `<div class="q glass q-${st}${q.k === 'radar' ? ' q-radar' : ''}${q.k === 'hoje' ? ' q-hoje' : ''}" data-q="${q.k}" data-lq="${esc(aba)}-${q.k}" data-fonte="${FONTE_Q[q.k] || 'F'}" data-cor="${COR_Q[st] || 'azul'}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
@@ -1388,11 +1606,13 @@ function pulso(p, texto) {
   const ps = ehDono(p) ? D.pessoas.filter(x => ehEquipe(x)) : [p];
   const ts = ps.flatMap(x => lista(x));
   const fe = ts.filter(t => t.estado === 'feita').length, tot = ts.length, fr = tot ? fe / tot : 0;
+  // sem nenhuma tarefa, o medidor de 0/0 e a linha do dia não dizem nada (Carlos, 24/12): só o texto, quando houver
+  if (!tot) return texto && ehDono(p) ? `<section class="pdia glass"><div class="ptx">${texto}</div></section>` : '';
   const ini = 8 * 60, fim = 19 * 60, pos = m => Math.min(100, Math.max(0, (m - ini) / (fim - ini) * 100));
   const ev = ts.filter(t => t.raw.marcado_em && dia(t.raw.marcado_em) === D.hoje && t.estado !== 'aberta').map(t => `<i class="${t.estado === 'feita' ? 'g' : 'a'}" style="left:${pos(minLocal(t.raw.marcado_em)).toFixed(1)}%"></i>`).join('');
   const agora = D.data === D.hoje ? `<b class="agora" style="left:${pos(minLocal(new Date().toISOString())).toFixed(1)}%"></b>` : '';
   const C = 2 * Math.PI * 21;
-  return `<section class="pdia glass"><div class="pring" role="img" aria-label="${fe} de ${tot} feitas"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" class="pt"/><circle cx="25" cy="25" r="21" class="pf" stroke-dasharray="${(fr * C).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${fe}<small>/${tot}</small></b></div><div class="ptx">${texto}<div class="dline" aria-hidden="true"><span class="trilho">${ev}${agora}</span><span class="hs"><span>8h</span><span>12h</span><span>16h</span><span>19h</span></span></div></div></section>`;
+  return `<section class="pdia glass"><div class="pring" role="img" aria-label="${fe} de ${tot} feitas"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" class="pt"/>${fe ? `<circle cx="25" cy="25" r="21" class="pf" stroke-dasharray="${(fr * C).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg><b>${fe}<small>/${tot}</small></b></div><div class="ptx">${texto}<div class="dline" aria-hidden="true"><span class="trilho">${ev}${agora}</span><span class="hs"><span>8h</span><span>12h</span><span>16h</span><span>19h</span></span></div></div></section>`;
 }
 const IA_MINI = `<button type="button" class="ia-mini glass" data-a="ia" aria-label="Pergunte à IA"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span>IA</span></button>`;
 function telaHoje(p, cabeca) {
@@ -1423,7 +1643,7 @@ function desenharQuadro() {
     return;
   }
   const y = el.scrollTop;
-  $('qdh').innerHTML = `${esc(q.t)}${q.vivo && F?.sinais?.em ? ` <span class="qd-em">Kommo às ${hora(F.sinais.em)}</span>` : ''}`;
+  $('qdh').innerHTML = `${esc(q.t)}${q.vivo && F?.sinais?.em && hora(F.sinais.em) ? ` <span class="qd-em">Kommo às ${hora(F.sinais.em)}</span>` : ''}`;
   $('qdc').dataset.k = q.k;
   $('qdc').innerHTML = q.html();
   if (el.hidden) { el.hidden = false; $('veu').hidden = false; el.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); el.classList.add('on'); }); }
@@ -1494,10 +1714,10 @@ function telaCarlos(p) {
   const kv = (F?.pendencias?.itens || []).filter(t => t.atraso >= 3 && !t.antiga).length;
   const primeiro = al[0];
   const nav = (D.avaliar || []).length;
-  let h = `<div class="topo"><h1>Ao vivo</h1>${IA_MINI}</div>`;
+  let h = `<div class="topo"><h1>Equipe hoje</h1>${IA_MINI}</div>`;
   h += abasHTML(vistaC, [['hoje', `Hoje${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['panorama', 'Panorama']], 'vista-c');
-  if (vistaC === 'panorama') return h + panorama(p);
-  const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : 'A equipe está em dia.'}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
+  if (vistaC === 'panorama') return h + mapaHtml() + panorama(p);
+  const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : (kv || nav ? '' : 'A equipe está em dia.')}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
   h += pulso(p, txt);
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no Panorama</button>` : ''}</div></article>`;
   return h + `<div class="quad">${ordQ(quadrosCarlos(p)).map(quadroHTML).join('')}</div>`;
@@ -1589,10 +1809,11 @@ function pacbVerificar() {
 setInterval(pacbVerificar, 15 * 1000);
 
 function render() {
+  if (adiaRedesenho()) return;
   const p = pessoa(aba);
   if (!p) return;
   $('app').innerHTML = ehDono(p) ? telaCarlos(p) : telaEquipe(p);
-  $('dia').innerHTML = `${esc(dataLonga(D.data))} <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>`;
+  $('dia').innerHTML = `${esc(dataLonga(D.data))}${souDono() ? ` <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>` : ''}`;
   tituloBase = document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {
     $('nav').hidden = false;
@@ -1600,7 +1821,7 @@ function render() {
     const ordem = [...D.pessoas.filter(x => ehEquipe(x)), ...D.pessoas.filter(x => ehDono(x))];
     $('nav').innerHTML = ordem.map(x => {
       let s;
-      if (ehEquipe(x)) { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo hoje</span>` : semPlano(x) ? '<span class="bad">plano não chegou</span>' : !f && !kommoLido() ? '<span class="bad">plano feito</span>' : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
+      if (ehEquipe(x)) { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo</span>` : semPlano(x) ? '<span class="bad">plano não chegou</span>' : !f && !kommoLido() ? '<span class="bad">plano feito</span>' : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
       else { const a = D.pessoas.reduce((n, y) => n + (ehEquipe(y) ? atrasadas(y).length : 0), 0); const nf = (D.avaliar || []).length; s = a ? `<span class="bad sos">${a} em alerta</span>` : nf ? `<span class="bad">${nf} para avaliar</span>` : `<span class="bad vivo">ao vivo</span>`; }
       return `<a href="#${x.id}" class="${x.id === aba ? 'on' : ''}"><b>${esc(x.nome)}</b>${s}</a>`;
     }).join('');
@@ -1641,7 +1862,7 @@ function renderGaveta() {
     else { g.classList.add('on'); $('veu').classList.add('on'); }
   } else if (!g.hidden) {
     g.classList.remove('on');
-    if ($('iaf').hidden && $('folha').hidden && $('hist').hidden) veuFora();
+    if ($('iaf').hidden && $('folha').hidden && $('hist').hidden && $('arv').hidden) veuFora();
     setTimeout(() => { if (gavetaHTML()) return; g.hidden = true; g.innerHTML = ''; if (!algumaFolha()) $('veu').hidden = true; }, 260);
   }
 }
@@ -1680,7 +1901,7 @@ async function carregar(silencioso) {
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = `ao vivo · ${hora(novo.agora)}`;
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
-    if (primeira) { render(); restaurarTela(); carregarFontes(); return; }
+    if (primeira) { gotaIntro(() => { render(); restaurarTela(); }); carregarFontes(); return; }
     if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); rolar(0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
@@ -1761,7 +1982,7 @@ async function conferirVersao() {
     const j = await r.json();
     if (Number(j.v) > VERSAO) versaoNova = true;
   } catch (e) { return; }
-  if (!versaoNova || formAberto() || ocupado || algumaFolha() || reco) return;
+  if (!versaoNova || segurando() || formAberto() || ocupado || algumaFolha() || reco) return;
   guardarTela();
   const u = new URL(location.href); u.searchParams.set('r', Date.now());
   location.replace(u.href);
@@ -1794,7 +2015,7 @@ async function carregarFontes() {
 }
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
-addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; render(); rolar(0); });
+addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; gota(render, true); rolar(0); });
 // ---------- barra das abas em vidro (v36): a lente escorrega até a aba escolhida, estica no caminho e volta como gota;
 // dá para segurar e arrastar o dedo pela barra (a lente vai junto e cresce, como no iOS 26). A luz segue o dedo ou o mouse.
 const lente = document.createElement('i');
@@ -1931,7 +2152,7 @@ async function mudar(id, estado, mot, semAviso, volta, nota, modo, pend) {
   try { navigator.vibrate?.(12); } catch (e) {}
   if (antesFalta && !faltam(p).length) { const sr = esperandoDe(p).length, kh = kommoHoje(p).length; return sr || kh ? toast(`Plano de hoje feito. ${sr ? `Ainda ${sr > 1 ? `${sr} pacientes esperam` : '1 paciente espera'} resposta: veja em Responder agora.` : (kh === 1 ? 'Falta 1 tarefa do Kommo que vence hoje.' : `Faltam ${kh} tarefas do Kommo que vencem hoje.`)}`, false, undo) : !kommoLido() ? toast('Plano de hoje feito. Falta conferir o Kommo.', false, undo) : toast(`Dia encerrado, ${p.nome}. Obrigado 🌷`, true, undo); }
   if (antesAt && !atrasadas(p).length) return toast('Nada mais atrasado. Respira 🌷', true, undo);
-  toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'Ela'), false, undo);
+  toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'A pessoa'), false, undo);
 }
 function copiar(btn, alvo) {
   if (!alvo) return;
@@ -1958,8 +2179,9 @@ function acharObjecao(q) {
 }
 function prontasHTML() {
   if (!OBJ.length) return '';
-  const temas = [...new Set(OBJ.map(o => o.tema))];
-  return `<details class="ia-pr"><summary>Respostas prontas para objeções <span>${OBJ.length}</span></summary>${temas.map(t => `<h5>${esc(t)}</h5><div class="ia-pr-l">${OBJ.filter(o => o.tema === t).map(o => `<button data-obj="${esc(o.id)}">${esc(o.titulo)}</button>`).join('')}</div>`).join('')}</details>`;
+  // o que é só sobre a consulta está no caminho; aqui ficam o tratamento e as dúvidas, sem duas respostas para a mesma fala
+  const prontas = OBJ.filter(o => !soCaminho(o, donoIA())), temas = [...new Set(prontas.map(o => o.tema))];
+  return `<button type="button" class="arv-ac" data-arv-no=""><span class="arv-ic">${ICONE_ARVORE}</span><span class="arv-ac-t"><b>Caminho até a consulta</b><small>Valor, medo, dúvidas, agenda e silêncio</small></span>${ARV_SETA}</button><details class="ia-pr"><summary>Respostas prontas para objeções <span>${prontas.length}</span></summary>${temas.map(t => `<h5>${esc(t)}</h5><div class="ia-pr-l">${prontas.filter(o => o.tema === t).map(o => `<button data-obj="${esc(o.id)}">${esc(o.titulo_lista || o.titulo)}</button>`).join('')}</div>`).join('')}</details>`;
 }
 function abrirIA(ctx) {
   iaCtx = ctx && ctx.n ? ctx : null; iaR = null;
@@ -1989,28 +2211,34 @@ function mostrarIA(r) {
     ${r.porque ? `<h4>Por que a ★</h4><p>${esc(r.porque)}</p>` : ''}
     ${nd.length ? `<h4>Não diga</h4><ul class="nd">${nd.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${r.proximo_passo ? `<h4>Depois</h4><p>${esc(r.proximo_passo)}</p>` : ''}
-    ${r.pronta ? `<p class="ia-av">Resposta pronta da KF${r.achada ? `, achada pelo que ela escreveu (“${esc(r.titulo)}”)` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
+    ${r.caminho ? `<button type="button" class="arv-ob" data-arv-no="${r.arvore}">${ICONE_ARVORE}<span>Ver a resposta no Caminho até a consulta</span></button>${r.achada ? '<p class="ia-av">Não era isso? <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button></p>' : ''}` : r.pronta ? `<p class="ia-av">Texto padrão da KF${r.achada ? `, achado pelo que foi escrito (“${esc(r.titulo)}”)` : ''}${r.motivo ? `. A IA não respondeu agora (${esc(r.motivo)})` : ''}. Troque o que estiver entre colchetes antes de enviar.${r.achada ? ' <button class="link" data-a="ia-forcar">Pedir à IA uma versão para este caso</button>' : ''}</p>${r.arvore ? `<button type="button" class="arv-ob" data-arv-no="${r.arvore}">${ICONE_ARVORE}<span>Abrir no Caminho até a consulta</span></button>` : ''}` : r.personalizada ? `<p class="ia-av">Escrita agora pela IA, com a conduta da KF para “${esc(r.objecao)}”. Leia antes de enviar.</p>` : `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.</p>`}</div>`;
 }
-function mostrarPronta(o, achada) {
+function mostrarPronta(o, achada, motivo) {
+  if (soCaminho(o, donoIA())) { mostrarIA({ ...o, abordagens: [], porque: '', caminho: true, achada }); return; }
   const nome = primeiroNome();
   iaSel = o.recomendada || 0;
-  mostrarIA({ ...o, pronta: true, achada, abordagens: o.abordagens.map(a => ({ ...a, mensagem: a.mensagem.replace(/\[Nome\]/g, nome) })) });
+  mostrarIA({ ...o, pronta: true, achada, motivo, abordagens: o.abordagens.map(a => ({ ...a, mensagem: a.mensagem.replace(/\[Nome\]/g, nome) })) });
 }
 async function perguntarIA(forcar) {
   const q = $('iaq').value.trim();
   if (q.length < 3) { $('iaq').focus(); return; }
   const o = forcar ? null : acharObjecao(q);
-  if (o) { iaCtl?.abort(); mostrarPronta(o, true); return; }
+  if (o && (!iaCtx?.n || o.so_consulta)) { iaCtl?.abort(); mostrarPronta(o, true); return; }
   iaCtl?.abort(); iaCtl = new AbortController();
   $('iago').disabled = true; $('iago').textContent = 'Pensando…';
   $('iares').innerHTML = `<div class="ia-load"><i></i><i></i><i></i></div>`;
   try {
-    const out = await funcao({ acao: 'ia', pergunta: q, contexto: iaCtx }, iaCtl.signal);
+    // objeção conhecida + paciente no contexto: a IA escreve para a pessoa, com a conduta da base (23/12)
+    const out = o ? await funcao({ acao: 'objecao', objecao: resumoObj(o), contexto: iaCtx, evitar: angulosUsados() }, iaCtl.signal)
+      : await funcao({ acao: 'ia', pergunta: q, contexto: iaCtx }, iaCtl.signal);
+    if (o && (out.erro || !out.r?.abordagens?.length)) { mostrarPronta(o, true, out.erro || 'A IA não trouxe saídas.'); return; }
     if (out.erro) $('iares').innerHTML = `<p class="ia-av">${esc(out.erro)}</p>`;
+    else if (o) { iaSel = Math.max(0, Number(out.r.recomendada) || 0); mostrarIA({ ...out.r, conduta: out.r.conduta || o.conduta, personalizada: true, objecao: o.titulo }); }
     else if (out.r && out.r.conduta) { iaSel = Math.max(0, Number(out.r.recomendada) || 0); mostrarIA(out.r); }
     else $('iares').innerHTML = `<div class="ia-r"><p>${esc(out.texto || 'Sem resposta.')}</p></div>`;
   } catch (e) {
     if (e && e.name === 'AbortError') return;
+    if (o) { mostrarPronta(o, true, erroIA(e, 'Não consegui agora.')); return; }
     $('iares').innerHTML = `<p class="ia-av">${esc(erroIA(e, 'Não consegui responder agora.'))}</p>`;
   } finally { $('iago').disabled = false; $('iago').textContent = 'Ver conduta'; }
 }
@@ -2036,8 +2264,16 @@ function ditar(btn) {
 // ---------- cliques ----------
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
+  if (a === 'pac-abrir') { pacAberto = !pacAberto; renderHistT(); return; }
+  if (a === 'mapa-abrir') { mapaAberto = true; pedirMapa(false); return; }
+  if (a === 'mapa-atualizar') { pedirMapa(true); return; }
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn, !!hb.dataset.esp, hb.dataset.esp ? acharEsp(hb.dataset.esp) : null); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
+  if (a === 'ficha-transf') { // Transferir a partir da ficha: a troca abre na gaveta, por cima da lista (Carlos, 23/12)
+    const id = Number(e.target.closest('[data-id]').dataset.id), [t, p] = acharV(id);
+    if (!t) return;
+    fecharHist(); mandando = id; mandPara = destinos(p)[0] || null; mandPorque = ''; adiando = mudando = desfazendo = vendoAj = null; abertos.add(id); render(); return;
+  }
   if (a === 'pacb-ver') { // banner sem paciente com id: abre a lista de Esperando
     pacbFechar(); if (!$('hist').hidden) fecharHist();
     if (!['fazer', 'hoje'].includes(souDono() && aba === D.eu.id ? vistaC : vista)) { vista = 'fazer'; vistaC = 'hoje'; }
@@ -2060,7 +2296,7 @@ document.addEventListener('click', e => {
   const gb = e.target.closest('[data-gab]'); if (gb && gch) { gch.sel = Number(gb.dataset.gab); desenharGanchos(); return; }
   if (a === 'copiar-nome') { const b = e.target.closest('button'); Promise.resolve().then(() => navigator.clipboard.writeText(b.dataset.nome)).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar nome'; }, 1600); }).catch(() => {}); return; }
   if (a === 'hist-ia') { const h = histAtual; fecharHist(); if (h) setTimeout(() => abrirIA({ n: h.n, x: '' }), 260); return; }
-  const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); if (!kk.classList.contains('hold')) abrirKommo(kk.dataset.kommo); return; }
+  const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); return; }
   if (e.target.closest('a.nk')) return;
   const mb = e.target.closest('[data-mic]'); if (mb) { e.preventDefault(); ditar(mb); return; }
   if (e.target.closest('#tdes')) { const f = desfazer; desfazer = null; $('toast').classList.remove('on'); f?.(); return; }
@@ -2068,7 +2304,8 @@ document.addEventListener('click', e => {
   if (a === 'fechar') { fecharFolha(); return; }
   const tu = e.target.closest('[data-tema-ui]'); if (tu) { P.tema = tu.dataset.temaUi; salvarPrefs(); return; }
   const tx = e.target.closest('[data-texto]'); if (tx) { P.texto = Number(tx.dataset.texto); salvarPrefs(); return; }
-  if (e.target.id === 'veu') { if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else fecharQuadro(); return; }
+  const eu = e.target.closest('[data-estilo-ui]'); if (eu) { P.estilo = eu.dataset.estiloUi === 'relevo' ? 'relevo' : 'classico'; salvarPrefs(); return; }
+  if (e.target.id === 'veu') { if (!$('arv').hidden) fecharArvore(); else if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else fecharQuadro(); return; }
   if (a === 'ia') { abrirIA(null); return; }
   if (a === 'ia-fechar') { fecharIA(); return; }
   if (a === 'ia-ir') { perguntarIA(false); return; }
@@ -2111,6 +2348,7 @@ document.addEventListener('click', e => {
   if (a === 'copiar') { copiar(e.target.closest('button'), tk.querySelector('.msg')); return; }
   if (a === 'copiar-se') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   if (a === 'ia-t') { abrirIA({ n: t.n, x: t.x, s: t.s, i: t.i }); return; }
+  if (a === 'obj-ia') { gerarObjecao(t); return; }
   if (a === 'marcar' || a === 'desfazer') {
     if (t.estado === 'feita' && (podeMarcar(p) || souDono())) { desfazendo = id; desPorque = ''; adiando = null; mudando = null; vendoAj = null; mandando = null; abertos.add(id); render(); setTimeout(() => $('desp')?.focus(), 50); return; }
     if (a === 'marcar' && podeMarcar(p)) { mudar(id, 'feita'); seguirFoco(id); }
@@ -2143,7 +2381,7 @@ document.addEventListener('toggle', e => {
   if (d.open) abertos.add(d.dataset.det); else abertos.delete(d.dataset.det);
 }, true);
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else if (!$('qd').hidden) fecharQuadro(); }
+  if (e.key === 'Escape') { if (!$('arv').hidden) fecharArvore(); else if (!$('gav').hidden) fecharGaveta(); else if (!$('hist').hidden) fecharHist(); else if (!$('iaf').hidden) fecharIA(); else if (!$('folha').hidden) fecharFolha(); else if (!$('qd').hidden) fecharQuadro(); }
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'iaq') perguntarIA(false);
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.al[data-vista]')) { e.preventDefault(); e.target.click(); }
 });
@@ -2226,7 +2464,130 @@ document.addEventListener('click', async e => {
   finally { bt.disabled = false; }
 });
 
+// Caminho até a consulta (arvore.js): recebe daqui o que usa da página; o que muda com o tempo é lido na hora
+const { ICONE_ARVORE, ARV_SETA, renderAcesso, fecharArvore } = window.criarArvore({
+  $, esc, toast, copiar, nomeBonito, chaveG, ehPaciente, tarefaDe, itemDaFicha, algumaFolha, veuFora, fecharIA,
+  get D() { return D; }, get histAtual() { return histAtual; }, get gch() { return gch; }, get iaCtx() { return iaCtx; },
+});
+
 aplicarPrefs();
 liqSync();
 carregar();
+}
+
+
+// ---------- gota do Relevo ----------
+// Técnica do Ata Viva: campo de distância num canvas de baixa resolução, cartões que se juntam numa massa mole e se
+// separam de novo. Entrada (gotaIntro) segue o vídeo do Carlos: fundo limpo, conteúdo escondido, massa, pingos, separa,
+// cartões vazios um instante e então o conteúdo. A gota não recebe toque (pointer-events:none). Troca de aba (gota):
+// versão curta, só fundir e separar.
+let gotaAtiva = false, gotaSegura = false, gotaEntrou = false;
+addEventListener('pointerdown', () => { gotaSegura = true; }, true);
+addEventListener('pointerup', () => { gotaSegura = false; }, true);
+addEventListener('pointercancel', () => { gotaSegura = false; }, true);
+const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const gotaEscuro = () => { const ap = document.documentElement.dataset.aparencia; return ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches); };
+const gotaApp = () => document.getElementById('app');
+const gotaSuave = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const gotaLimite = v => Math.max(0, Math.min(1, v));
+function gotaRets(els) {
+  return [...els].map(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width / 2, h: r.height / 2, r: Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 24, r.height / 2, r.width / 2) }; })
+    .filter(q => q.w > 8 && q.h > 8 && q.y - q.h < innerHeight && q.y + q.h > 0).slice(0, 12);
+}
+// A: formas de partida; B(): formas de chegada (medidas quando a massa começa a se separar)
+// o: { IN, pausa, OUT, pingos }
+function gotaCampo(A, B, o) {
+  return new Promise(resolve => {
+    const W = innerWidth, H = innerHeight, P = W > 900 ? 4 : 3, w = Math.ceil(W / P), hh = Math.ceil(H / P);
+    const cv = document.createElement('canvas');
+    cv.setAttribute('aria-hidden', 'true'); cv.width = w; cv.height = hh;
+    cv.style.cssText = `position:fixed;left:0;top:0;width:${w * P}px;height:${hh * P}px;z-index:30;pointer-events:none;opacity:0;transition:opacity .09s linear`;
+    document.body.append(cv);
+    const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh);
+    const esc = gotaEscuro();
+    const F = esc ? [26, 30, 28] : [226, 233, 229], SB = esc ? [4, 6, 5] : [112, 132, 122], SA = esc ? .72 : .62, LA = esc ? .07 : 1;
+    for (let i = 3; i < px.length; i += 4) px[i] = 255;
+    const CX = W / 2, CY = H * .4, UR = 26;
+    const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa;
+    const ordem = fs => [...fs].sort((a, b) => a.y - b.y);   // de cima para baixo: o atraso entre as formas faz os pingos
+    const t0 = performance.now();
+    let raf = 0, Bx = null, feito = false;
+    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); cv.style.transition = 'opacity .16s linear'; cv.style.opacity = '0'; setTimeout(() => { cv.remove(); resolve(); }, 180); };
+    setTimeout(fim, 6000);
+    const AO = ordem(A), nA = AO.length, gapA = Math.min(o.gap, IN * .5 / Math.max(1, nA - 1)), durA = IN - 90 - gapA * (nA - 1);
+    const gapB = o.gap * .4, durB = OUT - 130 - 250 - gapB * 11;
+    const quadro = now => {
+      const t = now - t0;
+      let forms, k;
+      if (t < solta) {
+        forms = AO;
+        k = i => gotaSuave(gotaLimite((t - 40 - i * gapA) / durA));
+      } else {
+        if (!Bx) { Bx = ordem(B()); if (!Bx.length) return fim(); }
+        forms = Bx;
+        const u = t - solta;
+        if (u > OUT) return fim();
+        k = i => 1 - gotaSuave(gotaLimite((u - (i === 0 ? 0 : 250 + (i - 1) * gapB)) / durB));   // o primeiro cartão forma antes
+      }
+      const L = forms.map((f, i) => {
+        const p = k(i), q = 1 - p, rg = 40 + (t > IN && t < solta ? 3 * Math.sin(t / 130) : 0);
+        return [(f.x * q + CX * p) / P, (f.y * q + CY * p) / P, (f.w * q + rg * p) / P, (f.h * q + rg * p) / P, (f.r * q + rg * p) / P, p];
+      });
+      const km = Math.max(.01, 14 * Math.min(1, L.reduce((m, f) => Math.max(m, f[5]), 0) * 3));
+      for (let y = 0, i = 0; y < hh; y++) for (let x = 0; x < w; x++, i++) {
+        let d = 1e3;
+        for (let j = 0; j < L.length; j++) {
+          const f = L[j], ax = Math.abs(x - f[0]) - f[2] + f[4], ay = Math.abs(y - f[1]) - f[3] + f[4];
+          const e = (ax > 0 && ay > 0 ? Math.sqrt(ax * ax + ay * ay) : ax > ay ? ax : ay) - f[4];
+          const dif = Math.abs(d - e);
+          if (dif < km) { const m = (km - dif) / km; d = (d < e ? d : e) - m * m * km * .25; } else if (e < d) d = e;
+        }
+        D[i] = d;
+      }
+      for (let y = 0, i = 0, c4 = 0; y < hh; y++) for (let x = 0; x < w; x++, i++, c4 += 4) {
+        const c = D[i]; let r = F[0], gg = F[1], b = F[2];
+        if (c > -.5) {
+          const m = c < .5 ? c + .5 : 1, s = D[(y > 2 ? y - 3 : 0) * w + (x > 1 ? x - 2 : 0)], l = D[(y < hh - 2 ? y + 2 : hh - 1) * w + (x < w - 2 ? x + 2 : w - 1)];
+          let a = 1 - (s + 2) / 7; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * (a > 1 ? 1 : a) * SA * m; r += (SB[0] - r) * a; gg += (SB[1] - gg) * a; b += (SB[2] - b) * a;
+          a = 1 - (l + 2) / 5; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * LA * m; r += (255 - r) * a; gg += (255 - gg) * a; b += (255 - b) * a;
+        }
+        px[c4] = r; px[c4 + 1] = gg; px[c4 + 2] = b;
+      }
+      g.putImageData(im, 0, 0);
+      raf = requestAnimationFrame(quadro);
+    };
+    quadro(t0);
+    requestAnimationFrame(() => { cv.style.opacity = '1'; });
+  });
+}
+// entrada: fn() monta a tela escondida; a gota cobre; no fim, cartões vazios um instante; depois o conteúdo
+function gotaIntro(fn) {
+  const app = gotaApp();
+  if (!gotaOn() || !app) { fn(); gotaEntrou = true; return; }
+  app.classList.add('gota-entra');
+  fn();
+  const A = gotaRets(app.children);
+  if (!A.length) { app.classList.remove('gota-entra'); gotaEntrou = true; return; }
+  const P0 = [{ x: innerWidth / 2, y: innerHeight * .4, w: 0, h: 0, r: 0 }];   // a bola nasce do nada, no centro
+  gotaCampo(P0, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: 600, pausa: 400, OUT: 1200, gap: 80 }).then(() => {
+    app.classList.add('gota-vazio');
+    app.classList.remove('gota-entra');
+    gotaEntrou = true;
+    setTimeout(() => { app.classList.remove('gota-vazio'); app.classList.add('gota-fim'); setTimeout(() => app.classList.remove('gota-fim'), 400); }, 320);
+  });
+}
+// troca de aba: versão curta, só fundir e separar
+async function gota(fn, rapido = false) {
+  const app = gotaApp();
+  if (gotaAtiva || !gotaOn() || gotaSegura || !app || !gotaEntrou) return fn();
+  const A = gotaRets(app.children);
+  if (!A.length) return fn();
+  gotaAtiva = true;
+  app.classList.add('gota-on');
+  fn();
+  await gotaCampo(A, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: rapido ? 180 : 260, pausa: 0, OUT: rapido ? 240 : 300, gap: 25 });
+  app.classList.remove('gota-on');
+  app.classList.add('gota-fim');
+  setTimeout(() => app.classList.remove('gota-fim'), 400);
+  gotaAtiva = false;
 }
