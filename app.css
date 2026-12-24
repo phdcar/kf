@@ -591,8 +591,6 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 /* segurar no iPhone: sem isto o toque longo seleciona o texto e cancela o gesto (Carlos, 23/12) */
 .pac-wrap{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .pac-n{touch-action:none}
-/* enquanto alguém segura qualquer botão, nenhum texto da página pode ser selecionado */
-:root:has(.segurando,.solte) body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .pac-pop>p{margin:0 4px 2px;font:600 13px Inter,sans-serif;letter-spacing:.02em;color:var(--soft)}
 .pac-pop>small{margin:4px 4px 0;font-size:13px;line-height:1.35;color:var(--soft)}
 .pac-n{position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px 0 10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--brown) 18%,transparent);background:transparent;color:var(--brown);font:600 15px Inter,sans-serif;text-align:left;cursor:pointer;transition:transform .18s cubic-bezier(.3,.7,.2,1)}
@@ -985,12 +983,17 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 @media (prefers-reduced-motion:reduce){.copy.segurar,.pacb-c{transition:none}}
 
 /* "Abrir no Kommo" (v70): segurar; ao completar, "Solte para abrir"; o link de reserva aparece se o navegador bloquear */
-.hold{position:relative;overflow:hidden;isolation:isolate;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:transform .15s}
+.hold{justify-content:center;text-align:center;position:relative;overflow:hidden;isolation:isolate;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:transform .15s}
 .hold .seg-f{position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--lil) 22%,transparent);transform:scaleX(0);transform-origin:left center;pointer-events:none}
 .hold.segurando{transform:scale(.98)}
 .hold.solte .seg-f{background:color-mix(in srgb,var(--lil) 34%,transparent)}
 .hold:focus-visible{outline:2px solid var(--lil);outline-offset:3px}
-.seg-link{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;margin-top:6px;border-radius:12px;background:var(--lilbg);color:var(--lil);font:600 14px Inter,sans-serif;text-decoration:none}
+/* reserva: ocupa o lugar do botão, com a mesma forma dele */
+.seg-link{display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--elev),0 0 0 4px var(--lil)}
+.seg-link:not(.link){text-decoration:none}
+.link.hold{border-radius:10px;padding-inline:8px;margin-inline:-8px}
+.link.hold.segurando,.link.hold.solte,.link.seg-link{color:var(--ink);text-decoration-color:transparent;border-bottom-color:transparent}
+.hold[hidden]{display:none}
 
 /* Ícones de tipo da paciente (22/12): traço da página, cor do texto, claro e escuro */
 .tipo-ic{display:inline-flex;align-items:center;vertical-align:-0.2em;margin-right:4px;color:inherit;font-size:1em}
@@ -1108,3 +1111,16 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 @keyframes arv-desce{from{opacity:0;transform:translate(-10px,-14px)}}
 @media (prefers-reduced-motion:reduce){.agora.entra{animation:none}.arv-ac,.arv-l button,.arv-b svg,.arv-as-b svg{transition:none}}
 @media (max-width:359px){.arv-e{--r:9px}.arv-topo h2{font-size:18px}.arv-b{gap:0 12px}.arv-b button{font-size:13px;gap:5px}.arv-d.agora{padding:12px 11px 8px}}
+
+/* cores de segurar (Carlos, 23/12): três momentos que se distinguem de relance. Parado: a cor do botão. Segurando: o verde
+   avança. "Solte para abrir": o botão inteiro verde forte, com anel. Botão claro enche de verde-claro para o texto não sumir */
+:root{--seg:light-dark(#8fdcae,#157a41);--seg-tx:light-dark(#17171a,#ffffff);--ok:light-dark(#157a41,#3ddc84);--ok-tx:light-dark(#ffffff,#17171a)}
+.copy{--seg:light-dark(#157a41,#5fe39b);--seg-tx:light-dark(#ffffff,#17171a)}
+:root body :is(.hold,.segurar,.pac-n,.pacb-c) .seg-f{background:var(--seg)}
+:root body :is(.hold,.segurar,.pac-n,.pacb-c).segurando{color:var(--seg-tx)}
+:root body .hold.solte{color:var(--ok-tx);box-shadow:0 0 0 2px var(--elev),0 0 0 5px color-mix(in srgb,var(--ok) 55%,transparent)}
+:root body .hold.solte .seg-f{background:var(--ok)}
+/* o texto parado do botão cheio: branco no claro, escuro no escuro (antes, "Não concordo" ficava lilás sobre lilás) */
+:root body .copy:is(.hold,.segurar):not(.segurando,.solte){color:light-dark(#ffffff,#17171a)}
+/* o texto troca no meio do gesto; se ele for o alvo, o Safari do computador perde o clique que abre o Kommo */
+.hold>*{pointer-events:none}
