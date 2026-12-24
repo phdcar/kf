@@ -1254,6 +1254,9 @@ html[data-estilo=relevo] .q>h3 strong,html[data-estilo=relevo] .q .cont,html[dat
 html[data-estilo=relevo] .q>h3 strong:has(small),html[data-estilo=relevo] .emalerta .cont:has(small){display:inline-flex;align-items:center;justify-content:center;padding:0 9px}
 html[data-estilo=relevo] .qn:has(small){display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;width:auto;min-width:34px;padding:0 9px;gap:0}
 html[data-estilo=relevo] #iaq,html[data-estilo=relevo] #iaq:focus{box-shadow:var(--r-sunk);outline:none;border-color:transparent}
+html[data-estilo=relevo] .hero.feito{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .hero.feito .hero-k{color:var(--grn)}
+html[data-estilo=relevo] .hero.feito h3::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--grn);margin-right:8px;vertical-align:middle}
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{box-shadow:var(--r-sunk-s);background:var(--bg);color:var(--lil);border-color:transparent}
 html[data-estilo=relevo] .ia-go{box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .gch{background:var(--bg);box-shadow:var(--r-lift)}
