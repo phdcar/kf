@@ -1305,7 +1305,7 @@ html[data-estilo=relevo] .hero-m{display:block;padding:14px 16px;min-height:56px
 /* caixas afundadas de texto: respiro e altura do texto, com folga também para mensagens longas */
 html[data-estilo=relevo] :is(.hero-m,.msg,.ia-r .msg){padding:14px 18px!important;min-height:56px;height:auto;display:block;overflow:visible;line-height:1.5!important;box-shadow:var(--r-sunk)!important}
 /* em camadas, como no vídeo: o botão salta de dentro de uma calha afundada, em par de luz e sombra colado à forma (sem sombra solta) */
-html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)),html[data-estilo=relevo] div:has(> .ghost),html[data-estilo=relevo] div:has(> .mini){box-shadow:var(--r-sunk);border-radius:20px;padding:6px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.grupo),html[data-estilo=relevo] div:has(> .ghost),html[data-estilo=relevo] div:has(> .mini){box-shadow:var(--r-sunk);border-radius:20px;padding:6px}
 html[data-estilo=relevo] .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *){box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *):active{box-shadow:var(--r-sunk-s)}
 /* referência do Ata Viva (Pendências, Gravações): raios generosos, pílulas inteiras, peças com espaço entre si */
@@ -1316,7 +1316,7 @@ html[data-estilo=relevo] :is(.hero,.q,.pano,.pano2,.tile,.conv){margin-block:10p
 /* número num medalhão afundado, como o "7" de Pendências */
 html[data-estilo=relevo] .q>h3 strong,html[data-estilo=relevo] .q .cont,html[data-estilo=relevo] .emalerta .cont{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
 /* 1. bandeja: o botão preenche a calha, como "Gravar reunião" no Ata Viva */
-html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)){display:flex;gap:8px;align-items:center;padding:6px}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.grupo){display:flex;gap:8px;align-items:center;padding:6px}
 html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)) > .copy{flex:1;min-width:0}
 /* 2. poços de texto com cantos de 20 px */
 html[data-estilo=relevo] :is(.msg,.hero-m,.ia-r .msg){border-radius:20px}
@@ -1344,7 +1344,7 @@ html[data-estilo=relevo] .bandeja>.copy{flex:1 1 auto;min-width:max-content}
 html[data-estilo=relevo] .bandeja>.copy:not(.hold):not(.segurar){box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .bandeja>.ghost{box-shadow:var(--r-lift-s);border-radius:999px}
 html[data-estilo=relevo] .hero-a>.link{display:block;margin-top:4px}
-html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.bandeja){box-shadow:none;padding:0;display:block}
+html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.bandeja):not(.grupo){box-shadow:none;padding:0;display:block}
 html[data-estilo=relevo] .qn,html[data-estilo=relevo] .q>h3>strong:first-child{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
 /* ficha, respostas geradas (24/12): base na cor do fundo; as abas num leito afundado, com a escolhida saltada e o roxo só no texto */
 html[data-estilo=relevo] .gch{background:var(--bg);box-shadow:var(--r-lift)}
@@ -1434,3 +1434,8 @@ html[data-estilo=relevo] :is(.pano,.pano2,.carta,.mapa-v,.emalerta,.conv,.aviso,
 html[data-estilo=relevo] .chip{border-radius:999px;padding:8px 12px}
 html[data-estilo=relevo]{--r-up:-16px -16px 30px light-dark(rgb(255 255 255/1),rgb(255 255 255/.16))}
 html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){background:light-dark(linear-gradient(145deg,#E7ECE9,#CDD4D0),linear-gradient(145deg,#353D40,#1E2427))}
+
+/* Relevo, 7ª rodada (24/12), correção: o grupo com botão não vira bolha em pílula nem perde o rótulo */
+html[data-estilo=relevo] .folha div.grupo.grupo.grupo{border-radius:22px;flex-wrap:nowrap;display:block;gap:0;height:auto;min-height:0}
+html[data-estilo=relevo] .folha div.grupo.grupo.grupo>h3{color:var(--soft);opacity:1}
+html[data-estilo=relevo] .folha div.grupo.grupo.grupo>.copy{flex:none;display:inline-flex;align-items:center;min-width:0;width:auto;max-width:100%;min-height:46px;padding:0 20px;margin:0 0 10px;overflow:visible;flex-wrap:nowrap;row-gap:0}
