@@ -1410,3 +1410,8 @@ html[data-estilo=relevo] .pring{border-radius:50%;box-shadow:var(--r-sunk)}
 html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){box-shadow:inset 3px 3px 0 light-dark(rgb(255 255 255/.95),rgb(255 255 255/.08)),inset -3px -3px 0 light-dark(rgb(120 135 128/.22),rgb(0 0 0/.3)),0 9px 0 light-dark(rgb(150 164 157/.45),rgb(10 12 13/.9)),var(--r-lift)}
 html[data-estilo=relevo] .abas button[aria-selected=true],html[data-estilo=relevo] .hero-a .bandeja .copy,html[data-estilo=relevo] .hero-a .bandeja .ghost{box-shadow:inset 2px 2px 0 light-dark(rgb(255 255 255/.95),rgb(255 255 255/.08)),0 5px 0 light-dark(rgb(150 164 157/.45),rgb(10 12 13/.9)),var(--r-lift-s)}
 html[data-estilo=relevo]{--bg:light-dark(#D3DBD6,#282E30)}
+
+/* Relevo, 5ª rodada (24/12): chanfro em camadas. Aresta de luz nítida na face, parede curta (altura), sombra larga (pouso). */
+html[data-estilo=relevo] :is(.glass,.hero,.q,.pdia,.sos-box,.radar,.emalerta){box-shadow:inset 2px 2px 1px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12)),inset -2px -2px 2px light-dark(rgb(90 105 98/.35),rgb(0 0 0/.4)),6px 6px 8px light-dark(rgb(90 105 98/.5),rgb(0 0 0/.85)),var(--r-lift)}
+html[data-estilo=relevo] .abas button[aria-selected=true],html[data-estilo=relevo] .hero-a .bandeja .copy,html[data-estilo=relevo] .hero-a .bandeja .ghost{box-shadow:inset 2px 2px 1px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12)),inset -2px -2px 2px light-dark(rgb(90 105 98/.35),rgb(0 0 0/.4)),3px 3px 5px light-dark(rgb(90 105 98/.5),rgb(0 0 0/.85)),var(--r-lift-s)}
+html[data-estilo=relevo]{--bg:light-dark(#D2DAD5,#2B3133)}
