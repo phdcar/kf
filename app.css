@@ -1258,6 +1258,8 @@ html[data-estilo=relevo] .hero.feito{background:var(--bg);box-shadow:var(--r-lif
 html[data-estilo=relevo] .hero.feito .hero-k{color:var(--grn)}
 html[data-estilo=relevo] .hero.feito h3::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--grn);margin-right:8px;vertical-align:middle}
 html[data-estilo=relevo] .mapa-btn{background:var(--bg);border:0;box-shadow:var(--r-lift-s)}
+html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{border-radius:28px 28px 0 0!important}
+html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px))!important;box-shadow:var(--r-lift)}
 html[data-estilo=relevo] .pano-k,html[data-estilo=relevo] .kommo-ch{background:var(--bg);box-shadow:var(--r-lift-s);border:0}
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{box-shadow:var(--r-sunk-s);background:var(--bg);color:var(--lil);border-color:transparent}
 html[data-estilo=relevo] .ia-go{box-shadow:var(--r-lift-s)}
