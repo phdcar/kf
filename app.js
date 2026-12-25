@@ -2276,8 +2276,8 @@ document.addEventListener('click', e => {
   const abb = e.target.closest('[data-ab]'); if (abb && iaR) { iaSel = Number(abb.dataset.ab); mostrarIA(iaR); return; }
   const pi = e.target.closest('[data-pia]');
   if (pi) { const t = (F?.pendencias?.itens || []).find(x => String(x.id) === pi.dataset.pia); if (t) abrirIA({ n: t.lead?.nome || '', x: [t.texto, t.lead?.etapa, t.atraso > 0 ? `pendente há ${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') }); return; }
-  const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; quadro = null; redesenhar(); if (vt.classList.contains('al')) document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); return; }
-  const vc = e.target.closest('[data-vista-c]'); if (vc) { const v = vc.dataset.vistaC; if (QUADRO_DE[v]) { vistaC = 'hoje'; abrirQuadro(QUADRO_DE[v]); } else { vistaC = v; quadro = null; redesenhar(); } return; }
+  const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; quadro = null; if (vt.classList.contains('al')) { redesenhar(); document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); } else gota(redesenhar, true); return; }
+  const vc = e.target.closest('[data-vista-c]'); if (vc) { const v = vc.dataset.vistaC; if (QUADRO_DE[v]) { vistaC = 'hoje'; abrirQuadro(QUADRO_DE[v]); } else { vistaC = v; quadro = null; if (vc.classList.contains('al')) redesenhar(); else gota(redesenhar, true); } return; }
   const qa = e.target.closest('[data-qa]') || (!e.target.closest('a,button,details') && e.target.closest('[data-q]'));
   if (qa) { const id = Number(qa.dataset.qid) || null; abrirQuadro(qa.dataset.qa || qa.dataset.q, id); return; }
   const hm = e.target.closest('.hero-m'); if (hm && !e.target.closest('button')) { hm.classList.toggle('toda'); return; }
