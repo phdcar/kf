@@ -862,10 +862,12 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 
 .quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 .quad>.q[data-q=esp],.quad>.q[data-q=radar],.quad>.q[data-q=equipe]{grid-column:1/-1}
-/* 25/12: a última caixa, se sobrar sozinha numa linha, ocupa a largura toda: sem coluna vazia ao lado */
-.quad>.q:last-child:nth-child(odd){grid-column:1/-1}
+/* 25/12: caixa sem par numa linha (q-solta, marcada por pareQuadros) ocupa a largura toda */
+.quad>.q.q-solta{grid-column:1/-1}
 /* 25/12: com a barra de pessoas fixa embaixo, o fim da lista fica acima dela (não some atrás) */
 body.comnav #app{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+/* 25/12: o aviso gentil fica acima da barra de pessoas, com respiro, e não cobre os nomes */
+body.comnav .pacb{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 .q{display:flex;flex-direction:column;padding:10px 10px 6px 12px;border-radius:22px;cursor:pointer;min-height:150px}
 .q-red{--glass:light-dark(rgb(255 236 236/.72),rgb(58 24 26/.62))}
 /* glow sutil por baixo do card (v49, Carlos 15/12): vermelho no Radar, azul no Para hoje */

@@ -1766,11 +1766,27 @@ function pacbVerificar() {
 }
 setInterval(pacbVerificar, 15 * 1000);
 
+// 25/12: caixa que sobra sozinha numa linha ocupa a largura toda (sem coluna vazia ao lado).
+// Caixas de largura toda (Esperando, Radar, Equipe) já vêm marcadas pelo CSS; aqui se acha a que ficou sem par.
+function pareQuadros() {
+  document.querySelectorAll('.quad').forEach(g => {
+    let meia = null;
+    for (const c of g.children) {
+      c.classList.remove('q-solta');
+      if (getComputedStyle(c).display === 'none') continue;
+      const cheia = c.matches('[data-q=esp],[data-q=radar],[data-q=equipe]');
+      if (cheia) { if (meia) { meia.classList.add('q-solta'); meia = null; } }
+      else if (meia) meia = null; else meia = c;
+    }
+    if (meia) meia.classList.add('q-solta');
+  });
+}
 function render() {
   if (adiaRedesenho()) return;
   const p = pessoa(aba);
   if (!p) return;
   $('app').innerHTML = ehDono(p) ? telaCarlos(p) : telaEquipe(p);
+  pareQuadros();
   $('dia').innerHTML = `${esc(dataLonga(D.data))}${souDono() ? ` <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>` : ''}`;
   tituloBase = document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {
