@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 112;
+const VERSAO = 113;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -626,11 +626,13 @@ function desenharGanchos() {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
     h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? '<span class="gch-star" aria-hidden="true"> ★</span>' : ''}</button>`).join('')}</div>
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
-      <div class="acoes"><button class="copy" data-a="gch-copiar">Copiar mensagem</button><button class="link lil" data-a="gch-outras">Outras ideias</button></div>
+      <div class="acoes"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.esp?.lead || null, gch.n))}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a><button class="link lil" data-a="gch-outras">Outras ideias</button></div>
       <p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA não lê as mensagens recebidas; lê a hora, a etapa no Kommo e as notas "Falado:" da ficha. Para uma resposta sob medida, cole a mensagem em Perguntar à IA.' : ''}</p>`;
   } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que já foi dito.`}</p><div class="acoes"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div>`;
   if (gch.esp && gch.esp.id) h += `<div class="acoes"><button type="button" class="segurar" id="gchja" aria-label="Falado: já conversamos com a pessoa"><span class="seg-f" aria-hidden="true"></span><span class="seg-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span class="seg-n">Falado</span></span></button></div>`;
   el.innerHTML = h;
+  // 25/12: com resposta pronta, o "Abrir no Kommo" da ficha some: a resposta já traz o botão de copiar e abrir
+  const hk = document.querySelector('#hist .hist-a .kommo-abrir'); if (hk) hk.hidden = !!(gch && ab.length);
   ligarSegurar($('gchja'), marcarJaConversamos);
 }
 // Segurar para confirmar (Carlos, 22/12): o que não tem volta (Falado, transferir, não concordar, abrir a ficha pelo banner)
@@ -2220,7 +2222,7 @@ function ditar(btn) {
 // ---------- cliques ----------
 document.addEventListener('click', e => {
   const ko = e.target.closest('a.kommo-abrir[data-cop]');
-  if (ko) { const alvo = ko.closest('.task, .hero')?.querySelector('.msg, .hero-m'); if (alvo) copiar(ko, alvo); return; }
+  if (ko) { const alvo = ko.closest('.task, .hero, .gch')?.querySelector('.msg, .hero-m, #gchmsg'); if (alvo) copiar(ko, alvo); return; }
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (a === 'pac-abrir') { pacAberto = !pacAberto; renderHistT(); return; }
   if (a === 'mapa-abrir') { mapaAberto = true; pedirMapa(false); return; }
