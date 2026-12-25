@@ -833,7 +833,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .topo h1{flex:1}
 .ia-mini{flex:none;margin-top:20px;height:40px;padding:0 14px 0 11px;border-radius:20px;display:inline-flex;align-items:center;gap:6px;color:var(--brown);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 .ia-mini svg{width:18px;height:18px;fill:currentColor}
-.link.ia-t{color:var(--brown)}
+[data-a="ia-t"],.link.ia-t{color:var(--brown)}
 .topo+.abas,.ver+.abas{margin-top:14px}
 
 .pdia{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;margin:12px 0 0;padding:12px 14px;border-radius:22px}
@@ -1464,3 +1464,6 @@ html[data-estilo=relevo] #panorama .pz a,html[data-estilo=relevo] #panorama .pz 
 /* Relevo, 9ª rodada (24/12): texto do Radar inteiro; aro de foco discreto para teclado nos seletores */
 html[data-estilo=relevo] .q li .n{-webkit-line-clamp:4}
 html[data-estilo=relevo] .seg button:focus-visible{outline:2px solid color-mix(in srgb,var(--brown) 45%,transparent);outline-offset:2px}
+
+/* 25/12: selo vazio (sem hora do Kommo) não aparece como bolinha */
+html body .cont:empty{display:none!important}
