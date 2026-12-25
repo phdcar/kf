@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 109;
+const VERSAO = 110;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -391,10 +391,17 @@ const kommoCache = new Map();
 const nomeKommo = nome => nome.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+\p{L}\.$/u, '').trim();
 // só com o nome: o lead é procurado enquanto a pessoa segura. Ao soltar, abre o lead achado ou, se ainda não veio, a busca do Kommo
 const urlKommo = nome => kommoCache.get(nomeKommo(nome)) || `${KOMMO_URL}/leads/list/?term=${encodeURIComponent(nomeKommo(nome))}`;
+const kommoPend = new Set();
 function procurarKommo(nome) {
-  const q = nomeKommo(nome); if (kommoCache.has(q)) return;
-  funcao({ acao: 'kommo', q }).then(j => { if (j?.url) kommoCache.set(q, j.url); }).catch(() => {});
+  const q = nomeKommo(nome); if (kommoCache.has(q) || kommoPend.has(q)) return;
+  kommoPend.add(q);
+  funcao({ acao: 'kommo', q }).then(j => { if (j?.url) kommoCache.set(q, j.url); }).catch(() => {}).finally(() => kommoPend.delete(q));
 }
+// "Abrir no Kommo" (25/12, Carlos escolheu): um toque. É um link de verdade, em aba nova; o endereço já sai pronto no desenho
+const hrefKommo = (lead, nome) => {
+  if (lead) return `${KOMMO_URL}/leads/detail/${encodeURIComponent(lead)}`;
+  procurarKommo(nome); return urlKommo(nome);
+};
 
 // ---------- histórico por paciente (item 4): o que foi feito, adiado, desfeito e mudado, por quem e por quê ----------
 let histCtl = 0, histAtual = null;
@@ -472,7 +479,7 @@ function abrirHist(lead, n, auto, esp) {
   $('hh').innerHTML = `${esc(n || 'Histórico')}${iconesTipo(esp?.tp || null)}`;  // 23/12: ícones de tipo também no cabeçalho da ficha
   const espL = esp ? (() => { const m = minDesde(esp), j = esp.situacao?.janela; const txtJ = j ? (j.aberta ? `Restam ${fmtRestam(j.restaMin)} para responder` : 'Janela de 24 h fechada · use o modelo') : ''; return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>${j ? `<p class="jan-l ${j.aberta ? (j.restaMin <= 120 ? 'jan-urg' : 'jan-a') : 'jan-f'}">${txtJ}</p>` : ''}`; })() : '';
   // Transferir (Carlos, 23/12): a ficha mostra com quem está a paciente hoje e, de lá, leva à troca de lista
-  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div id="histT"></div><div id="arvac"></div><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead ? `<button type="button" class="copy hold" data-abrir="${esc(k)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ehPaciente(n) ? `<button type="button" class="copy hold" data-kommo="${esc(n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
+  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div id="histT"></div><div id="arvac"></div><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead || ehPaciente(n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(lead, n))}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   ligarSegurarTodos();
   renderHistT(); renderAcesso();
   $('veu').hidden = false; $('hist').hidden = false;
@@ -671,59 +678,6 @@ function ligarSegurarTodos() {
     if (!b._lig) b.addEventListener('click', e => e.preventDefault());
     ligarSegurar(b, () => { b.disabled = false; b.form?.requestSubmit(b); });
   });
-  document.querySelectorAll('button.hold[data-abrir]').forEach(b => ligarAbrir(b, () => b.dataset.abrir));
-  document.querySelectorAll('button.hold[data-kommo]').forEach(b => ligarAbrir(b, () => urlKommo(b.dataset.kommo), () => procurarKommo(b.dataset.kommo)));
-}
-// "Abrir no Kommo" (Carlos, 22/12): segurar 1,6 s; ao completar mostra "Solte para abrir". A abertura acontece no soltar
-// o dedo (gesto da pessoa, o iPhone deixa). Soltar antes cancela.
-// Refeito em 23/12: depois de completar, escorregar o dedo virava rolagem e perdia a abertura. Agora, passado o começo do
-// toque, o dedo não rola mais a página, e depois de completar nada se perde: se a janela não abrir, o botão vira um link.
-let reserva = null;  // { k, url, ate }: link no lugar do botão, mantido quando a tela se redesenha
-function ligarAbrir(b, url, prepara) {
-  if (!b || b._lig) return; b._lig = true;
-  const f = b.querySelector('.seg-f'), n = b.querySelector('.seg-n'), rot = n.textContent, k = b.dataset.abrir || b.dataset.kommo;
-  const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let t = null, pronto = false, x0 = 0, y0 = 0, t0 = 0;
-  const limpa = () => { clearTimeout(t); t = null; pronto = false; b.classList.remove('segurando', 'solte'); f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; n.textContent = rot; };
-  const dica = () => { n.textContent = 'Segure'; clearTimeout(b._dica); b._dica = setTimeout(() => { n.textContent = rot; }, 1300); };
-  const poeLink = () => {
-    if (!b.isConnected || b.hidden) return;
-    const a = document.createElement('a');
-    a.className = `${b.className} seg-link`; a.href = reserva.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Toque para abrir'; a.style.minWidth = b.style.minWidth;
-    b.hidden = true; b.after(a);
-    setTimeout(() => { a.remove(); b.hidden = false; }, Math.max(0, reserva.ate - Date.now()));
-  };
-  const guarda = () => { reserva = { k, url: url(), ate: Date.now() + 20e3 }; document.querySelectorAll('button.hold').forEach(x => { if ((x.dataset.abrir || x.dataset.kommo) === k) x._link?.(); }); };
-  b._link = poeLink;
-  const comeca = (x, y) => {
-    if (t || pronto) return;
-    x0 = x; y0 = y; t0 = Date.now(); b.style.minWidth = `${b.offsetWidth}px`; b.classList.add('segurando'); prepara?.();  // a largura não muda com o texto
-    f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; void f.offsetWidth;
-    f.style.transition = pausa ? 'none' : `transform ${SEGURAR_MS}ms linear`; f.style.transform = 'scaleX(1)';
-    t = setTimeout(() => { t = null; pronto = true; b.classList.remove('segurando'); b.classList.add('solte'); n.textContent = 'Solte para abrir'; }, SEGURAR_MS);
-  };
-  const solta = () => {
-    if (!pronto) { if (t) { limpa(); dica(); } return; }
-    irPara(url()); limpa();
-    if (noIOS()) return;  // sem janela nova, não há o que bloquear
-    // se a pessoa continua aqui, a abertura não aconteceu: deixa o link
-    let saiu = false; const sai = () => { saiu = true; };
-    document.addEventListener('visibilitychange', sai, { once: true }); addEventListener('blur', sai, { once: true }); addEventListener('pagehide', sai, { once: true });
-    setTimeout(() => { document.removeEventListener('visibilitychange', sai); removeEventListener('blur', sai); removeEventListener('pagehide', sai); if (!saiu && document.visibilityState === 'visible') guarda(); }, 2500);
-  };
-  b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; comeca(e.clientX, e.clientY); });
-  b.addEventListener('pointermove', e => { if (t && longe(e, x0, y0, t0)) limpa(); });
-  b.addEventListener('touchmove', e => { if (e.cancelable && (pronto || (t && Date.now() - t0 >= ROLA_MS))) e.preventDefault(); }, { passive: false });
-  // com o mouse, só o clique (que vem logo depois de soltar) vale como gesto da pessoa para abrir outra aba
-  b.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && pronto) return; solta(); });
-  b.addEventListener('click', () => { if (pronto) solta(); });
-  b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') limpa(); });
-  b.addEventListener('pointercancel', () => { const vale = pronto; limpa(); if (vale) guarda(); });
-  b.addEventListener('contextmenu', e => e.preventDefault());
-  b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); comeca(0, 0); } });
-  b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); solta(); } });
-  b.addEventListener('blur', () => { if (!pronto) limpa(); });
-  if (reserva && reserva.k === k && reserva.ate > Date.now()) poeLink();
 }
 // enquanto alguém segura um botão, a tela não se redesenha: trocar o botão no meio perderia o gesto. Redesenha ao soltar
 let esperaSoltar = null;
@@ -813,7 +767,7 @@ function formMudar(t) {
 }
 function formDesfazer(t, p) {
   const ok = desPorque.trim().length >= 5;
-  return `<form class="mudarf desfazerf"><label for="desp">Por que desfazer? (obrigatório)</label><div class="campo"><input id="desp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Ex.: marquei a paciente errada" value="${esc(desPorque)}">${MIC('desp')}</div><div class="rapidos">${MOTIVOS_DES.map(m => `<button type="button" class="mq${desPorque === m ? ' on' : ''}" data-dmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><p class="nota-f">Volta para aberta${p.id !== D.eu.id ? ` na lista da ${esc(p.nome)}` : ''}. Fica registrado quem desfez, a hora e o porquê; a marcação de ${hora(t.raw.marcado_em)} continua no histórico.</p><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Desfazer</button><button class="link" type="button" data-a="desfazer-cancelar">Cancelar</button></div></form>`;
+  return `<form class="mudarf desfazerf"><label for="desp">Por que desfazer? (obrigatório)</label><div class="campo"><input id="desp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Ex.: marquei a paciente errada" value="${esc(desPorque)}">${MIC('desp')}</div><div class="rapidos">${MOTIVOS_DES.map(m => `<button type="button" class="mq${desPorque === m ? ' on' : ''}" data-dmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><p class="nota-f">Volta para aberta${p.id !== D.eu.id ? ` na lista da ${esc(p.nome)}` : ''}. Fica registrado quem desfez, a hora e o porquê; a marcação de ${hora(t.raw.marcado_em)} continua no histórico.</p><div class="acoes"><button class="copy segurar" data-seg="sub" type="submit"${ok ? '' : ' disabled'}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Desfazer</span></button><button class="link" type="button" data-a="desfazer-cancelar">Cancelar</button></div></form>`;
 }
 async function desfazerItem(id) {
   const [t, p] = acharV(id); const raw = p?.tarefas.find(x => x.id === id);
@@ -990,9 +944,11 @@ function tarefa(t, c, p) {
   // item 3 (10/12): Copiar mensagem, Abrir no Kommo e Feito ficam sempre à vista, fora do cartão aberto
   const qa = [];
   if (!feita) {
-    if (t.m) qa.push('<button class="q-copy" data-a="copiar">Copiar mensagem</button>');
-    if (t.lead) qa.push(`<button type="button" class="hold kq" data-abrir="${KOMMO_URL}/leads/detail/${encodeURIComponent(t.lead)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>`);
-    else if (ehPaciente(t.n)) qa.push(`<button type="button" class="hold kq" data-kommo="${esc(t.n)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>`);
+    // 25/12 (Carlos): com conversa no Kommo, um toque copia a mensagem e abre a conversa
+    if (t.lead || ehPaciente(t.n)) {
+      const href = esc(hrefKommo(t.lead, t.n));
+      qa.push(t.m ? `<a class="q-copy kommo-abrir" href="${href}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a>` : `<a class="kommo-abrir" href="${href}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
+    } else if (t.m) qa.push('<button class="q-copy" data-a="copiar">Copiar mensagem</button>');
     if (marca) qa.push('<button class="q-feito" data-a="marcar">Feito</button>');
     // transferir paciente fica à vista no cartão, junto de Feito (Carlos, 10/12: "não vejo esse botão")
     // 11/12 (Carlos: "estão gigantes"): discreto, no canto direito da linha; ícone de troca e só o nome de quem recebe.
@@ -1003,7 +959,7 @@ function tarefa(t, c, p) {
     }
   }
   const bts = [];
-  if (marca && !feita) bts.push('<button class="link lil" data-a="ia-t">Perguntar à IA</button>');
+  if (marca && !feita) bts.push('<button class="link ia-t" data-a="ia-t">Perguntar à IA</button>');
   if (marca && !feita && !adiada) bts.push('<button class="link" data-a="adiar">Adiar</button>');
   if (marca && !feita && (!t.atraso || t.m)) bts.push('<button class="link" data-a="mudar">Mudar</button>');
   if (marca && adiada) bts.push('<button class="link" data-a="hoje">Voltar para hoje</button>');
@@ -1139,7 +1095,7 @@ function proxima(p) {
 }
 function heroi(p) {
   const cf = CONFIRMA.includes(p.id) && !atrasadas(p).length ? aConfirmar() : [];
-  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja"><button class="copy" data-a="copiar-hero">Copiar mensagem</button>${ehPaciente(a.p) ? `<button type="button" class="ghost hold" data-kommo="${esc(a.p)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
+  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja">${ehPaciente(a.p) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(null, a.p))}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a>` : `<button class="copy" data-a="copiar-hero">Copiar mensagem</button>`}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
   const pr = proxima(p);
   // plano feito, mas o Kommo mostra paciente esperando resposta: o dia não acabou (Carlos, 10/12)
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
@@ -1339,7 +1295,7 @@ const msgConfirma = a => `Oi, ${nome1(a.p)}! Passando para confirmar ${/consulta
 function blocoConfirmar(p) {
   if (!CONFIRMA.includes(p.id)) return '';
   const it = aConfirmar(); if (!it.length) return '';
-  return `<section class="fim vivo conf" id="g-confirmar"><div class="fim-h"><h2><span class="nv"><i class="pulso"></i>Confirmar consulta</span></h2><span class="pill">${it.length}</span></div><p>Marcadas para as próximas 24 horas e ainda sem confirmação no Faccia. Saem daqui quando forem confirmadas lá.</p>${it.map(a => `<div class="task open"><div class="row"><span class="ck vazio"></span><div><div class="nm"><span class="dot d-red"></span>${nomeK(a.p)}<span class="prazo">${esc(quandoAg(a))}</span></div><div class="ctx">${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</div></div></div><div class="body"><div class="msg" data-txt>${esc(msgConfirma(a))}</div><div class="acoes"><button class="copy" data-copia>Copiar</button>${ehPaciente(a.p) ? `<button type="button" class="link hold" data-kommo="${esc(a.p)}"><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Abrir no Kommo</span></button>` : ''}</div></div></div>`).join('')}</section>`;
+  return `<section class="fim vivo conf" id="g-confirmar"><div class="fim-h"><h2><span class="nv"><i class="pulso"></i>Confirmar consulta</span></h2><span class="pill">${it.length}</span></div><p>Marcadas para as próximas 24 horas e ainda sem confirmação no Faccia. Saem daqui quando forem confirmadas lá.</p>${it.map(a => `<div class="task open"><div class="row"><span class="ck vazio"></span><div><div class="nm"><span class="dot d-red"></span>${nomeK(a.p)}<span class="prazo">${esc(quandoAg(a))}</span></div><div class="ctx">${esc(a.tipo)}${a.pg ? ' · ' + esc(a.pg) : ''}</div></div></div><div class="body"><div class="msg" data-txt>${esc(msgConfirma(a))}</div><div class="acoes"><button class="copy" data-copia>Copiar</button>${ehPaciente(a.p) ? `<a class="link kommo-abrir" href="${esc(hrefKommo(null, a.p))}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ''}</div></div></div>`).join('')}</section>`;
 }
 
 function listaDoDia(p) {
@@ -2263,6 +2219,8 @@ function ditar(btn) {
 
 // ---------- cliques ----------
 document.addEventListener('click', e => {
+  const ko = e.target.closest('a.kommo-abrir[data-cop]');
+  if (ko) { const alvo = ko.closest('.task, .hero')?.querySelector('.msg, .hero-m'); if (alvo) copiar(ko, alvo); return; }
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (a === 'pac-abrir') { pacAberto = !pacAberto; renderHistT(); return; }
   if (a === 'mapa-abrir') { mapaAberto = true; pedirMapa(false); return; }
@@ -2296,7 +2254,6 @@ document.addEventListener('click', e => {
   const gb = e.target.closest('[data-gab]'); if (gb && gch) { gch.sel = Number(gb.dataset.gab); desenharGanchos(); return; }
   if (a === 'copiar-nome') { const b = e.target.closest('button'); Promise.resolve().then(() => navigator.clipboard.writeText(b.dataset.nome)).then(() => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar nome'; }, 1600); }).catch(() => {}); return; }
   if (a === 'hist-ia') { const h = histAtual; fecharHist(); if (h) setTimeout(() => abrirIA({ n: h.n, x: '' }), 260); return; }
-  const kk = e.target.closest('[data-kommo]'); if (kk) { e.preventDefault(); return; }
   if (e.target.closest('a.nk')) return;
   const mb = e.target.closest('[data-mic]'); if (mb) { e.preventDefault(); ditar(mb); return; }
   if (e.target.closest('#tdes')) { const f = desfazer; desfazer = null; $('toast').classList.remove('on'); f?.(); return; }
