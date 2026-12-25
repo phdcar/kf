@@ -1183,9 +1183,15 @@ html[data-estilo=relevo] .abas button{transition:background-color .45s cubic-bez
 /* gota do Relevo (app.js, gota()): o conteúdo fica invisível enquanto a massa funde e se divide; depois aparece */
 html[data-estilo=relevo] #app.gota-on{pointer-events:none}
 html[data-estilo=relevo] #app.gota-on > *{opacity:0}
-html[data-estilo=relevo] #app.gota-fim > *{animation:gota-aparece .35s ease both}
-@keyframes gota-aparece{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion: reduce){html[data-estilo=relevo] #app.gota-on > *,html[data-estilo=relevo] #app.gota-fim > *{animation:none;opacity:1}}
+html[data-estilo=relevo] #app.gota-fim > * > *,html[data-estilo=relevo] #app.gota-fim > :not(:has(> *)){animation:gota-aparece .5s cubic-bezier(.3,.7,.3,1) both}
+@keyframes gota-aparece{from{opacity:0;filter:blur(9px)}to{opacity:1;filter:blur(0)}}
+@media (prefers-reduced-motion: reduce){html[data-estilo=relevo] #app.gota-on > *,html[data-estilo=relevo] #app.gota-fim *{animation:none!important;opacity:1}}
+/* enchimento líquido (estudo de foco, 25/12): a frente do preenchimento de segurar é uma onda que corre, como na pílula do estudo.
+   A peça passa 16px da borda direita, para a onda sair de cena quando enche; o tempo e o toque continuam só no app.js. */
+html[data-estilo=relevo] :is(.hold,.segurar,.pac-n,.pacb-c) .seg-f{right:-16px;-webkit-mask:linear-gradient(#000,#000) left/calc(100% - 15px) 100% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='28' viewBox='0 0 16 28'%3E%3Cpath d='M0 0H8Q16 7 8 14Q0 21 8 28H0Z'/%3E%3C/svg%3E") right 0/16px 28px repeat-y;mask:linear-gradient(#000,#000) left/calc(100% - 15px) 100% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='28' viewBox='0 0 16 28'%3E%3Cpath d='M0 0H8Q16 7 8 14Q0 21 8 28H0Z'/%3E%3C/svg%3E") right 0/16px 28px repeat-y}
+html[data-estilo=relevo] :is(.hold,.segurar,.pac-n,.pacb-c).segurando .seg-f{animation:seg-onda .5s linear infinite}
+@keyframes seg-onda{to{-webkit-mask-position:left,right 28px;mask-position:left,right 28px}}
+@media (prefers-reduced-motion: reduce){html[data-estilo=relevo] .seg-f{animation:none!important}}
 /* transições de estado (Relevo): o botão e o anel mudam com suavidade, sem pular */
 html[data-estilo=relevo] .copy:not(.hold):not(.segurar){transition:background .45s cubic-bezier(.32,.72,0,1),box-shadow .2s,transform .2s}
 html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset .6s cubic-bezier(.3,.9,.4,1)}
@@ -1202,7 +1208,8 @@ html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset 
 .mapa-t td:nth-child(n+2){font-variant-numeric:tabular-nums}
 /* entrada do Relevo (gotaIntro): conteúdo escondido enquanto a gota entra; depois cartões vazios, só o relevo, e o texto volta */
 html[data-estilo=relevo] #app.gota-entra > *{visibility:hidden}
-html[data-estilo=relevo] #app.gota-vazio *{color:transparent!important}
+html[data-estilo=relevo] #app.gota-vazio{pointer-events:none}
+html[data-estilo=relevo] #app.gota-vazio > * > *,html[data-estilo=relevo] #app.gota-vazio > :not(:has(> *)){opacity:0}
 
 /* ---------- Relevo completo (24/12, captura do iPhone do Carlos) ----------
    Todas as superfícies, não só as de algumas telas: base única, saltada com a sombra dupla; campos e trilhos afundados.

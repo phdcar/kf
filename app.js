@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 113;
+const VERSAO = 114;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2276,8 +2276,8 @@ document.addEventListener('click', e => {
   const abb = e.target.closest('[data-ab]'); if (abb && iaR) { iaSel = Number(abb.dataset.ab); mostrarIA(iaR); return; }
   const pi = e.target.closest('[data-pia]');
   if (pi) { const t = (F?.pendencias?.itens || []).find(x => String(x.id) === pi.dataset.pia); if (t) abrirIA({ n: t.lead?.nome || '', x: [t.texto, t.lead?.etapa, t.atraso > 0 ? `pendente há ${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') }); return; }
-  const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; quadro = null; redesenhar(); if (vt.classList.contains('al')) document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); return; }
-  const vc = e.target.closest('[data-vista-c]'); if (vc) { const v = vc.dataset.vistaC; if (QUADRO_DE[v]) { vistaC = 'hoje'; abrirQuadro(QUADRO_DE[v]); } else { vistaC = v; quadro = null; redesenhar(); } return; }
+  const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; quadro = null; if (vt.classList.contains('al')) { redesenhar(); document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); } else gota(redesenhar, true); return; }
+  const vc = e.target.closest('[data-vista-c]'); if (vc) { const v = vc.dataset.vistaC; if (QUADRO_DE[v]) { vistaC = 'hoje'; abrirQuadro(QUADRO_DE[v]); } else { vistaC = v; quadro = null; if (vc.classList.contains('al')) redesenhar(); else gota(redesenhar, true); } return; }
   const qa = e.target.closest('[data-qa]') || (!e.target.closest('a,button,details') && e.target.closest('[data-q]'));
   if (qa) { const id = Number(qa.dataset.qid) || null; abrirQuadro(qa.dataset.qa || qa.dataset.q, id); return; }
   const hm = e.target.closest('.hero-m'); if (hm && !e.target.closest('button')) { hm.classList.toggle('toda'); return; }
@@ -2436,10 +2436,11 @@ carregar();
 
 
 // ---------- gota do Relevo ----------
-// Técnica do Ata Viva: campo de distância num canvas de baixa resolução, cartões que se juntam numa massa mole e se
-// separam de novo. Entrada (gotaIntro) segue o vídeo do Carlos: fundo limpo, conteúdo escondido, massa, pingos, separa,
-// cartões vazios um instante e então o conteúdo. A gota não recebe toque (pointer-events:none). Troca de aba (gota):
-// versão curta, só fundir e separar.
+// Movimento do estudo "tela de foco líquida" (Carlos, 25/12): as peças sobem e se fundem numa gota no centro; a peça maior
+// encolhe por último e vira a gota grande, que balança; dois pingos sobem para a massa e um pingo pende embaixo; a gota
+// reabre na peça maior e as outras saem dela; o conteúdo volta do borrão. Campo de distância com fusão suave, pintado na
+// placa de vídeo (WebGL) com luz pela inclinação da borda; sem WebGL, o mesmo campo em grade grossa no processador.
+// A gota não recebe toque (pointer-events:none). Troca de aba (gota): versão curta, sem pausa nem pingos.
 let gotaAtiva = false, gotaSegura = false, gotaEntrou = false;
 addEventListener('pointerdown', () => { gotaSegura = true; }, true);
 addEventListener('pointerup', () => { gotaSegura = false; }, true);
@@ -2447,95 +2448,182 @@ addEventListener('pointercancel', () => { gotaSegura = false; }, true);
 const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gotaEscuro = () => { const ap = document.documentElement.dataset.aparencia; return ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches); };
 const gotaApp = () => document.getElementById('app');
-const gotaSuave = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 const gotaLimite = v => Math.max(0, Math.min(1, v));
+const gotaE = (t, a, b) => { const x = gotaLimite((t - a) / (b - a)); return x * x * (3 - 2 * x); };
 function gotaRets(els) {
   return [...els].map(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width / 2, h: r.height / 2, r: Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 24, r.height / 2, r.width / 2) }; })
     .filter(q => q.w > 8 && q.h > 8 && q.y - q.h < innerHeight && q.y + q.h > 0).slice(0, 12);
 }
-// A: formas de partida; B(): formas de chegada (medidas quando a massa começa a se separar)
-// o: { IN, pausa, OUT, pingos }
+const GOTA_N = 16;
+// a cor da massa é a do fundo do Relevo (--bg), lida da página, para a gota não mudar de tom ao entregar a tela
+function gotaCores(esc) {
+  const c = esc ? { F: [40, 46, 48], SB: [4, 6, 5], SA: .8, LA: .2, luz: 2.6 } : { F: [211, 219, 214], SB: [112, 132, 122], SA: .62, LA: 1, luz: .55 };
+  try {
+    const e = document.createElement('i'); e.style.cssText = 'position:fixed;visibility:hidden;background:var(--bg)'; document.body.append(e);
+    const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); e.remove();
+    if (m && m.length >= 3 && (m.length < 4 || +m[3] === 1)) c.F = m.slice(0, 3).map(Number);
+  } catch (e) {}
+  return c;
+}
+// pintor na placa de vídeo: devolve pinta(formas, k) ou null. formas: [x, y, meia largura, meia altura, raio] em px de tela
+function gotaGL(W, H, cor) {
+  const s = Math.min(devicePixelRatio || 1, 2), cv = document.createElement('canvas');
+  cv.width = Math.round(W * s); cv.height = Math.round(H * s);
+  let gl = null;
+  try { gl = cv.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' }); } catch (e) {}
+  if (!gl) return null;
+  const fonte = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec4 uB[${GOTA_N}]; uniform float uR[${GOTA_N}]; uniform int uN; uniform float uK, uS, uH, uSA, uLA, uLuz; uniform vec3 uF, uSB;
+float sd(vec2 p, vec4 b, float r){ vec2 q = abs(p - b.xy) - b.zw + vec2(r); return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+float campo(vec2 p){ float d = 1e4; for (int i = 0; i < ${GOTA_N}; i++){ if (i >= uN) break; float e = sd(p, uB[i], uR[i]); float h = max(uK - abs(d - e), 0.0) / uK; d = min(d, e) - h * h * uK * 0.25; } return d; }
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, uH - gl_FragCoord.y) / uS;
+  float d = campo(p), m = smoothstep(0.8, -0.8, d);
+  vec3 c = uF;
+  if (m < 1.0) {
+    float sh = smoothstep(30.0, -10.0, campo(p - vec2(14.0, 16.0)));
+    c = mix(c, uSB, sh * sh * uSA);
+    float hl = smoothstep(24.0, -8.0, campo(p + vec2(11.0, 11.0)));
+    c = mix(c, vec3(1.0), hl * hl * uLA);
+  }
+  vec3 lit = uF;
+  if (d > -24.0 && m > 0.0) {
+    vec2 g = vec2(campo(p + vec2(1.0, 0.0)) - d, campo(p + vec2(0.0, 1.0)) - d);
+    float inc = 1.0 - smoothstep(0.0, 1.0, clamp(-d / 22.0, 0.0, 1.0));
+    vec3 n = normalize(vec3(g * 1.1 * inc, 1.0)), L = normalize(vec3(-0.45, -0.55, 0.75));
+    lit = uF * (1.0 + uLuz * (dot(n, L) - L.z));
+  }
+  gl_FragColor = vec4(mix(c, lit, m), 1.0);
+}`;
+  const faz = (tipo, src) => { const o = gl.createShader(tipo); gl.shaderSource(o, src); gl.compileShader(o); return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null; };
+  const v = faz(gl.VERTEX_SHADER, 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }'), f = faz(gl.FRAGMENT_SHADER, fonte);
+  if (!v || !f) return null;
+  const pr = gl.createProgram(); gl.attachShader(pr, v); gl.attachShader(pr, f); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+  gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  const u = n => gl.getUniformLocation(pr, n);
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.uniform1f(u('uS'), s); gl.uniform1f(u('uH'), cv.height); gl.uniform1f(u('uSA'), cor.SA); gl.uniform1f(u('uLA'), cor.LA); gl.uniform1f(u('uLuz'), cor.luz);
+  gl.uniform3f(u('uF'), cor.F[0] / 255, cor.F[1] / 255, cor.F[2] / 255); gl.uniform3f(u('uSB'), cor.SB[0] / 255, cor.SB[1] / 255, cor.SB[2] / 255);
+  const uB = u('uB'), uR = u('uR'), uN = u('uN'), uK = u('uK'), fb = new Float32Array(GOTA_N * 4), fr = new Float32Array(GOTA_N);
+  let perdido = false; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); perdido = true; });
+  return { cv, pinta(L, k) {
+    if (perdido) return;
+    const n = Math.min(L.length, GOTA_N);
+    for (let i = 0; i < n; i++) { fb.set(L[i].slice(0, 4), i * 4); fr[i] = L[i][4]; }
+    gl.uniform4fv(uB, fb); gl.uniform1fv(uR, fr); gl.uniform1i(uN, n); gl.uniform1f(uK, Math.max(k, .01));
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  } };
+}
+// reserva sem WebGL: o mesmo campo em grade grossa (1/3 ou 1/4 da tela), no processador
+function gotaCPU(W, H, cor) {
+  const P = W > 900 ? 4 : 3, w = Math.ceil(W / P), hh = Math.ceil(H / P), cv = document.createElement('canvas');
+  cv.width = w; cv.height = hh;
+  const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh), { F, SB, SA, LA } = cor;
+  for (let i = 3; i < px.length; i += 4) px[i] = 255;
+  return { cv, pinta(L0, k) {
+    const L = L0.map(f => f.map(v => v / P)), km = Math.max(.01, k / P);
+    for (let y = 0, i = 0; y < hh; y++) for (let x = 0; x < w; x++, i++) {
+      let d = 1e3;
+      for (let j = 0; j < L.length; j++) {
+        const f = L[j], ax = Math.abs(x - f[0]) - f[2] + f[4], ay = Math.abs(y - f[1]) - f[3] + f[4];
+        const e = (ax > 0 && ay > 0 ? Math.sqrt(ax * ax + ay * ay) : ax > ay ? ax : ay) - f[4];
+        const dif = Math.abs(d - e);
+        if (dif < km) { const m = (km - dif) / km; d = (d < e ? d : e) - m * m * km * .25; } else if (e < d) d = e;
+      }
+      D[i] = d;
+    }
+    for (let y = 0, i = 0, c4 = 0; y < hh; y++) for (let x = 0; x < w; x++, i++, c4 += 4) {
+      const c = D[i]; let r = F[0], gg = F[1], b = F[2];
+      if (c > -.5) {
+        const m = c < .5 ? c + .5 : 1, s = D[(y > 2 ? y - 3 : 0) * w + (x > 1 ? x - 2 : 0)], l = D[(y < hh - 2 ? y + 2 : hh - 1) * w + (x < w - 2 ? x + 2 : w - 1)];
+        let a = 1 - (s + 2) / 7; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * (a > 1 ? 1 : a) * SA * m; r += (SB[0] - r) * a; gg += (SB[1] - gg) * a; b += (SB[2] - b) * a;
+        a = 1 - (l + 2) / 5; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * LA * m; r += (255 - r) * a; gg += (255 - gg) * a; b += (255 - b) * a;
+      }
+      px[c4] = r; px[c4 + 1] = gg; px[c4 + 2] = b;
+    }
+    g.putImageData(im, 0, 0);
+  } };
+}
+// A: formas de partida; B(): formas de chegada (medidas quando a gota começa a reabrir)
+// o: { IN, pausa, OUT, pingos, direto }. Resolve com a tela pronta ainda coberta; só então o canvas some.
 function gotaCampo(A, B, o) {
   return new Promise(resolve => {
-    const W = innerWidth, H = innerHeight, P = W > 900 ? 4 : 3, w = Math.ceil(W / P), hh = Math.ceil(H / P);
-    const cv = document.createElement('canvas');
-    cv.setAttribute('aria-hidden', 'true'); cv.width = w; cv.height = hh;
-    cv.style.cssText = `position:fixed;left:0;top:0;width:${w * P}px;height:${hh * P}px;z-index:30;pointer-events:none;opacity:0;transition:opacity .09s linear`;
+    const W = innerWidth, H = innerHeight, cor = gotaCores(gotaEscuro());
+    const pintor = (window.KF_TESTE && window.KF_TESTE.semGL ? null : gotaGL(W, H, cor)) || gotaCPU(W, H, cor), cv = pintor.cv;
+    cv.setAttribute('aria-hidden', 'true');
+    cv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:30;pointer-events:none;opacity:${o.direto ? 1 : 0};transition:opacity .09s linear`;
     document.body.append(cv);
-    const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh);
-    const esc = gotaEscuro();
-    const F = esc ? [26, 30, 28] : [226, 233, 229], SB = esc ? [4, 6, 5] : [112, 132, 122], SA = esc ? .72 : .62, LA = esc ? .07 : 1;
-    for (let i = 3; i < px.length; i += 4) px[i] = 255;
-    const CX = W / 2, CY = H * .4, UR = 26;
-    const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa;
-    const ordem = fs => [...fs].sort((a, b) => a.y - b.y);   // de cima para baixo: o atraso entre as formas faz os pingos
-    const t0 = performance.now();
+    const sc = Math.max(.55, Math.min(1, W / 720)), CX = W / 2, CY = H * .4, RG = 100 * sc, RP = 45 * sc, KM = 30 * sc;
+    const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa, ep = o.pausa / 900;
+    // de cima para baixo, com a peça maior na frente: é ela que vira a gota grande e reabre primeiro
+    const ordem = fs => { const l = [...fs].sort((a, b) => a.y - b.y); let m = 0; l.forEach((f, i) => { if (f.w * f.h > l[m].w * l[m].h) m = i; }); l.unshift(l.splice(m, 1)[0]); return l; };
+    const AO = ordem(A), t0 = performance.now();
     let raf = 0, Bx = null, feito = false;
-    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); cv.style.transition = 'opacity .16s linear'; cv.style.opacity = '0'; setTimeout(() => { cv.remove(); resolve(); }, 180); };
+    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); resolve(); requestAnimationFrame(() => { cv.style.transition = 'opacity .18s linear'; cv.style.opacity = '0'; setTimeout(() => cv.remove(), 220); }); };
     setTimeout(fim, 6000);
-    const AO = ordem(A), nA = AO.length, gapA = Math.min(o.gap, IN * .5 / Math.max(1, nA - 1)), durA = IN - 90 - gapA * (nA - 1);
-    const gapB = o.gap * .4, durB = OUT - 130 - 250 - gapB * 11;
     const quadro = now => {
-      const t = now - t0;
+      if (feito) return;
+      const t = now - t0, h = t - IN;
       let forms, k;
       if (t < solta) {
         forms = AO;
-        k = i => gotaSuave(gotaLimite((t - 40 - i * gapA) / durA));
+        k = i => { if (i === 0) return gotaE(t, IN * .57, IN); const d = Math.min(i, 6) * IN * .045; return gotaE(t, d, d + IN * .7); };
       } else {
         if (!Bx) { Bx = ordem(B()); if (!Bx.length) return fim(); }
         forms = Bx;
         const u = t - solta;
         if (u > OUT) return fim();
-        k = i => 1 - gotaSuave(gotaLimite((u - (i === 0 ? 0 : 250 + (i - 1) * gapB)) / durB));   // o primeiro cartão forma antes
+        k = i => { if (i === 0) return 1 - gotaE(u, 0, OUT * .4); const d = Math.min(i, 6) * OUT * .012; return 1 - gotaE(u, OUT * .22 + d, OUT * .92 + d); };
       }
+      const bal = h > 0 ? Math.sin(h / 500 * Math.PI * 2) * .1 * Math.exp(-h / 1100) * (1 - gotaE(t, solta, solta + OUT * .4)) : 0;
       const L = forms.map((f, i) => {
-        const p = k(i), q = 1 - p, rg = 40 + (t > IN && t < solta ? 3 * Math.sin(t / 130) : 0);
-        return [(f.x * q + CX * p) / P, (f.y * q + CY * p) / P, (f.w * q + rg * p) / P, (f.h * q + rg * p) / P, (f.r * q + rg * p) / P, p];
+        const p = k(i), q = 1 - p, gw = i ? RP : RG * (1 + bal), gh = i ? RP : RG * (1 - bal * .8), gy = i ? CY - 25 * sc : CY;
+        const w = f.w * q + gw * p, hh = f.h * q + gh * p;
+        return [f.x * q + CX * p, f.y * q + gy * p, w, hh, Math.min(f.r * q + Math.min(gw, gh) * p, w, hh)];
       });
-      const km = Math.max(.01, 14 * Math.min(1, L.reduce((m, f) => Math.max(m, f[5]), 0) * 3));
-      for (let y = 0, i = 0; y < hh; y++) for (let x = 0; x < w; x++, i++) {
-        let d = 1e3;
-        for (let j = 0; j < L.length; j++) {
-          const f = L[j], ax = Math.abs(x - f[0]) - f[2] + f[4], ay = Math.abs(y - f[1]) - f[3] + f[4];
-          const e = (ax > 0 && ay > 0 ? Math.sqrt(ax * ax + ay * ay) : ax > ay ? ax : ay) - f[4];
-          const dif = Math.abs(d - e);
-          if (dif < km) { const m = (km - dif) / km; d = (d < e ? d : e) - m * m * km * .25; } else if (e < d) d = e;
-        }
-        D[i] = d;
+      if (o.pingos && h > 0) {
+        // dois pingos que nascem embaixo e sobem para a massa; um pingo que pende sob a gota
+        [[-60, 170, 70, 400, 1100], [60, 182, 58, 500, 1200]].forEach(([dx, dy, s, a, b]) => {
+          a *= ep; b *= ep;
+          const g = gotaE(h, a, a + 300 * ep) - gotaE(h, b - 200 * ep, b), p = gotaE(h, a + 100 * ep, b), r = s * sc / 2 * gotaLimite(g);
+          if (r > .5) L.push([CX + dx * sc * (1 - p), CY + (dy * (1 - p) - 70 * p) * sc, r, r, r]);
+        });
+        const tl = Math.sin(gotaLimite((h - 300 * ep) / (700 * ep)) * Math.PI) * (1 - gotaE(h, 900 * ep, 1300 * ep));
+        if (tl > .02) L.push([CX, CY + 62 * sc, 26 * sc * tl, 40 * sc * tl, 26 * sc * tl]);
       }
-      for (let y = 0, i = 0, c4 = 0; y < hh; y++) for (let x = 0; x < w; x++, i++, c4 += 4) {
-        const c = D[i]; let r = F[0], gg = F[1], b = F[2];
-        if (c > -.5) {
-          const m = c < .5 ? c + .5 : 1, s = D[(y > 2 ? y - 3 : 0) * w + (x > 1 ? x - 2 : 0)], l = D[(y < hh - 2 ? y + 2 : hh - 1) * w + (x < w - 2 ? x + 2 : w - 1)];
-          let a = 1 - (s + 2) / 7; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * (a > 1 ? 1 : a) * SA * m; r += (SB[0] - r) * a; gg += (SB[1] - gg) * a; b += (SB[2] - b) * a;
-          a = 1 - (l + 2) / 5; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * LA * m; r += (255 - r) * a; gg += (255 - gg) * a; b += (255 - b) * a;
-        }
-        px[c4] = r; px[c4 + 1] = gg; px[c4 + 2] = b;
-      }
-      g.putImageData(im, 0, 0);
+      pintor.pinta(L, .5 + (KM - .5) * gotaLimite(gotaE(t, 0, IN * .3) - gotaE(t, solta + OUT * .62, solta + OUT)));
       raf = requestAnimationFrame(quadro);
     };
     quadro(t0);
-    requestAnimationFrame(() => { cv.style.opacity = '1'; });
+    if (!o.direto) requestAnimationFrame(() => { cv.style.opacity = '1'; });
   });
 }
-// entrada: fn() monta a tela escondida; a gota cobre; no fim, cartões vazios um instante; depois o conteúdo
+// o conteúdo volta do borrão, dentro das peças já no lugar
+function gotaConteudo(app, espera) {
+  app.classList.add('gota-vazio');
+  app.classList.remove('gota-entra', 'gota-on');
+  setTimeout(() => { app.classList.add('gota-fim'); app.classList.remove('gota-vazio'); setTimeout(() => app.classList.remove('gota-fim'), 560); }, espera);
+}
+// entrada: as caixas do carregamento se fundem na gota; fn() monta a tela escondida; a gota reabre nos cartões
 function gotaIntro(fn) {
   const app = gotaApp();
   if (!gotaOn() || !app) { fn(); gotaEntrou = true; return; }
+  const sk = gotaRets(app.querySelectorAll('.sk .q'));
   app.classList.add('gota-entra');
   fn();
   const A = gotaRets(app.children);
   if (!A.length) { app.classList.remove('gota-entra'); gotaEntrou = true; return; }
-  const P0 = [{ x: innerWidth / 2, y: innerHeight * .4, w: 0, h: 0, r: 0 }];   // a bola nasce do nada, no centro
-  gotaCampo(P0, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: 600, pausa: 400, OUT: 1200, gap: 80 }).then(() => {
-    app.classList.add('gota-vazio');
-    app.classList.remove('gota-entra');
-    gotaEntrou = true;
-    setTimeout(() => { app.classList.remove('gota-vazio'); app.classList.add('gota-fim'); setTimeout(() => app.classList.remove('gota-fim'), 400); }, 320);
-  });
+  const P0 = sk.length ? sk : [{ x: innerWidth / 2, y: innerHeight * .4, w: 0, h: 0, r: 0 }];   // sem as caixas, a bola nasce do nada, no centro
+  gotaCampo(P0, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: 700, pausa: 900, OUT: 800, pingos: true, direto: true }).then(() => { gotaEntrou = true; gotaConteudo(app, 240); });
 }
-// troca de aba: versão curta, só fundir e separar
+// troca de aba: versão curta, só fundir e reabrir
 async function gota(fn, rapido = false) {
   const app = gotaApp();
   if (gotaAtiva || !gotaOn() || gotaSegura || !app || !gotaEntrou) return fn();
@@ -2544,9 +2632,7 @@ async function gota(fn, rapido = false) {
   gotaAtiva = true;
   app.classList.add('gota-on');
   fn();
-  await gotaCampo(A, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: rapido ? 180 : 260, pausa: 0, OUT: rapido ? 240 : 300, gap: 25 });
-  app.classList.remove('gota-on');
-  app.classList.add('gota-fim');
-  setTimeout(() => app.classList.remove('gota-fim'), 400);
+  await gotaCampo(A, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: rapido ? 200 : 280, pausa: 0, OUT: rapido ? 280 : 340 });
+  gotaConteudo(app, 60);
   gotaAtiva = false;
 }
