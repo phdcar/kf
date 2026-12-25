@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 110;
+const VERSAO = 111;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -760,7 +760,7 @@ function formMudar(t) {
   let h = `<form class="mudarf"><label>O que mudar?</label><div class="rapidos">${campos.map(([c, l]) => `<button type="button" class="mq${mudCampo === c ? ' on' : ''}" data-mcampo="${c}">${l}</button>`).join('')}</div>`;
   if (mudCampo === 'nivel') h += `<label>Nova prioridade</label><div class="rapidos">${NIVEIS.map(([v, l]) => `<button type="button" class="mq${mudValor === v ? ' on' : ''}${t.nivel === v ? ' atual' : ''}" data-mnivel="${v}"${t.nivel === v ? ' disabled' : ''}>${l}${t.nivel === v ? ' (agora)' : ''}</button>`).join('')}</div>`;
   else h += `<label for="mudm">Nova mensagem</label><div class="campo"><textarea id="mudm" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" rows="6" maxlength="2000">${esc(mudValor)}</textarea>${MIC('mudm')}</div>`;
-  h += `<label for="mudp">Por quê? (obrigatório)</label><div class="campo"><input id="mudp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: já respondeu e pediu para falar à tarde" value="${esc(mudPorque)}">${MIC('mudp')}</div>`;
+  h += `<label for="mudp">Por quê? (obrigatório)</label><div class="campo"><input id="mudp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: falar à tarde" value="${esc(mudPorque)}">${MIC('mudp')}</div>`;
   h += regra ? `<p class="pd-aviso">${esc(regra)}: o Carlos recebe para avaliar.</p>` : `<label class="pedir"><input type="checkbox" id="mudpedir"${mudPedir ? ' checked' : ''}> Pedir para o Carlos avaliar</label>`;
   h += `<p class="nota-f">Fica registrado quem mudou, a hora e o porquê. A sugestão original continua visível.</p><div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>Salvar mudança</button><button class="link" type="button" data-a="mudar-cancelar">Cancelar</button></div></form>`;
   return h;
@@ -824,7 +824,7 @@ function formMandar(t, p) {
   let h = '<form class="mudarf mandarf">';
   h += ds.length > 1 ? `<label>Para quem?</label><div class="rapidos">${ds.map(x => `<button type="button" class="mq${para === x ? ' on' : ''}" data-mpara="${x}">${esc(QUEM[x])}</button>`).join('')}</div>` : '';
   h += `<p class="nota-f">${esc(PAPEL_EQUIPE[para] || '')}</p>`;
-  h += `<label for="mandp">Por quê? (obrigatório)</label><div class="campo"><input id="mandp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="${para === 'deise' ? 'Ex.: já é paciente, quer marcar o retorno' : 'Ex.: é lead novo, nunca veio à clínica'}" value="${esc(mandPorque)}">${MIC('mandp')}</div>`;
+  h += `<label for="mandp">Por quê? (obrigatório)</label><div class="campo"><input id="mandp" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="${para === 'deise' ? 'Ex.: já é paciente da casa' : 'Ex.: é lead novo, nunca veio'}" value="${esc(mandPorque)}">${MIC('mandp')}</div>`;
   h += `<div class="rapidos">${(MOTIVOS_MANDAR[para] || []).map(m => `<button type="button" class="mq${mandPorque === m ? ' on' : ''}" data-mandmot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
   h += `<p class="nota-f">Sai da ${p.id === D.eu.id ? 'sua lista' : 'lista da ' + esc(QUEM[p.id] || p.nome)} e aparece na da ${esc(QUEM[para])}, com o seu nome, a hora e o porquê. Fica no histórico da paciente. ${t.lead ? 'A responsável no Kommo também muda; a agenda do Faccia, não.' : 'A agenda do Faccia e o Kommo não mudam.'}</p>`;
   return h + `<div class="acoes"><button class="copy segurar" data-seg="sub" type="submit"${ok ? '' : ' disabled'}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Transferir para a ${esc(QUEM[para])}</span></button><button class="link" type="button" data-a="mandar-cancelar">Cancelar</button></div></form>`;
@@ -879,7 +879,7 @@ function itemFila(a) {
   const nao = reprovando === a.id;
   const ok = reprPorque.trim().length >= 5;
   return `<div class="av" data-aj="${a.id}"><div><span class="tp">${TIPO_FILA(a)}${a.regra && !REGRA_MODO.includes(a.regra) ? ` · ${esc(a.regra)}` : ''}</span><b>${a.lead ? nomeK(a.n || '', a.lead) : esc(a.n || '')}</b><span>${esc(a.quem)}, ${quando}${a.x ? ` · ${esc(a.x)}` : ''}</span>${corpoFila(a)}<span class="mot">Por quê: ${esc(a.porque)}</span></div>${nao
-    ? `<form class="mudarf naof"><label for="naop">Por que não? (ela vai ver no cartão)</label><div class="campo"><input id="naop" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: não mande valor por mensagem, chame para avaliação" value="${esc(reprPorque)}">${MIC('naop')}</div><div class="rapidos">${MOTIVOS_NAO.map(m => `<button type="button" class="mq${reprPorque === m ? ' on' : ''}" data-nmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy segurar" data-seg="sub" type="submit"${ok ? '' : ' disabled'}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Não concordo</span></button><button class="link" type="button" data-a="nao-cancelar">Cancelar</button></div></form>`
+    ? `<form class="mudarf naof"><label for="naop">Por que não? (ela vai ver no cartão)</label><div class="campo"><input id="naop" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Ex.: chame para avaliação" value="${esc(reprPorque)}">${MIC('naop')}</div><div class="rapidos">${MOTIVOS_NAO.map(m => `<button type="button" class="mq${reprPorque === m ? ' on' : ''}" data-nmot="${esc(m)}">${esc(m)}</button>`).join('')}</div><div class="acoes"><button class="copy segurar" data-seg="sub" type="submit"${ok ? '' : ' disabled'}><span class="seg-f" aria-hidden="true"></span><span class="seg-n">Não concordo</span></button><button class="link" type="button" data-a="nao-cancelar">Cancelar</button></div></form>`
     : `<div class="acoes"><button class="link grn" data-aval="ok">Concordo</button><button class="link" data-aval="nao">Não concordo</button></div>`}</div>`;
 }
 function filaCarlos() {
@@ -991,7 +991,7 @@ function formAdiar(t, p) {
   }
   if (modoAdiar === 'nota') h += `<label for="nota">Nota para o retorno</label><div class="campo"><textarea id="nota" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" rows="3" maxlength="500" placeholder="O que lembrar na hora de retornar">${esc(notaAdiar)}</textarea>${MIC('nota')}</div>`;
   if (modoAdiar !== 'adiar') h += `<label>Gerar pendência para o Carlos?</label><div class="rapidos"><button type="button" class="mq${pendAdiar ? ' on' : ''}" data-pend="1">Sim, para ele avaliar</button><button type="button" class="mq${!pendAdiar ? ' on' : ''}" data-pend="0">Não</button></div>`;
-  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${casa ? 'Ex.: pediu para falar depois do almoçoa 15' : 'Ex.: pediu para falar amanhã'}" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${mots.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
+  h += `<label for="mot">Por quê? (obrigatório)</label><div class="campo"><input id="mot" spellcheck="true" lang="pt-BR" autocapitalize="sentences" autocorrect="on" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${casa ? 'Ex.: falar depois do almoço' : 'Ex.: pediu para falar amanhã'}" value="${esc(motivo)}">${MIC('mot')}</div><div class="rapidos">${mots.map(m => `<button type="button" class="mq${motivo === m ? ' on' : ''}" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
   return h + `<div class="acoes"><button class="copy" type="submit"${ok ? '' : ' disabled'}>${rot}</button><button class="link" type="button" data-a="cancelar">Cancelar</button></div></form>`;
 }
 // combinadas para os próximos dias (adiadas, reagendadas e notas que ainda vão voltar)
