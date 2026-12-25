@@ -2455,7 +2455,16 @@ function gotaRets(els) {
     .filter(q => q.w > 8 && q.h > 8 && q.y - q.h < innerHeight && q.y + q.h > 0).slice(0, 12);
 }
 const GOTA_N = 16;
-const gotaCores = esc => esc ? { F: [26, 30, 28], SB: [4, 6, 5], SA: .8, LA: .2, luz: 2.6 } : { F: [226, 233, 229], SB: [112, 132, 122], SA: .62, LA: 1, luz: .55 };
+// a cor da massa é a do fundo do Relevo (--bg), lida da página, para a gota não mudar de tom ao entregar a tela
+function gotaCores(esc) {
+  const c = esc ? { F: [40, 46, 48], SB: [4, 6, 5], SA: .8, LA: .2, luz: 2.6 } : { F: [211, 219, 214], SB: [112, 132, 122], SA: .62, LA: 1, luz: .55 };
+  try {
+    const e = document.createElement('i'); e.style.cssText = 'position:fixed;visibility:hidden;background:var(--bg)'; document.body.append(e);
+    const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); e.remove();
+    if (m && m.length >= 3 && (m.length < 4 || +m[3] === 1)) c.F = m.slice(0, 3).map(Number);
+  } catch (e) {}
+  return c;
+}
 // pintor na placa de vídeo: devolve pinta(formas, k) ou null. formas: [x, y, meia largura, meia altura, raio] em px de tela
 function gotaGL(W, H, cor) {
   const s = Math.min(devicePixelRatio || 1, 2), cv = document.createElement('canvas');
