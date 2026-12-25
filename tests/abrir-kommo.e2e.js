@@ -26,6 +26,7 @@ async function pagina(b, porta, op = {}) {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
     const q = JSON.parse(r.request().postData() || '{}'); let o = {};
     if (u.includes('tarefas_abrir')) o = plano(op.eu || 'renata'); else if (q.acao === 'fontes') o = FONTES; else if (u.includes('historico')) o = [];
+    else if (q.acao === 'ia' && globalThis.KF_IA) { await new Promise(s => setTimeout(s, globalThis.KF_IA_ESPERA || 0)); o = globalThis.KF_IA; }
     else if (q.acao === 'kommo') o = { url: `${KOMMO}/leads/detail/900` };
     return r.fulfill({ status: 200, contentType: 'application/json', headers: H, body: JSON.stringify(o) }).catch(() => {});
   });
