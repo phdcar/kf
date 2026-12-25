@@ -375,14 +375,14 @@ nav a .bad.sos{color:var(--red)}
 .msg{border-radius:18px}
 .conv{border-radius:18px}
 .pz-b .msg{border-radius:18px}
-h1::after{content:'';display:block;width:36px;height:4px;border-radius:2px;background:var(--red);margin-top:10px}
+h1::after{content:'';display:block;width:36px;height:4px;border-radius:2px;background:var(--brown);margin-top:10px}
 
 /* interface limpa: uma ação em destaque, contadores grandes, uma seção por vez */
 .hero{margin:22px 0 0;padding:20px;border-radius:24px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
-.hero.urg{background:var(--redbg);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--red) 22%,transparent),0 18px 40px -22px color-mix(in srgb,var(--red) 70%,transparent)}
+.hero.urg{background:var(--card);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brown) 22%,transparent),0 18px 40px -22px color-mix(in srgb,var(--brown) 45%,transparent)}
 .hero.feito{background:var(--grnbg);box-shadow:none}
 .hero-k{display:inline-block;font:700 11.5px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
-.hero.urg .hero-k{color:var(--red)}
+.hero.urg .hero-k{color:var(--brown)}
 .hero.feito .hero-k{color:var(--grn)}
 .hero h3{margin:10px 0 2px;font:700 24px/1.15 Inter,sans-serif;letter-spacing:-.02em}
 .hero-x{margin:0;color:var(--soft);font-size:15px}
@@ -831,8 +831,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 
 .topo{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .topo h1{flex:1}
-.ia-mini{flex:none;margin-top:20px;height:40px;padding:0 14px 0 11px;border-radius:20px;display:inline-flex;align-items:center;gap:6px;color:var(--lil);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.ia-mini{flex:none;margin-top:20px;height:40px;padding:0 14px 0 11px;border-radius:20px;display:inline-flex;align-items:center;gap:6px;color:var(--brown);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 .ia-mini svg{width:18px;height:18px;fill:currentColor}
+[data-a="ia-t"],.link.ia-t{color:var(--brown)}
 .topo+.abas,.ver+.abas{margin-top:14px}
 
 .pdia{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;margin:12px 0 0;padding:12px 14px;border-radius:22px}
@@ -860,6 +861,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .pdia+.hero .hero-a{margin-top:12px}
 
 .quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.quad>.q[data-q=radar],.quad>.q[data-q=equipe]{grid-column:1/-1}
 .q{display:flex;flex-direction:column;padding:10px 10px 6px 12px;border-radius:22px;cursor:pointer;min-height:150px}
 .q-red{--glass:light-dark(rgb(255 236 236/.72),rgb(58 24 26/.62))}
 /* glow sutil por baixo do card (v49, Carlos 15/12): vermelho no Radar, azul no Para hoje */
@@ -995,6 +997,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .link.hold{border-radius:10px;padding-inline:8px;margin-inline:-8px}
 .link.hold.segurando,.link.hold.solte,.link.seg-link{color:var(--ink);text-decoration-color:transparent;border-bottom-color:transparent}
 .hold[hidden]{display:none}
+a.kommo-abrir{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 
 /* Ícones de tipo da paciente (22/12): traço da página, cor do texto, claro e escuro */
 .tipo-ic{display:inline-flex;align-items:center;vertical-align:-0.2em;margin-right:4px;color:inherit;font-size:1em}
@@ -1213,7 +1216,7 @@ html[data-estilo=relevo]{
 }
 html[data-estilo=relevo] :is(.hero,.hero.feito,.hero.urg,.sos-box,.sos-box.ok,.radar,.emalerta,.adiar,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.tile,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.folha,.gaveta,.chip,.chip.zero,.pac-t,.pac-n,.nomes span,.nomes button,.ganchos button,.mini,.ghost,.filtro,.ia-ex button,.ia-pr-l button){border-color:transparent}
 html[data-estilo=relevo] :is(.hero,.hero.feito,.tile,.tile.zero,.chip,.chip.zero,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.adiar){box-shadow:var(--r-lift)}
-html[data-estilo=relevo] .hero.urg{box-shadow:inset 4px 0 0 var(--red),var(--r-lift)}
+html[data-estilo=relevo] .hero.urg{box-shadow:inset 4px 0 0 var(--brown),var(--r-lift)}
 html[data-estilo=relevo] .sos-box{box-shadow:inset 4px 0 0 var(--red),var(--r-lift)}
 html[data-estilo=relevo] .sos-box.ok{box-shadow:inset 4px 0 0 var(--grn),var(--r-lift)}
 html[data-estilo=relevo] .radar{box-shadow:inset 4px 0 0 var(--amb),var(--r-lift)}
@@ -1449,6 +1452,8 @@ html[data-estilo=relevo] .leg-tipo .leg-i{background:var(--bg);box-shadow:var(--
 html[data-estilo=relevo] .vazio-p{background:var(--bg);box-shadow:var(--r-sunk);border-radius:18px;padding:14px 16px;margin:12px 0 0}
 html[data-estilo=relevo] .task .qa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px;margin:6px 0 4px 48px;width:calc(100% - 48px)}
 html[data-estilo=relevo] .task .qa>button{width:100%;min-width:0;margin:0;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 25/12: o botão de copiar e abrir no Kommo quebra em duas linhas na grade, sem cortar o texto */
+html[data-estilo=relevo] .task .qa>a{width:100%;min-width:0;margin:0;justify-content:center;text-align:center;white-space:normal;line-height:1.15;padding:8px 10px}
 html[data-estilo=relevo] .task .qa>.q-transf{margin-left:0;background:var(--bg);box-shadow:var(--r-lift-s);color:var(--brown);border-color:transparent}
 html[data-estilo=relevo] .seg{overflow:visible;padding:8px}
 html[data-estilo=relevo] .seg button:focus-visible{outline:none}
@@ -1459,3 +1464,6 @@ html[data-estilo=relevo] #panorama .pz a,html[data-estilo=relevo] #panorama .pz 
 /* Relevo, 9ª rodada (24/12): texto do Radar inteiro; aro de foco discreto para teclado nos seletores */
 html[data-estilo=relevo] .q li .n{-webkit-line-clamp:4}
 html[data-estilo=relevo] .seg button:focus-visible{outline:2px solid color-mix(in srgb,var(--brown) 45%,transparent);outline-offset:2px}
+
+/* 25/12: selo vazio (sem hora do Kommo) não aparece como bolinha */
+html body .cont:empty{display:none!important}
