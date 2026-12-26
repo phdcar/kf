@@ -14,7 +14,7 @@ const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const srv = http.createServer((q, r) => { const f = path.join(RAIZ, q.url.split('?')[0].replace(/^\/$/, '/index.html')); try { r.setHeader('content-type', tipos[path.extname(f)] || 'application/octet-stream'); r.end(fs.readFileSync(f)); } catch (e) { r.statusCode = 404; r.end(); } });
 
 async function pagina(b, porta, op = {}) {
-  const cx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, ...(op.iphone ? { userAgent: devices['iPhone 15'].userAgent } : {}) });
+  const cx = await b.newContext(op.computador ? { viewport: { width: 1280, height: 800 } } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, ...(op.iphone ? { userAgent: devices['iPhone 15'].userAgent } : {}) });
   const pg = await cx.newPage(), erros = []; pg.on('pageerror', e => erros.push(e.message)); pg.setDefaultTimeout(4000);
   await cx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `http://127.0.0.1:${porta}` });
   await pg.addInitScript(() => { window.KF_TESTE = { url: 'https://mock.test', key: 'x', atualizarSegundos: 3600 }; });
