@@ -1472,7 +1472,9 @@ html[data-estilo=relevo]{--r-up:-16px -16px 30px light-dark(rgb(255 255 255/1),r
 html[data-estilo=relevo] #panorama .pz{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:20px;padding:12px 14px;margin:12px 0}
 html[data-estilo=relevo] #panorama .pz a,html[data-estilo=relevo] #panorama .pz .nk,html[data-estilo=relevo] #panorama .pz .lead{text-decoration:none}
 /* Relevo, 9ª rodada (24/12): texto do Radar inteiro; aro de foco discreto para teclado nos seletores */
-html[data-estilo=relevo] .q li .n{-webkit-line-clamp:4}
+html[data-estilo=relevo] .q li .n{-webkit-line-clamp:2}
+html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:42%}
+html[data-estilo=relevo] .quad>.q[data-q=esp] li .ico{flex:none}
 html[data-estilo=relevo] .seg button:focus-visible{outline:2px solid color-mix(in srgb,var(--brown) 45%,transparent);outline-offset:2px}
 
 /* 25/12: selo vazio (sem hora do Kommo) não aparece como bolinha */
