@@ -613,9 +613,15 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 .gch .copy{padding:0 16px;white-space:nowrap}
 .gch .acoes .link{white-space:nowrap}
 .gch .ganchos{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-bottom:10px}
-.gch .ganchos button{min-height:38px;padding:4px 6px;font-size:12.5px;line-height:1.2;text-align:center}
+.gch .ganchos button{min-height:44px;padding:6px 8px;font-size:13px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
 .gch .ia-load{padding:16px 0 8px}
-.gch .ia-av{margin-top:8px}
+/* ações da resposta (26/12, recorte do PR 118): o principal em largura total; abaixo, "Outras ideias" leve à esquerda e "Falado" à direita, na mesma linha */
+.gch .gch-main{margin-top:14px}
+.gch .gch-main>.copy{display:flex;width:100%;min-width:0;min-height:48px;padding:0 16px;justify-content:center;align-items:center;text-align:center;white-space:normal}
+.gch .gch-sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:32px;min-height:44px}
+.gch .gch-sec .link{min-height:44px;padding:0 4px;white-space:nowrap}
+.gch .gch-falado{margin-left:auto;min-height:44px;padding:0 18px;border-radius:999px;white-space:nowrap}
+.gch .ia-av{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--soft)}
 /* "Falado" (v61): segurar para confirmar. O preenchimento sobe da esquerda; no toque rápido só aparece "Segure". */
 .segurar{position:relative;overflow:hidden;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:120px;padding:0 18px;border:1.5px solid var(--lil);border-radius:999px;background:transparent;color:var(--lil);font:600 14px Inter,sans-serif;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .15s}
 .segurar .seg-f{position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--lil) 24%,transparent);transform:scaleX(0);transform-origin:left center}
@@ -704,12 +710,13 @@ p.ag-dia{color:var(--soft)}
 .foco-fim{margin-top:0}
 
 /* gaveta lateral (item 5): por cima da lista, sem trocar de tela */
-.gaveta{position:fixed;top:0;right:0;bottom:0;z-index:21;width:min(460px,calc(100vw - 28px));background:var(--elev);border-radius:22px 0 0 22px;padding:calc(14px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:-12px 0 40px rgb(0 0 0/.18);transform:translateX(104%);transition:transform .3s cubic-bezier(.2,.8,.2,1);overflow-y:auto;overscroll-behavior:contain}
+.gaveta{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));right:8px;z-index:21;width:min(460px,calc(100vw - 24px));background:var(--elev);border-radius:24px;padding:0 20px 24px;box-shadow:0 18px 48px rgb(0 0 0/.22),0 2px 8px rgb(0 0 0/.08);transform:translateX(calc(100% + 24px));transition:transform .3s cubic-bezier(.2,.8,.2,1);overflow-y:auto;overscroll-behavior:contain}
 .gaveta.on{transform:none}
 /* painel "Por que mudou" (v51, Carlos 15/12): a rolagem é do conteúdo, dentro da caixa arredondada; a barra não sai da curva de baixo */
 #gav{overflow:hidden;padding:0}
-#gav>.gv{box-sizing:border-box;height:100%;overflow-y:auto;overscroll-behavior:contain;padding:calc(14px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px))}
-.gaveta>.fh,.gv>.fh{position:sticky;top:calc(-14px - env(safe-area-inset-top,0px));z-index:1;margin:calc(-14px - env(safe-area-inset-top,0px)) -20px 0;padding:calc(14px + env(safe-area-inset-top,0px)) 20px 10px;background:var(--elev)}
+#gav>.gv{box-sizing:border-box;height:100%;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 24px}
+.gaveta>.fh,.gv>.fh{position:sticky;top:0;z-index:1;margin:0 -20px;padding:22px 20px 12px;background:var(--elev)}
+.gaveta>.fh::before,.gv>.fh::before{content:"";position:absolute;left:50%;top:8px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--line);opacity:.8}
 #hist{z-index:22}
 .gv{border-top:0}
 .gv>:not(.fh){zoom:var(--z)}
@@ -1030,8 +1037,9 @@ a.kommo-abrir{display:inline-flex;align-items:center;justify-content:center;text
 #arvc{zoom:var(--z)}
 #arvh:focus{outline:0}
 /* topo de vidro: a escadinha passa por trás. O texto das mensagens fica sempre em fundo sólido. */
-.arv-topo{position:sticky;top:calc(-14px - env(safe-area-inset-top,0px));z-index:3;margin:calc(-14px - env(safe-area-inset-top,0px)) -20px 0;padding:calc(12px + env(safe-area-inset-top,0px)) 20px 6px;background:color-mix(in srgb,var(--elev) 80%,transparent);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:0 1px 0 color-mix(in srgb,var(--ink) 8%,transparent)}
+.arv-topo{position:sticky;top:0;z-index:3;margin:0 -20px 0;padding:22px 20px 6px;background:color-mix(in srgb,var(--elev) 80%,transparent);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:0 1px 0 color-mix(in srgb,var(--ink) 8%,transparent)}
 .arv-topo .fh{min-height:44px;gap:12px}
+.arv-topo::before{content:"";position:absolute;left:50%;top:8px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--line);opacity:.8}
 .arv-topo h2{font-size:20px;letter-spacing:-.01em}
 .arv-nav{display:flex;justify-content:space-between;margin:-4px -2px 0}
 .arv-nav .link{color:var(--brown);text-decoration:none;font-size:14.5px}
@@ -1369,9 +1377,12 @@ html[data-estilo=relevo] .qn,html[data-estilo=relevo] .q>h3>strong:first-child{d
 /* ficha, respostas geradas (24/12): base na cor do fundo; as abas num leito afundado, com a escolhida saltada e o roxo só no texto */
 html[data-estilo=relevo] .gch{background:var(--bg);box-shadow:var(--r-lift)}
 html[data-estilo=relevo] .gch .ganchos{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:5px;margin:0 0 12px;border-radius:20px;background:var(--bg);box-shadow:var(--r-sunk)}
-html[data-estilo=relevo] .gch .ganchos button{position:relative;min-height:44px;padding:4px 6px;border-radius:16px;border:0;background:transparent;box-shadow:none;color:var(--soft);font-size:12.5px;line-height:1.2;white-space:normal}
+html[data-estilo=relevo] .gch .ganchos button{position:relative;min-height:48px;padding:6px 4px;border-radius:16px;border:0;background:transparent;box-shadow:none;color:var(--soft);font-size:12.5px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
 html[data-estilo=relevo] .gch .ganchos button[aria-checked=true]{background:var(--bg);box-shadow:var(--r-lift-s);color:var(--lil)}
 html[data-estilo=relevo] .gch .gch-star{position:absolute;top:3px;right:6px;font-size:9px;color:var(--lil)}
+html[data-estilo=relevo] .gch .gch-main>.copy{flex:none;width:100%;min-width:0;white-space:normal;padding:0 16px}
+html[data-estilo=relevo] .gch .gch-sec .link{background:none;box-shadow:none;border-radius:0;padding:0 4px;color:var(--lil)}
+html[data-estilo=relevo] .gch .gch-falado{background:var(--bg);box-shadow:var(--r-lift-s);border:0;border-radius:999px;color:var(--lil);padding:0 20px}
 html[data-estilo=relevo] .gch .acoes .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;color:var(--lil)}
 
 /* Próxima (24/12, pedido do Carlos): Feito é a ação principal; Copiar mensagem fica secundária */
