@@ -482,6 +482,7 @@ a.copy{display:inline-flex;align-items:center;text-decoration:none}
 .al[data-vista]{cursor:pointer}
 /* panorama real */
 .pz-s{grid-template-columns:64px minmax(0,1fr) auto;cursor:default}
+.pz-s>div:only-child{grid-column:1 / -1}
 .pz-s .link{min-height:36px}
 .agenda+.pz{border-top:1px solid var(--line)}
 /* cartas do Carlos */
@@ -915,7 +916,7 @@ html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:none}
 
 /* folha do quadro: a lista inteira, por cima da tela; a gaveta, a ficha e a IA abrem por cima dela */
 .folha.qd{max-width:620px;max-height:90vh;max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;padding-top:0}
-.folha.qd>.alca{position:sticky;top:0;margin:0 auto;padding-top:8px;height:13px;background:var(--elev);background-clip:content-box;border-top:8px solid var(--elev);width:38px}
+.folha.qd>.alca{position:sticky;top:0;margin:0 auto;padding-top:8px;height:13px;background:var(--elev);background-clip:border-box;border-top:8px solid var(--elev);width:38px}
 .folha.qd>.fh{position:sticky;top:0;z-index:2;margin:0 -20px;padding:12px 20px 10px;background:var(--elev)}
 .folha.qd>.fh h2{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .qd-em{font:500 13px Inter,sans-serif;color:var(--soft)}
@@ -1020,9 +1021,10 @@ a.kommo-abrir{display:inline-flex;align-items:center;justify-content:center;text
 .tipo-ic{display:inline-flex;align-items:center;vertical-align:-0.2em;margin-right:4px;color:inherit;font-size:1em}
 .tipo-ic svg{display:block}
 .ico{display:inline-flex;align-items:center;margin-right:6px;flex:none}
-.leg-tipo{margin:2px 0 14px;font-size:.82em;opacity:.9}
-.leg-l{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0}
-.leg-i{display:inline-flex;align-items:center;white-space:nowrap}
+.leg-tipo{margin:10px 0 12px;font-size:12px;line-height:1.2;color:var(--soft)}
+.leg-l{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;margin:0}
+.leg-i{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-weight:600}
+.leg-i .tipo-ic{margin:0;font-size:13px}
 .leg-c{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;overflow-wrap:anywhere}
 .leg-c span{display:inline-flex;align-items:center}
 .pz-n .tag{white-space:nowrap}
@@ -1475,8 +1477,9 @@ html[data-estilo=relevo] .folha div.grupo.grupo.grupo>.copy{flex:none;display:in
 html[data-estilo=relevo] #panorama{background:var(--bg);border-radius:26px;padding:18px 16px 16px;margin:14px 0;box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] #panorama h2{margin:0 0 6px}
 html[data-estilo=relevo] #panorama .seg.pv{margin-top:12px}
-html[data-estilo=relevo] .leg-tipo{background:var(--bg);box-shadow:var(--r-sunk);border-radius:18px;padding:10px 12px;margin:0 0 14px;opacity:1}
-html[data-estilo=relevo] .leg-tipo .leg-i{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:5px 10px;margin:2px 4px 2px 0}
+/* legenda (26/12): texto simples, sem pílula nem leito, nos dois desenhos */
+html[data-estilo=relevo] .leg-tipo{background:none;box-shadow:none;border-radius:0;padding:0;margin:10px 0 12px;opacity:1}
+html[data-estilo=relevo] .leg-tipo .leg-i{background:none;box-shadow:none;border-radius:0;padding:0;margin:0}
 html[data-estilo=relevo] .vazio-p{background:var(--bg);box-shadow:var(--r-sunk);border-radius:18px;padding:14px 16px;margin:12px 0 0}
 html[data-estilo=relevo] .task .qa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px;margin:6px 0 4px 48px;width:calc(100% - 48px)}
 html[data-estilo=relevo] .task .qa>button{width:100%;min-width:0;margin:0;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1496,3 +1499,6 @@ html[data-estilo=relevo] .seg button:focus-visible{outline:2px solid color-mix(i
 
 /* 25/12: selo vazio (sem hora do Kommo) não aparece como bolinha */
 html body .cont:empty{display:none!important}
+
+/* tempo que resta (26/12): "resta 19 h 49 min" fica numa linha só, sem quebrar no meio */
+.nw{white-space:nowrap}
