@@ -482,6 +482,7 @@ a.copy{display:inline-flex;align-items:center;text-decoration:none}
 .al[data-vista]{cursor:pointer}
 /* panorama real */
 .pz-s{grid-template-columns:64px minmax(0,1fr) auto;cursor:default}
+.pz-s>div:only-child{grid-column:1 / -1}
 .pz-s .link{min-height:36px}
 .agenda+.pz{border-top:1px solid var(--line)}
 /* cartas do Carlos */
@@ -915,7 +916,7 @@ html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:none}
 
 /* folha do quadro: a lista inteira, por cima da tela; a gaveta, a ficha e a IA abrem por cima dela */
 .folha.qd{max-width:620px;max-height:90vh;max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;padding-top:0}
-.folha.qd>.alca{position:sticky;top:0;margin:0 auto;padding-top:8px;height:13px;background:var(--elev);background-clip:content-box;border-top:8px solid var(--elev);width:38px}
+.folha.qd>.alca{position:sticky;top:0;margin:0 auto;padding-top:8px;height:13px;background:var(--elev);background-clip:border-box;border-top:8px solid var(--elev);width:38px}
 .folha.qd>.fh{position:sticky;top:0;z-index:2;margin:0 -20px;padding:12px 20px 10px;background:var(--elev)}
 .folha.qd>.fh h2{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .qd-em{font:500 13px Inter,sans-serif;color:var(--soft)}
@@ -1477,7 +1478,7 @@ html[data-estilo=relevo] #panorama{background:var(--bg);border-radius:26px;paddi
 html[data-estilo=relevo] #panorama h2{margin:0 0 6px}
 html[data-estilo=relevo] #panorama .seg.pv{margin-top:12px}
 /* legenda (26/12): texto simples, sem pílula nem leito, nos dois desenhos */
-html[data-estilo=relevo] .leg-tipo{background:none;box-shadow:none;border-radius:0;padding:0 2px;margin:10px 0 12px;opacity:1}
+html[data-estilo=relevo] .leg-tipo{background:none;box-shadow:none;border-radius:0;padding:0;margin:10px 0 12px;opacity:1}
 html[data-estilo=relevo] .leg-tipo .leg-i{background:none;box-shadow:none;border-radius:0;padding:0;margin:0}
 html[data-estilo=relevo] .vazio-p{background:var(--bg);box-shadow:var(--r-sunk);border-radius:18px;padding:14px 16px;margin:12px 0 0}
 html[data-estilo=relevo] .task .qa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px;margin:6px 0 4px 48px;width:calc(100% - 48px)}
