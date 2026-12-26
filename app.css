@@ -615,6 +615,12 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 .gch .ganchos{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-bottom:10px}
 .gch .ganchos button{min-height:44px;padding:6px 8px;font-size:13px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
 .gch .ia-load{padding:16px 0 8px}
+/* ações da resposta (26/12, recorte do PR 118): o principal em largura total; abaixo, "Outras ideias" leve à esquerda e "Falado" à direita, na mesma linha */
+.gch .gch-main{margin-top:14px}
+.gch .gch-main>.copy{display:flex;width:100%;min-width:0;min-height:48px;padding:0 16px;justify-content:center;align-items:center;text-align:center;white-space:normal}
+.gch .gch-sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:32px;min-height:44px}
+.gch .gch-sec .link{min-height:44px;padding:0 4px;white-space:nowrap}
+.gch .gch-falado{margin-left:auto;min-height:44px;padding:0 18px;border-radius:999px;white-space:nowrap}
 .gch .ia-av{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--soft)}
 /* "Falado" (v61): segurar para confirmar. O preenchimento sobe da esquerda; no toque rápido só aparece "Segure". */
 .segurar{position:relative;overflow:hidden;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:120px;padding:0 18px;border:1.5px solid var(--lil);border-radius:999px;background:transparent;color:var(--lil);font:600 14px Inter,sans-serif;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .15s}
@@ -1374,6 +1380,9 @@ html[data-estilo=relevo] .gch .ganchos{display:grid;grid-auto-flow:column;grid-a
 html[data-estilo=relevo] .gch .ganchos button{position:relative;min-height:48px;padding:6px 4px;border-radius:16px;border:0;background:transparent;box-shadow:none;color:var(--soft);font-size:12.5px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
 html[data-estilo=relevo] .gch .ganchos button[aria-checked=true]{background:var(--bg);box-shadow:var(--r-lift-s);color:var(--lil)}
 html[data-estilo=relevo] .gch .gch-star{position:absolute;top:3px;right:6px;font-size:9px;color:var(--lil)}
+html[data-estilo=relevo] .gch .gch-main>.copy{flex:none;width:100%;min-width:0;white-space:normal;padding:0 16px}
+html[data-estilo=relevo] .gch .gch-sec .link{background:none;box-shadow:none;border-radius:0;padding:0 4px;color:var(--lil)}
+html[data-estilo=relevo] .gch .gch-falado{background:var(--bg);box-shadow:var(--r-lift-s);border:0;border-radius:999px;color:var(--lil);padding:0 20px}
 html[data-estilo=relevo] .gch .acoes .link{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;color:var(--lil)}
 
 /* Próxima (24/12, pedido do Carlos): Feito é a ação principal; Copiar mensagem fica secundária */
