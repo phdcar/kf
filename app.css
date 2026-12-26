@@ -861,9 +861,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .pdia+.hero .hero-a{margin-top:12px}
 
 .quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
-.quad>.q[data-q=radar],.quad>.q[data-q=equipe]{grid-column:1/-1}
-/* 25/12: a última caixa, se sobrar sozinha numa linha, ocupa a largura toda: sem coluna vazia ao lado */
-.quad>.q:last-child:nth-child(odd){grid-column:1/-1}
 /* 25/12: com a barra de pessoas fixa embaixo, o fim da lista fica acima dela (não some atrás) */
 body.comnav #app{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 /* 25/12: o aviso gentil fica acima da barra de pessoas, com respiro, e não cobre os nomes */
