@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 117;
+const VERSAO = 118;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -579,7 +579,8 @@ function abrirGanchos(n, auto, esp) {
   gch = { k, n, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null };
   if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
   const minha = ach && ach.p.id === D.eu.id && ach.t.estado === 'aberta' && podeMarcar(ach.p);
-  if (!gch.r && (auto || minha)) criarGanchos(true); else desenharGanchos();
+  const semIA = !!(esp?.situacao?.janela && esp.situacao.janela.aberta === false);  // janela fechada: nada de IA
+  if (!gch.r && !semIA && (auto || minha)) criarGanchos(true); else desenharGanchos();
 }
 // "Já conversamos": a paciente sai de Esperando (volta sozinha se a pessoa escrever de novo). Nada muda no Kommo.
 async function marcarJaConversamos() {
@@ -593,6 +594,7 @@ async function marcarJaConversamos() {
 }
 function fecharGanchos() { gCtl?.abort(); gSeq++; gch = null; }
 async function criarGanchos(forcar) {
+  if (gch?.esp?.situacao?.janela?.aberta === false) { desenharGanchos(); return; }  // janela fechada: a IA não escreve
   if (!gch) return;
   const g = gch, eu = ++gSeq;
   if (!forcar && g.r) { desenharGanchos(); return; }
@@ -618,10 +620,14 @@ function desenharGanchos() {
   el.hidden = false;
   const nome = esc(String(gch.n).trim().split(/\s+/)[0]), ab = gch.r?.abordagens || [];
   const sit = gch.esp?.situacao;
-  let h = gch.esp ? (sit?.modelo_texto ? '<h3>Mande este modelo agora</h3>' : '<h3>Respostas para mandar agora</h3>') : '<h3>Ideias de gancho</h3>';
-  if (sit?.modelo_texto) h += `<div class="modelo"><div class="modelo-n"><b>${esc(sit.modelo)}</b>${sit.modelo_aprovado ? '<span class="selo" aria-label="Modelo aprovado pela Meta">Modelo Meta ✓</span>' : ''}<button class="mini" type="button" data-a="copiar-nome" data-nome="${esc(sit.modelo)}">Copiar nome</button></div><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
-  if (sit?.modelo_texto) h += '<h3 class="gch-quando">Quando a pessoa responder</h3>';
-  if (gch.carregando) h += `<p class="gch-s">${gch.esp ? `Pensando em três respostas para ${nome}: acolher, explicar a consulta e convidar…` : `Pensando em três jeitos de puxar a conversa com ${nome}…`}</p><div class="ia-load"><i></i><i></i><i></i></div>`;
+  // Janela de 24 h fechada (Carlos, 26/12): texto livre não chega à paciente. Sem respostas da IA: só o modelo aprovado,
+  // o "Abrir no Kommo" e uma linha curta. Quando a pessoa responder e a janela reabrir, as respostas voltam aqui.
+  const fechada = !!(gch.esp && sit?.janela && sit.janela.aberta === false);
+  let h = gch.esp ? (sit?.modelo_texto ? '<h3>Mande este modelo agora</h3>' : (fechada ? '<h3>Janela de 24 h fechada</h3>' : '<h3>Respostas para mandar agora</h3>')) : '<h3>Ideias de gancho</h3>';
+  if (sit?.modelo_texto) h += `<div class="modelo"><div class="modelo-n"><b>${esc(sit.modelo).replace(/_/g, '_\u200b')}</b>${sit.modelo_aprovado ? '<span class="selo" aria-label="Modelo aprovado pela Meta">Modelo Meta ✓</span>' : ''}<button class="mini" type="button" data-a="copiar-nome" data-nome="${esc(sit.modelo)}">Copiar nome</button></div><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
+  if (sit?.modelo_texto && !fechada) h += '<h3 class="gch-quando">Quando a pessoa responder</h3>';
+  if (fechada) h += `<p class="gch-s">A conversa só reabre com modelo aprovado pela Meta. Quando a pessoa responder, as respostas voltam aqui.</p><div class="acoes"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.esp?.lead || null, gch.n))}" target="_blank" rel="noopener">Abrir no Kommo</a></div>`;
+  else if (gch.carregando) h += `<p class="gch-s">${gch.esp ? `Pensando em três respostas para ${nome}: acolher, explicar a consulta e convidar…` : `Pensando em três jeitos de puxar a conversa com ${nome}…`}</p><div class="ia-load"><i></i><i></i><i></i></div>`;
   else if (ab.length) {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
     h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? '<span class="gch-star" aria-hidden="true"> ★</span>' : ''}</button>`).join('')}</div>
@@ -632,7 +638,8 @@ function desenharGanchos() {
   if (gch.esp && gch.esp.id) h += `<div class="acoes"><button type="button" class="segurar" id="gchja" aria-label="Falado: já conversamos com a pessoa"><span class="seg-f" aria-hidden="true"></span><span class="seg-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span class="seg-n">Falado</span></span></button></div>`;
   el.innerHTML = h;
   // 25/12: com resposta pronta, o "Abrir no Kommo" da ficha some: a resposta já traz o botão de copiar e abrir
-  const hk = document.querySelector('#hist .hist-a .kommo-abrir'); if (hk) hk.hidden = !!(gch && ab.length);
+  const hk = document.querySelector('#hist .hist-a .kommo-abrir'); if (hk) hk.hidden = !!(gch && (ab.length || fechada));
+  const hia = document.querySelector('#hist [data-a="hist-ia"]'); if (hia) hia.hidden = fechada;  // janela fechada: sem "Perguntar à IA"
   ligarSegurar($('gchja'), marcarJaConversamos);
 }
 // Segurar para confirmar (Carlos, 22/12): o que não tem volta (Falado, transferir, não concordar, abrir a ficha pelo banner)
