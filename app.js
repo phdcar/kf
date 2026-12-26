@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 121;
+const VERSAO = 122;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2648,3 +2648,59 @@ async function gota(fn, rapido = false) {
   gotaConteudo(app, 60);
   gotaAtiva = false;
 }
+
+// ---------- elástico nas bordas (Rubber Band, Carlos 26/12) ----------
+// Arrastar ou rolar além do fim do conteúdo: a tela cede com resistência crescente e, ao soltar, volta com mola para o limite.
+// Só age quando o dedo está na borda e puxa para fora; o resto da rolagem é do navegador. Os botões de segurar, o pop-up
+// de nomes e a barra de baixo ficam de fora, para o gesto de segurar não mexer na tela. O movimento é só a propriedade
+// translate do conteúdo (não muda a diagramação) e não conflita com o transform de abrir e fechar as folhas.
+const ELASTICO_FORA = '.segurar,.hold,.pacb,.veu,nav,input,textarea,select,[contenteditable]';
+const ELASTICO_TETO = 160, ELASTICO_RESISTE = 0.55;
+const elasticoRola = e => /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1;
+// a rolagem é do body (o app rola dentro dele) ou de uma folha/gaveta/caixa que rola por si. Sem conteúdo além da tela,
+// o body e as folhas também cedem: o iPhone faz o mesmo ao puxar uma página curta.
+function elasticoAlvo(el) {
+  for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
+    if (e === document.body || e.matches('.folha,.gaveta') || elasticoRola(e)) return e;
+  }
+  return null;
+}
+const elasticoResiste = d => ELASTICO_TETO * (1 - 1 / (d * ELASTICO_RESISTE / ELASTICO_TETO + 1));
+let eS = null, eY = 0, eX = 0, eOn = false, eSinal = 0, eVolta = null;
+addEventListener('touchstart', e => {
+  eS = null; eOn = false;
+  if (e.touches.length !== 1 || !(e.target instanceof Element) || e.target.closest(ELASTICO_FORA)) return;
+  eS = elasticoAlvo(e.target);
+  if (eVolta) { clearTimeout(eVolta); eVolta = null; }
+  eY = e.touches[0].clientY; eX = e.touches[0].clientX;
+}, { passive: true });
+addEventListener('touchmove', e => {
+  if (!eS || e.touches.length !== 1) return;
+  const t = e.touches[0], dy = t.clientY - eY, dx = t.clientX - eX;
+  if (!eOn) {
+    if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { eS = null; return; } // gesto de lado: não é do elástico
+    const topo = eS.scrollTop <= 0, fim = eS.scrollTop + eS.clientHeight >= eS.scrollHeight - 1; // sem overflow, os dois valem
+    const fora = (dy > 0 && topo) || (dy < 0 && fim);
+    if (!fora) { eY = t.clientY; eX = t.clientX; return; } // rolagem normal: o navegador segue
+    eOn = true; eSinal = dy > 0 ? 1 : -1; eY = t.clientY;
+    if (eVolta) { clearTimeout(eVolta); eVolta = null; }
+    eS.classList.remove('elastico-volta');
+    eS.classList.add('elastico');
+  }
+  if (e.cancelable) e.preventDefault();
+  const puxa = Math.max(0, (t.clientY - eY) * eSinal);
+  eS.style.setProperty('--el', `${(eSinal * elasticoResiste(puxa)).toFixed(1)}px`);
+}, { passive: false });
+function elasticoSolta() {
+  if (!eS) return;
+  const s = eS, era = eOn;
+  eS = null; eOn = false;
+  if (!era) return;
+  s.classList.add('elastico-volta');
+  s.style.setProperty('--el', '0px');
+  eVolta = setTimeout(() => {
+    eVolta = null; s.classList.remove('elastico', 'elastico-volta'); s.style.removeProperty('--el');
+  }, 650);
+}
+addEventListener('touchend', elasticoSolta, { passive: true });
+addEventListener('touchcancel', elasticoSolta, { passive: true });

@@ -1502,3 +1502,9 @@ html body .cont:empty{display:none!important}
 
 /* tempo que resta (26/12): "resta 19 h 49 min" fica numa linha só, sem quebrar no meio */
 .nw{white-space:nowrap}
+
+/* elástico nas bordas (26/12, Rubber Band): o conteúdo cede ao puxar para fora e volta com mola. Só translate, então
+   não mexe na diagramação nem no transform de abrir e fechar as folhas. Os dois desenhos usam o mesmo movimento. */
+body.elastico>.wrap,.elastico:not(body)>*{translate:0 var(--el,0px)}
+body.elastico-volta>.wrap,.elastico-volta:not(body)>*{transition:translate .55s cubic-bezier(.2,.9,.25,1.15)}
+@media (prefers-reduced-motion:reduce){body.elastico-volta>.wrap,.elastico-volta:not(body)>*{transition:none}}
