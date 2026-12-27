@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 130;
+const VERSAO = 131;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -639,7 +639,7 @@ function desenharGanchos() {
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
       <div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.esp?.lead || null, gch.n))}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a></div>
       <div class="gch-sec"><button class="link lil" data-a="gch-outras">Outras ideias</button>${falado}</div>`;
-  } else if (gch.esp) h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `O Kommo não mostra o que ${nome} escreveu. Cole a mensagem da pessoa aqui para a IA responder com base nela.`}</p><label class="gch-txt"><span class="sr">Mensagem da pessoa</span><textarea id="gchtxt" rows="3" maxlength="600" placeholder="Cole a mensagem da pessoa">${esc(gch.texto || '')}</textarea></label><div class="acoes gch-main"><button class="copy" data-a="gch-criar">Criar respostas com esta mensagem</button></div><p class="ia-av">Se a pessoa procura algo que não é tratamento (cursos, mentoria), a resposta acolhe o pedido e pergunta o que a pessoa procura. Não invente o que a clínica oferece.</p><div class="gch-sec">${falado}</div>`;
+  } else if (gch.esp) h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `O Kommo não mostra o que ${nome} escreveu. Cole a mensagem da pessoa aqui para a IA responder com base nela.`}</p><div class="gch-txt"><textarea id="gchtxt" rows="3" maxlength="600" aria-label="Mensagem da pessoa" placeholder="Cole a mensagem da pessoa">${esc(gch.texto || '')}</textarea></div><div class="acoes gch-main"><button class="copy" data-a="gch-criar">Criar respostas</button></div><p class="ia-av">Se a pessoa procura algo que não é tratamento (cursos, mentoria), a resposta acolhe o pedido e pergunta o que a pessoa procura. Não invente o que a clínica oferece.</p><div class="gch-sec">${falado}</div>`;
   else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que já foi dito.`}</p><div class="acoes gch-main"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div><div class="gch-sec">${falado}</div>`;
   // 26/12 (diagramação): a nota da IA vai ao pé da resposta, em tom de rodapé, depois de "Falado"
   if (ab.length && !fechada && !gch.carregando) h += `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA responde só ao que a equipe colou desta pessoa; não lê as conversas do Kommo.' : ''}</p>`;
