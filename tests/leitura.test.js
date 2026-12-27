@@ -1,0 +1,40 @@
+// Leitura da mensagem recebida (27/12): o que segue para a IA é só o que a pessoa escreveu depois da última resposta da equipe.
+// Dados inventados. Uso: node tests/leitura.test.js
+const assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
+const src = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/kf-tarefas/index.ts'), 'utf8');
+const bloco = src.slice(src.indexOf('// BEGIN leitura-recebido'), src.indexOf('// END leitura-recebido'));
+const { talkDoEvento, recebidoDe, semNumeros } = new Function(`${bloco}; return { talkDoEvento, recebidoDe, semNumeros };`)();
+const m = (t, type, text, autor = type === 'incoming' ? 'external' : 'internal', message_type = 'text') => ({ created_at: t, type, text, message_type, author: { type: autor } });
+
+assert.strictEqual(talkDoEvento({ value_after: [{ message: { id: 'x', talk_id: 321 } }] }), 321);
+assert.strictEqual(talkDoEvento({ value_after: [] }), 0);
+assert.strictEqual(talkDoEvento({}), 0);
+
+// vem do mais novo para o mais antigo: a ordem é refeita
+let r = recebidoDe([m(30, 'incoming', 'mentoria, etc...'), m(20, 'incoming', 'Gostaria de saber sobre cursos'), m(10, 'outgoing', 'Que bom ter você aqui', 'bot')]);
+assert.strictEqual(r.texto, 'Gostaria de saber sobre cursos\nmentoria, etc...');
+assert.strictEqual(r.n, 2);
+
+// só o que veio depois da última resposta de alguém da equipe; saudação de robô não corta
+r = recebidoDe([m(10, 'incoming', 'Quanto custa?'), m(20, 'outgoing', 'A consulta é R$ 300'), m(30, 'outgoing', 'lembrete automático', 'bot'), m(40, 'incoming', 'Vou pensar')]);
+assert.strictEqual(r.texto, 'Vou pensar');
+
+// a equipe respondeu por último: nada a ler
+assert.strictEqual(recebidoDe([m(10, 'incoming', 'oi'), m(20, 'outgoing', 'Olá')]).texto, '');
+
+// telefone e CPF não seguem
+assert.ok(!/\d{4}/.test(semNumeros('meu número é (71) 99999-1234 e CPF 123.456.789-09')));
+assert.strictEqual(semNumeros('tenho 60 anos e quero 2 sessões'), 'tenho 60 anos e quero 2 sessões');
+
+// só áudio: marcado como mídia, sem texto para responder
+r = recebidoDe([m(10, 'incoming', '', 'external', 'voice')]);
+assert.strictEqual(r.soMidia, true);
+assert.strictEqual(recebidoDe([m(10, 'incoming', 'segue a foto'), m(11, 'incoming', '', 'external', 'picture')]).soMidia, false);
+
+// limite de tamanho: fica o fim da conversa
+assert.ok(recebidoDe([m(10, 'incoming', 'a'.repeat(2000))]).texto.length <= 800);
+
+// o texto lido não vai para log nem para cache
+assert.ok(!/console\.(log|error)\([^)]*lido\.texto/.test(src));
+assert.ok(!/tarefas_srv_cache[^\n]*(lido\.texto|recebidoDe|lerRecebido)/.test(src));
+console.log('leitura: ok');
