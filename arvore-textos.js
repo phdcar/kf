@@ -7,7 +7,6 @@
   'use strict';
   const CAMPOS = {
     nome:    { r: 'nome', l: 'Primeiro nome', d: 'Como a pessoa gosta de ser chamada', ex: 'Alex' },
-    desejo:  { r: 'o que quer alcançar', l: 'O que a pessoa quer alcançar', d: 'Com as palavras dela, sobre o que busca, não sobre o defeito', ex: 'se sentir bem com o próprio rosto' },
     queixa:  { r: 'o que incomoda', l: 'O que incomoda', d: 'Com as palavras que a pessoa usou', ex: 'a flacidez no pescoço' },
     entender:{ r: 'o que quer entender', l: 'O que quer entender na consulta', d: 'Com as palavras que a pessoa usou', ex: 'quanto tempo leva o tratamento' },
     duvida:  { r: 'a pergunta', l: 'A pergunta para a Dra.', d: 'Do jeito que a pessoa escreveu', ex: 'se o inchaço dura muitos dias' },
@@ -345,28 +344,20 @@
       m: '{nome}, é por aí que a Dra. Kamila começa: são 1h30 só para você, para ela olhar de perto o que você busca, ouvir o que você deseja e planejar o seu caso. O valor da consulta é R$ 300. O que você mais quer entender nesse dia?',
       p: 'O valor chega ligado ao que a pessoa já contou. Nas conversas lidas em que o valor apareceu e a consulta foi marcada, a equipe tinha falado da queixa antes.',
       n: ['O valor sozinho, sem retomar o que a pessoa contou', 'Um procedimento, antes de a Dra. avaliar'],
-      o: [['Disse o que quer entender', 'entender'], ['Achei caro', 'caro'], ['Os R$ 300 abatem do tratamento?', 'abate'], ['Quero marcar', 'marcar'], ['Parou de responder', 'silencio']] },
+      o: [['Disse o que quer entender', 'entender'], ['Achei caro', 'caro'], ['Os R$ 300 abatem do tratamento?', 'abate'], ['Quero marcar', 'marcar'], ['Parou de responder', 'silencio'], ['Não ficou claro o que a pessoa busca', 'resumo']] },
 
-    resumo: { f: 'Resumo do que a pessoa disse',
-      r: 'Você devolveu o que a pessoa busca, com as palavras dela, e perguntou se era isso',
-      m: '{nome}, pelo que você me contou, o que você busca é {desejo}. É esse o caminho que você imagina?',
-      m3: '{nome}, obrigada por me corrigir. Então o que você quer alcançar é {desejo}, e quero entender isso do seu jeito.',
-      p: 'Mostra que a equipe entendeu o objetivo da pessoa, sem apontar defeito nem comentar idade. Falar do que ela quer alcançar deixa a conversa leve e abre espaço para a consulta, onde a Dra. Kamila mostra o caminho.',
-      n: ['Repetir de volta o defeito ou a queixa', 'Comentar idade ou dizer que “é normal”', 'Resumo de modelo, com frases prontas de vendedor', 'Oferecer horário antes de a pessoa se reconhecer no resumo'],
-      o: [['Isso mesmo', 'contou'], ['Corrigiu', 'corrige'], ['Vou pensar', 'pensar'], ['Parou de responder', 'silencio']] },
-    corrige: { f: 'Corrigiu o resumo',
-      r: 'Você convidou a pessoa a contar do jeito dela',
-      m: 'Conta do seu jeito, sem pressa: como você imagina se sentir depois?',
-      m3: 'Pode me contar com as suas palavras? Quero entender o que você busca.',
-      p: 'A correção mostra que a pessoa quer ser entendida. Não propõe nada ainda: a equipe volta ao resumo com o que ouviu.',
-      n: ['Oferecer horário depois de uma correção', 'Dizer “eu entendo” sem ter entendido'],
-      o: [['Disse o que busca', 'resumo'], ['Vou pensar', 'pensar']] },
+    resumo: { f: 'Não ficou claro o que a pessoa busca',
+      r: 'Você perguntou, com calma, como a pessoa imagina o resultado',
+      m: '{nome}, ainda não entendi bem o que você busca. Como você imagina que fique o resultado para você?',
+      p: 'Só entra quando a equipe ainda não entendeu o objetivo. Pergunta aberta sobre o resultado, sem resumo pronto pedindo um “sim”.',
+      n: ['Pedir um “sim” com um resumo pronto', 'Repetir o defeito ou a queixa', 'Comentar idade ou dizer que “é normal”', 'Oferecer horário antes de a pessoa dizer o que busca'],
+      o: [['Disse o que busca', 'valorq'], ['Vou pensar', 'pensar'], ['Parou de responder', 'silencio']] },
     contou: { f: 'Contou o que incomoda',
       r: 'Você retomou a queixa e ofereceu horários',
       m: 'Obrigada por me contar, {nome}. A Dra. Kamila vai olhar com calma o que você busca e ouvir o que você espera, antes de sugerir qualquer caminho. Tenho {diaA} e {diaB}. Qual combina mais com a sua rotina?',
       p: 'A pessoa abriu uma porta. A resposta entra por ela: retoma o que a pessoa busca, mostra o que a consulta faz por isso e oferece o horário.',
       n: ['“Entendi” e já mandar os horários', '“Isso é fácil de resolver”'],
-      o: [['Escolheu um horário', 'fecha'], ['Nenhum dos dois serve', 'outros'], ['Achei caro', 'caro'], ['Tem uma dúvida clínica', 'clinica'], ['Os R$ 300 abatem do tratamento?', 'abate'], ['Vou pensar', 'pensar']] },
+      o: [['Escolheu um horário', 'fecha'], ['Nenhum dos dois serve', 'outros'], ['Achei caro', 'caro'], ['Tem uma dúvida clínica', 'clinica'], ['Os R$ 300 abatem do tratamento?', 'abate'], ['Não ficou claro o que a pessoa busca', 'resumo'], ['Vou pensar', 'pensar']] },
 
     entender: { f: 'Disse o que quer entender',
       r: 'Você anotou para a Dra. e ofereceu horários',
@@ -662,7 +653,7 @@
   const ANTES_DO_VALOR = ['tvalor', 'tcontou', 'orcamento', 'tvaria', 'tcaro', 'tcond', 'tmenos', 'medo', 'artificial', 'dor', 'roxo', 'escolha', 'jafez', 'saude', 'foto', 'cirurgia', 'mesmodia', 'pesquisa', 'credencial', 'casos', 'onde', 'longe', 'tempo', 'evento', 'paraoutra'];
   const SEM_VALOR = { marcar: 'convite', contou: 'valorq', caro: 'tcaro', alto: 'tcaro', outra: 'tmenos' };
   // Assunto já respondido nesta conversa sai da lista de reações.
-  const UMA_VEZ = ['devolve', 'desistir', 'orcamento', 'tvaria', 'antes', 'tvalor', 'texato', 'tcond', 'tmenos', 'artificial', 'dor', 'roxo', 'escolha', 'jafez', 'saude', 'foto', 'mesmodia', 'credencial', 'casos', 'longe', 'contou', 'abate', 'senao', 'antecipado', 'receio', 'lembrete', 'silqueixa', 'silvalor', 'silhora'];
+  const UMA_VEZ = ['resumo', 'devolve', 'desistir', 'orcamento', 'tvaria', 'antes', 'tvalor', 'texato', 'tcond', 'tmenos', 'artificial', 'dor', 'roxo', 'escolha', 'jafez', 'saude', 'foto', 'mesmodia', 'credencial', 'casos', 'longe', 'contou', 'abate', 'senao', 'antecipado', 'receio', 'lembrete', 'silqueixa', 'silvalor', 'silhora'];
   // Dados que deixam de valer ao entrar no passo: horário recusado não volta para a mensagem.
   const LIMPA = { outros: ['diaA', 'diaB', 'dia'], novos: ['diaC', 'diaD', 'dia'], momento: ['quando'], semdata: ['quando'], entender: ['entender'], clinica: ['duvida'] };
   const OFERTA = /Tenho \{diaA\} e \{diaB\}/;
@@ -673,10 +664,8 @@
   const disse = (tr, re) => tr.some(p => re.test(p.m));
   const faltaValor = (tr, k) => !disse(tr, /R\$/) && (tr.length ? tr.some(p => ANTES_DO_VALOR.includes(p.k)) : k === 'clinica');
   function destino(tr, k) {
-    // roteiro "Isso mesmo" (27/12): antes de propor qualquer coisa, a pessoa confirma o resumo do que disse
-    if (k === 'contou' && !tr.some(p => p.k === 'resumo')) return 'resumo';
-    // depois de duas rodadas de correção, o resumo não volta: segue para a consulta com o que foi dito
-    if (k === 'resumo' && tr.filter(p => p.k === 'resumo').length >= 2) k = 'contou';
+    // o valor da consulta é dito uma vez: se já foi, a conversa segue para o horário
+    if (k === 'valorq' && disse(tr, /R\$/)) k = 'marcar';
     if (faltaValor(tr, k)) k = SEM_VALOR[k] || k;
     else if (k === 'convite') k = 'marcar';
     if (k === 'alto' && tr.some(p => p.k === 'tcaro2')) k = 'alto2';
