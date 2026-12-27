@@ -619,7 +619,12 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 /* ações da resposta (26/12, recorte do PR 118): o principal em largura total; abaixo, "Outras ideias" leve à esquerda e "Falado" à direita, na mesma linha */
 .gch .gch-main{margin-top:14px}
 .gch .gch-txt{margin-top:12px}
-.gch .gch-txt textarea{display:block;width:100%;min-height:96px;border:1px solid color-mix(in srgb,var(--lil) 35%,transparent);border-radius:12px;padding:10px 12px;font:16px/1.45 Inter,sans-serif;background:var(--bg);color:var(--ink);resize:vertical;box-sizing:border-box}
+.gch .gch-lido{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;font-size:13px;line-height:1.4;color:var(--soft)}
+.gch .gch-lido b{display:block;font-weight:600;color:var(--ink)}
+.gch .gch-lido i{display:block;font-style:normal;margin-top:2px;overflow-wrap:anywhere}
+.gch .gch-ok{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;margin-top:0;border-radius:50%;background:var(--grnbg);color:var(--grn)}
+
+.gch .gch-txt textarea{display:block;width:100%;min-height:96px;resize:none;border:1px solid color-mix(in srgb,var(--lil) 35%,transparent);border-radius:12px;padding:10px 12px;font:16px/1.45 Inter,sans-serif;background:var(--bg);color:var(--ink);box-sizing:border-box}
 
 .gch .gch-main>.copy{display:flex;width:100%;min-width:0;min-height:48px;padding:0 16px;justify-content:center;align-items:center;text-align:center;white-space:normal}
 .gch .gch-sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:32px;min-height:44px}
