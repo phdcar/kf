@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 129;
+const VERSAO = 130;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -525,8 +525,8 @@ const ANG_K = 'kf-angulos-usados';
 function angulosUsados() { try { return JSON.parse(localStorage.getItem(ANG_K)) || []; } catch (e) { return []; } }
 function lembrarAngulos(nomes) { try { localStorage.setItem(ANG_K, JSON.stringify([...new Set([...nomes, ...angulosUsados()].filter(Boolean))].slice(0, 12))); } catch (e) {} }
 function evitarAngulos() { const a = angulosUsados(); return a.length ? `Evite estes ângulos já usados nas últimas sugestões, mesmo com outras palavras: ${a.join('; ')}.` : ''; }
-function pedidoGanchos(t, n, esp) {
-  const l = esp ? [pedidoEsp(esp, n)] : ['Não há mensagem nova para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que já foi dito ou feito, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
+function pedidoGanchos(t, n, esp, texto = '') {
+  const l = esp ? [pedidoEsp(esp, n).replace('Não tenho o texto da mensagem recebida; não invente o que foi dito.', texto ? `Mensagem que a pessoa escreveu (colada pela equipe): """${texto}""". Responda ao que a pessoa perguntou, com as palavras dela: nenhum gancho pode fugir da abertura que a pessoa deu. Se ela procura algo que não é tratamento (por exemplo, cursos ou mentoria), não invente o que a clínica oferece: acolha o pedido e pergunte o que a pessoa procura.` : 'Não tenho o texto da mensagem recebida; não invente o que foi dito.')] : ['Não há mensagem nova para responder. Quero 3 ideias de gancho para começar ou retomar a conversa hoje, como na Abertura do Dia: cada mensagem abre com um gancho tirado do que já foi dito ou feito, nunca inventado. Se faltar assunto, use o motivo do contato e a próxima data possível.'];
   // 23/12: com esp, pedidoEsp já traz a regra certa (REGRAS_PRIMEIRO ou REGRAS_CAD); não repetir a cadência fixa aqui
   if (!t?.casa && !esp) l.push(REGRAS_CAD);
   if (!esp && evitarAngulos()) l.push(evitarAngulos());
@@ -576,11 +576,13 @@ function abrirGanchos(n, auto, esp) {
   const ach = tarefaDe(n);
   // a resposta de espera vale só para aquela mensagem (hora em que a pessoa escreveu): uma nova mensagem gera outra
   const k = esp ? 'esp:' + (esp.desde || '') + ':' + chaveG(n) : chaveG(n);
-  gch = { k, n, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null };
+  gch = { k, n, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null, texto: '' };
+  // 27/12: na espera a IA não lê a mensagem (plano Advanced). Respostas guardadas sem o texto colado não valem mais.
+  if (esp && !gch.r?.comTexto) gch.r = null;
   if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
   const minha = ach && ach.p.id === D.eu.id && ach.t.estado === 'aberta' && podeMarcar(ach.p);
   const semIA = !!(esp?.situacao?.janela && esp.situacao.janela.aberta === false);  // janela fechada: nada de IA
-  if (!gch.r && !semIA && (auto || minha)) criarGanchos(true); else desenharGanchos();
+  if (!gch.r && !semIA && !esp && (auto || minha)) criarGanchos(true); else desenharGanchos();
 }
 // "Já conversamos": a paciente sai de Esperando (volta sozinha se a pessoa escrever de novo). Nada muda no Kommo.
 async function marcarJaConversamos() {
@@ -596,17 +598,18 @@ function fecharGanchos() { gCtl?.abort(); gSeq++; gch = null; }
 async function criarGanchos(forcar) {
   if (gch?.esp?.situacao?.janela?.aberta === false) { desenharGanchos(); return; }  // janela fechada: a IA não escreve
   if (!gch) return;
+  if (gch.esp && !gch.texto?.trim()) { gch.erro = 'Cole a mensagem da pessoa para responder com base nela.'; desenharGanchos(); return; }
   const g = gch, eu = ++gSeq;
   if (!forcar && g.r) { desenharGanchos(); return; }
   gCtl?.abort(); gCtl = new AbortController();
   g.carregando = true; g.erro = null; desenharGanchos();
   const t = g.t, ctx = { n: g.n, x: t?.x || '', s: t?.s || '', i: t?.i || '' };
   try {
-    const out = await funcao({ acao: 'ia', pergunta: pedidoGanchos(t, g.n, g.esp), contexto: ctx }, gCtl.signal);
+    const out = await funcao({ acao: 'ia', pergunta: pedidoGanchos(t, g.n, g.esp, (g.texto || '').trim()), contexto: ctx }, gCtl.signal);
     if (eu !== gSeq) return;
     const ab = (out.r?.abordagens || []).filter(a => a && a.mensagem && !/obrigad[ao] por (nos )?procurar|obrigad[ao] por entrar em contato/i.test(a.mensagem));
     if (out.erro) g.erro = out.erro;
-    else if (ab.length) { g.r = { ...out.r, abordagens: ab }; g.sel = Math.min(Math.max(Number(out.r.recomendada) || 0, 0), ab.length - 1); guardarGanchos(g.k, g.r); lembrarAngulos(ab.map(a => a.nome)); }
+    else if (ab.length) { g.r = { ...out.r, abordagens: ab, comTexto: !!(g.texto || '').trim() }; g.sel = Math.min(Math.max(Number(out.r.recomendada) || 0, 0), ab.length - 1); guardarGanchos(g.k, g.r); lembrarAngulos(ab.map(a => a.nome)); }
     else g.erro = out.r?.conduta || 'A IA não trouxe ganchos para este caso. Tente de novo.';
   } catch (e) {
     if (eu !== gSeq || (e && e.name === 'AbortError')) return;
@@ -623,7 +626,7 @@ function desenharGanchos() {
   // Janela de 24 h fechada (Carlos, 26/12): texto livre não chega à paciente. Sem respostas da IA: só o modelo aprovado,
   // o "Abrir no Kommo" e uma linha curta. Quando a pessoa responder e a janela reabrir, as respostas voltam aqui.
   const fechada = !!(gch.esp && sit?.janela && sit.janela.aberta === false);
-  let h = gch.esp ? (sit?.modelo_texto ? '<h3>Mande este modelo agora</h3>' : (fechada ? '<h3>Janela de 24 h fechada</h3>' : '<h3>Respostas para mandar agora</h3>')) : '<h3>Ideias de gancho</h3>';
+  let h = gch.esp ? (sit?.modelo_texto ? '<h3>Mande este modelo agora</h3>' : (fechada ? '<h3>Janela de 24 h fechada</h3>' : (ab.length && gch.r?.comTexto ? '<h3>Respostas para mandar agora</h3>' : '<h3>Responder com a mensagem da pessoa</h3>'))) : '<h3>Ideias de gancho</h3>';
   if (sit?.modelo_texto) h += `<div class="modelo"><div class="modelo-n"><b>${esc(sit.modelo).replace(/_/g, '_\u200b')}</b>${sit.modelo_aprovado ? '<span class="selo" aria-label="Modelo aprovado pela Meta">Modelo Meta ✓</span>' : ''}<button class="mini" type="button" data-a="copiar-nome" data-nome="${esc(sit.modelo)}">Copiar nome</button></div><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
   if (sit?.modelo_texto && !fechada) h += '<h3 class="gch-quando">Quando a pessoa responder</h3>';
   // 26/12 (Carlos, recorte do PR 118): "Falado" é uma peça só, no canto direito da linha de ações secundárias; "Outras ideias" fica à esquerda, leve
@@ -636,13 +639,15 @@ function desenharGanchos() {
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
       <div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.esp?.lead || null, gch.n))}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a></div>
       <div class="gch-sec"><button class="link lil" data-a="gch-outras">Outras ideias</button>${falado}</div>`;
-  } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que já foi dito.`}</p><div class="acoes gch-main"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div><div class="gch-sec">${falado}</div>`;
+  } else if (gch.esp) h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `O Kommo não mostra o que ${nome} escreveu. Cole a mensagem da pessoa aqui para a IA responder com base nela.`}</p><label class="gch-txt"><span class="sr">Mensagem da pessoa</span><textarea id="gchtxt" rows="3" maxlength="600" placeholder="Cole a mensagem da pessoa">${esc(gch.texto || '')}</textarea></label><div class="acoes gch-main"><button class="copy" data-a="gch-criar">Criar respostas com esta mensagem</button></div><p class="ia-av">Se a pessoa procura algo que não é tratamento (cursos, mentoria), a resposta acolhe o pedido e pergunta o que a pessoa procura. Não invente o que a clínica oferece.</p><div class="gch-sec">${falado}</div>`;
+  else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : gch.esp ? `Três respostas para ${nome}: acolher, explicar a consulta e convidar.` : `Três mensagens para puxar a conversa com ${nome}, a partir do que já foi dito.`}</p><div class="acoes gch-main"><button class="copy" data-a="gch-criar">${gch.erro ? 'Tentar de novo' : 'Criar ganchos'}</button></div><div class="gch-sec">${falado}</div>`;
   // 26/12 (diagramação): a nota da IA vai ao pé da resposta, em tom de rodapé, depois de "Falado"
-  if (ab.length && !fechada && !gch.carregando) h += `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA não lê as mensagens recebidas; lê a hora, a etapa no Kommo e as notas "Falado:" da ficha. Para uma resposta sob medida, cole a mensagem em Perguntar à IA.' : ''}</p>`;
+  if (ab.length && !fechada && !gch.carregando) h += `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA responde só ao que a equipe colou desta pessoa; não lê as conversas do Kommo.' : ''}</p>`;
   el.innerHTML = h;
   // 25/12: com resposta pronta, o "Abrir no Kommo" da ficha some: a resposta já traz o botão de copiar e abrir
   const hk = document.querySelector('#hist .hist-a .kommo-abrir'); if (hk) hk.hidden = !!(gch && (ab.length || fechada));
   const hia = document.querySelector('#hist [data-a="hist-ia"]'); if (hia) hia.hidden = fechada;  // janela fechada: sem "Perguntar à IA"
+  $('gchtxt')?.addEventListener('input', e => { if (gch) gch.texto = e.target.value; });
   ligarSegurar($('gchja'), marcarJaConversamos);
 }
 // Segurar para confirmar (Carlos, 22/12): o que não tem volta (Falado, transferir, não concordar, abrir a ficha pelo banner)
