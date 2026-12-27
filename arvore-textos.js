@@ -341,8 +341,8 @@
 
     valorq: { f: 'Quanto custa a consulta?',
       r: 'Você ligou o valor ao que incomoda',
-      m2: '{nome}, é por aí que a Dra. Kamila começa: ela olha {queixa} de perto, ouve o que você deseja e planeja o seu caso. O valor da consulta é R$ 300. O que você mais quer entender nesse dia?',
-      m: '{nome}, você me contou sobre {queixa}, e é por aí que a Dra. Kamila começa: são 1h30 só para você, para ela olhar isso de perto, ouvir o que você deseja e planejar o seu caso. O valor da consulta é R$ 300. O que você mais quer entender nesse dia?',
+      m2: '{nome}, é por aí que a Dra. Kamila começa: ela olha de perto o que você busca, ouve o que você deseja e planeja o seu caso. O valor da consulta é R$ 300. O que você mais quer entender nesse dia?',
+      m: '{nome}, é por aí que a Dra. Kamila começa: são 1h30 só para você, para ela olhar de perto o que você busca, ouvir o que você deseja e planejar o seu caso. O valor da consulta é R$ 300. O que você mais quer entender nesse dia?',
       p: 'O valor chega ligado ao que a pessoa já contou. Nas conversas lidas em que o valor apareceu e a consulta foi marcada, a equipe tinha falado da queixa antes.',
       n: ['O valor sozinho, sem retomar o que a pessoa contou', 'Um procedimento, antes de a Dra. avaliar'],
       o: [['Disse o que quer entender', 'entender'], ['Achei caro', 'caro'], ['Os R$ 300 abatem do tratamento?', 'abate'], ['Quero marcar', 'marcar'], ['Parou de responder', 'silencio']] },
@@ -363,8 +363,8 @@
       o: [['Disse o que busca', 'resumo'], ['Vou pensar', 'pensar']] },
     contou: { f: 'Contou o que incomoda',
       r: 'Você retomou a queixa e ofereceu horários',
-      m: 'Obrigada por me contar, {nome}. A Dra. Kamila vai olhar com calma {queixa} e ouvir o que você espera, antes de sugerir qualquer caminho. Tenho {diaA} e {diaB}. Qual combina mais com a sua rotina?',
-      p: 'A pessoa abriu uma porta. A resposta entra por ela: repete a queixa, mostra o que a consulta faz com isso e oferece o horário.',
+      m: 'Obrigada por me contar, {nome}. A Dra. Kamila vai olhar com calma o que você busca e ouvir o que você espera, antes de sugerir qualquer caminho. Tenho {diaA} e {diaB}. Qual combina mais com a sua rotina?',
+      p: 'A pessoa abriu uma porta. A resposta entra por ela: retoma o que a pessoa busca, mostra o que a consulta faz por isso e oferece o horário.',
       n: ['“Entendi” e já mandar os horários', '“Isso é fácil de resolver”'],
       o: [['Escolheu um horário', 'fecha'], ['Nenhum dos dois serve', 'outros'], ['Achei caro', 'caro'], ['Tem uma dúvida clínica', 'clinica'], ['Os R$ 300 abatem do tratamento?', 'abate'], ['Vou pensar', 'pensar']] },
 
