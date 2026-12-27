@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 123;
+const VERSAO = 124;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1791,8 +1791,8 @@ function render() {
     const ordem = [...D.pessoas.filter(x => ehEquipe(x)), ...D.pessoas.filter(x => ehDono(x))];
     $('nav').innerHTML = ordem.map(x => {
       let s;
-      if (ehEquipe(x)) { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo</span>` : semPlano(x) ? '<span class="bad">plano não chegou</span>' : !f && !kommoLido() ? '<span class="bad">plano feito</span>' : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'dia encerrado'}</span>`; }
-      else { const a = D.pessoas.reduce((n, y) => n + (ehEquipe(y) ? atrasadas(y).length : 0), 0); const nf = (D.avaliar || []).length; s = a ? `<span class="bad sos">${a} em alerta</span>` : nf ? `<span class="bad">${nf} para avaliar</span>` : `<span class="bad vivo">ao vivo</span>`; }
+      if (ehEquipe(x)) { const f = faltam(x).length, a = atrasadas(x).length, sr = esperandoDe(x).length, kh = kommoHoje(x).length; s = a ? `<span class="bad sos">${a} atrasada${a > 1 ? 's' : ''}</span>` : !f && sr ? `<span class="bad sos">${sr} esperando</span>` : !f && kh ? `<span class="bad">${kh} no Kommo</span>` : semPlano(x) ? '<span class="bad">sem plano</span>' : !f && !kommoLido() ? '<span class="bad">plano feito</span>' : `<span class="bad${f ? '' : ' ok'}">${f ? f + ' a fazer' : 'tudo em dia'}</span>`; }
+      else { const a = D.pessoas.reduce((n, y) => n + (ehEquipe(y) ? atrasadas(y).length : 0), 0); const nf = (D.avaliar || []).length; s = a ? `<span class="bad sos">${a} em alerta</span>` : nf ? `<span class="bad">${nf} a avaliar</span>` : `<span class="bad vivo">ao vivo</span>`; }
       return `<a href="#${x.id}" class="${x.id === aba ? 'on' : ''}"><b>${esc(x.nome)}</b>${s}</a>`;
     }).join('');
     navLente();
