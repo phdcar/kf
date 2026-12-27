@@ -346,6 +346,20 @@
       n: ['O valor sozinho, sem retomar o que a pessoa contou', 'Um procedimento, antes de a Dra. avaliar'],
       o: [['Disse o que quer entender', 'entender'], ['Achei caro', 'caro'], ['Os R$ 300 abatem do tratamento?', 'abate'], ['Quero marcar', 'marcar'], ['Parou de responder', 'silencio']] },
 
+    resumo: { f: 'Resumo do que a pessoa disse',
+      r: 'Você resumiu com as palavras dela e esperou a confirmação',
+      m: '{nome}, então o que incomoda é {queixa}. É isso?',
+      m3: '{nome}, entendi melhor agora: o que incomoda é {queixa}. Está certo do jeito que eu falei?',
+      p: 'Antes de falar da consulta, a pessoa confirma que foi entendida. Evita oferecer horário para um problema que não é o dela.',
+      n: ['Mandar os horários antes do “é isso?”', 'Repetir a queixa com palavras da equipe'],
+      o: [['Isso mesmo', 'contou'], ['Corrigiu', 'corrige'], ['Vou pensar', 'pensar'], ['Parou de responder', 'silencio']] },
+    corrige: { f: 'Corrigiu o resumo',
+      r: 'Você pediu que a pessoa contasse melhor',
+      m: 'Me conta melhor: como seria?',
+      m3: 'Pode contar de outro jeito? Quero entender bem.',
+      p: 'Não propõe nada ainda. Volta ao resumo com o que a pessoa disse de novo.',
+      n: ['Oferecer horário depois de uma correção'],
+      o: [['Disse o que incomoda', 'resumo'], ['Vou pensar', 'pensar']] },
     contou: { f: 'Contou o que incomoda',
       r: 'Você retomou a queixa e ofereceu horários',
       m: 'Obrigada por me contar, {nome}. A Dra. Kamila vai olhar com calma {queixa} e ouvir o que você espera, antes de sugerir qualquer caminho. Tenho {diaA} e {diaB}. Qual combina mais com a sua rotina?',
@@ -658,6 +672,10 @@
   const disse = (tr, re) => tr.some(p => re.test(p.m));
   const faltaValor = (tr, k) => !disse(tr, /R\$/) && (tr.length ? tr.some(p => ANTES_DO_VALOR.includes(p.k)) : k === 'clinica');
   function destino(tr, k) {
+    // roteiro "Isso mesmo" (27/12): antes de propor qualquer coisa, a pessoa confirma o resumo do que disse
+    if (k === 'contou' && !tr.some(p => p.k === 'resumo')) return 'resumo';
+    // depois de duas rodadas de correção, o resumo não volta: segue para a consulta com o que foi dito
+    if (k === 'resumo' && tr.filter(p => p.k === 'resumo').length >= 2) k = 'contou';
     if (faltaValor(tr, k)) k = SEM_VALOR[k] || k;
     else if (k === 'convite') k = 'marcar';
     if (k === 'alto' && tr.some(p => p.k === 'tcaro2')) k = 'alto2';
