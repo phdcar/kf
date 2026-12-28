@@ -31,6 +31,12 @@ r = recebidoDe([m(10, 'incoming', '', 'external', 'voice')]);
 assert.strictEqual(r.soMidia, true);
 assert.strictEqual(recebidoDe([m(10, 'incoming', 'segue a foto'), m(11, 'incoming', '', 'external', 'picture')]).soMidia, false);
 
+// áudio da paciente sem texto conta como não lido, mesmo misturado com texto (28/12, Carlos: nada sem ter lido)
+assert.strictEqual(recebidoDe([m(10, 'incoming', '', 'external', 'voice')]).audio, 1);
+assert.strictEqual(recebidoDe([m(10, 'incoming', 'quero saber o valor'), m(11, 'incoming', '', 'external', 'voice')]).audio, 1);
+assert.strictEqual(recebidoDe([m(10, 'incoming', 'oi'), m(11, 'incoming', '', 'external', 'picture')]).audio, 0);
+assert.strictEqual(recebidoDe([m(10, 'incoming', 'Vou pensar'), m(20, 'outgoing', 'Ouvi seu áudio', 'internal', 'voice')]).audio, 0);
+
 // limite de tamanho: fica o fim da conversa
 assert.ok(recebidoDe([m(10, 'incoming', 'a'.repeat(2000))]).texto.length <= 800);
 
