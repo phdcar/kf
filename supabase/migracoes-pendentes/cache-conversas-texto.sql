@@ -27,3 +27,6 @@ begin
   return n;
 end $$;
 revoke all on function public.tarefas_srv_conversas_limpar() from public, anon, authenticated;
+
+-- Limpeza diária (28/12, correção): o texto do cache sai depois de 7 dias. Horário: 3h15 de Brasília (6h15 UTC).
+select cron.schedule('conversas-limpar-diario', '15 6 * * *', $c$select public.tarefas_srv_conversas_limpar()$c$);

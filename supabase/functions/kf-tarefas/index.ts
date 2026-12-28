@@ -722,19 +722,25 @@ const ROTULO_MIDIA = { voice: '[áudio]', audio: '[áudio]', picture: '[imagem]'
 function semNumeros(t) { return String(t || '').replace(/[\u200b-\u200f\u2060-\u2064\ufeff]/g, '').replace(/\d[\d .()\/-]{6,}\d/g, '[número]'); }
 // mensagens recebidas depois da última resposta de alguém da equipe, da mais antiga para a mais nova
 const AUDIO_TIPOS = ['voice', 'audio'];
+// Limites do texto que segue para a IA e do cache (28/12): um áudio de dois minutos cabe; o que passar do limite é avisado à IA.
+const LIMITE_TEXTO = 3000, LIMITE_CACHE = 4000;
+// Texto transcrito antes de guardar: sem telefone nem números longos, como no resto (28/12).
+function textoParaCache(t) { return semNumeros(String(t || '').trim()).slice(0, LIMITE_CACHE); }
 function recebidoDe(mensagens) {
   const ms = [...(mensagens || [])].filter(m => m && Number(m.created_at) > 0).sort((a, b) => a.created_at - b.created_at);
   let ini = 0;
   ms.forEach((m, i) => { if (m.type === 'outgoing' && m.author && m.author.type === 'internal') ini = i + 1; });
   const ent = ms.slice(ini).filter(m => m.type === 'incoming');
   const linhas = ent.map(m => (m.transcrito ? '[áudio transcrito] ' : '') + (semNumeros(String(m.text || '').trim()) || ROTULO_MIDIA[m.message_type] || '')).filter(Boolean);
-  const texto = linhas.join('\n').slice(-800).trim();
+  const inteiro = linhas.join('\n').trim();
+  const cortado = inteiro.length > LIMITE_TEXTO;  // falta o começo: a IA é avisada e não deve supor o que faltou
+  const texto = cortado ? inteiro.slice(-LIMITE_TEXTO).trim() : inteiro;
   // histórico recente dos dois lados, antes do que a pessoa escreveu sem resposta (para entender o contexto, não para repetir)
   const antes = ms.slice(0, ini).filter(m => (m.type === 'incoming' || (m.type === 'outgoing' && m.author && m.author.type === 'internal')) && (String(m.text || '').trim() || m.transcrito || ROTULO_MIDIA[m.message_type]));
   const historico = antes.map(m => { const quem = m.type === 'incoming' ? 'Paciente' : 'Equipe'; const t = (m.transcrito ? '[áudio transcrito] ' : '') + (semNumeros(String(m.text || '').trim()) || ROTULO_MIDIA[m.message_type] || ''); return `${quem}: ${t.slice(0, 300)}`; }).join('\n').slice(-2000).trim();
   // áudio da paciente sem texto (voz não transcrita): a IA não sugere enquanto houver (28/12, Carlos: nada sem ter lido o que a pessoa disse)
   const audio = ent.filter(m => AUDIO_TIPOS.includes(m.message_type) && !m.transcrito && !String(m.text || '').trim()).length;
-  return { texto, historico, n: ent.length, audio, soMidia: !!ent.length && !linhas.some(l => !/^\[[^\]]+\]$/.test(l)) };
+  return { texto, cortado, historico, n: ent.length, audio, soMidia: !!ent.length && !linhas.some(l => !/^\[[^\]]+\]$/.test(l)) };
 }
 // END leitura-recebido
 // Transcrição de áudio da paciente (28/12, Carlos: a IA ouve antes de sugerir). Só o que chegou depois da última resposta da equipe.
@@ -786,7 +792,7 @@ async function guardarTranscricao(talk: number, id: string, quem: string, texto:
     await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
       method: 'POST',
       headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
-      body: JSON.stringify({ talk_id: talk, msg_id: id, quem: quem === 'incoming' ? 'paciente' : 'equipe', texto: texto.slice(0, 1000), transcrito: true }),
+      body: JSON.stringify({ talk_id: talk, msg_id: id, quem: quem === 'incoming' ? 'paciente' : 'equipe', texto: textoParaCache(texto), transcrito: true }),
     });
   } catch { /* sem cache: segue sem */ }
 }
@@ -831,38 +837,58 @@ async function lerRecebido(talk: number) {
 // Só olha conversas com mensagem recebida desde a última passada (eventos do Kommo) e transcreve os áudios para o cache por mensagem.
 // Só guarda texto transcrito (sem áudio, sem link, sem telefone). Uma execução de cada vez (tarefas_srv_trava_pegar).
 const AQUECER_MAX_CONVERSAS = 30;
-async function aquecerConversas(): Promise<{ conversas: number; ocupado?: boolean }> {
+// BEGIN aquecer-ponto (28/12)
+// Ponto da próxima passada: nunca passa de uma conversa que não foi lida nem do último evento que ficou de fora. Falha de busca não avança (0).
+function pontoDoAquecer(tempoPorConversa, naoLidas, teto, agora, falhou) {
+  if (falhou) return 0;
+  let p = agora;
+  for (const t of naoLidas) { const x = tempoPorConversa[t]; if (x !== undefined && x < p) p = x; }
+  if (teto !== null && teto !== undefined && teto < p) p = teto;
+  return p;
+}
+// END aquecer-ponto
+async function aquecerConversas(): Promise<{ conversas: number; pendentes?: number; ocupado?: boolean; erro?: string }> {
   if (!env('OPENAI_API_KEY').trim()) return { conversas: 0 };
   if (await rpc('tarefas_srv_trava_pegar', { p_nome: 'aquecer', p_segundos: 240 }) !== true) return { conversas: 0, ocupado: true };
+  const agora = Math.floor(Date.now() / 1000);
   try {
     const visto = Number(await rpc('tarefas_srv_trava_visto', { p_nome: 'aquecer' })) || 0;
-    const agora = Math.floor(Date.now() / 1000);
     const desde = visto > 0 ? visto - 120 : agora - 36 * 3600;  // folga de 2 min para não perder evento na virada
-    const talks = new Set<number>();
+    const tempos: Record<number, number> = {};  // primeiro evento de cada conversa dentro da janela
+    let teto: number | null = null, cheio = false;
     for (let page = 1; page <= 5; page++) {
-      const j: any = await kommo(`/api/v4/events?filter[type][]=incoming_chat_message&filter[created_at][from]=${desde}&limit=100&page=${page}`).catch(() => null);
-      const a = j?._embedded?.events || [];
-      for (const e of a) { const t = talkDoEvento(e); if (t > 0) talks.add(t); }
-      if (a.length < 100) break;
+      const j: any = await kommo(`/api/v4/events?filter[type][]=incoming_chat_message&filter[created_at][from]=${desde}&order[created_at]=asc&limit=100&page=${page}`);  // erro sobe: não avança
+      const a: any[] = j?._embedded?.events || [];  // 204 (sem eventos) vem como null
+      for (const e of a) {
+        const t = talkDoEvento(e), c = Number(e?.created_at) || 0;
+        if (t > 0 && (tempos[t] === undefined || c < tempos[t])) tempos[t] = c;
+        if (c > (teto ?? 0)) teto = c;
+      }
+      if (a.length < 100) { cheio = false; break; }
+      cheio = true;
     }
-    let conversas = 0;
-    for (const talk of [...talks].slice(0, AQUECER_MAX_CONVERSAS)) {
+    if (!cheio) teto = null;  // leu tudo até agora
+    const ordem = Object.keys(tempos).map(Number).sort((x, y) => tempos[x] - tempos[y]);
+    const lidas = new Set<number>();
+    for (const talk of ordem.slice(0, AQUECER_MAX_CONVERSAS)) {
       try {
         const j: any = await kommo(`/api/v4/talks/${talk}/messages?limit=30`);
         const msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
         await transcreverRecebidos(talk, msgs);  // grava no cache o que foi transcrito
-        conversas++;
+        lidas.add(talk);
       } catch (e) {
         console.error('kf-tarefas aquecer', String((e as Error)?.message || e).slice(0, 80));  // só o código do erro
       }
       await new Promise(r => setTimeout(r, 350));  // ritmo do Kommo
     }
-    await rpc('tarefas_srv_trava_soltar', { p_nome: 'aquecer', p_visto: agora });
-    return { conversas };
+    const naoLidas = ordem.filter(t => !lidas.has(t));
+    const ponto = pontoDoAquecer(tempos, naoLidas, teto, agora, false);
+    await rpc('tarefas_srv_trava_soltar', { p_nome: 'aquecer', p_visto: ponto });
+    return { conversas: lidas.size, pendentes: naoLidas.length };
   } catch (e) {
-    console.error('kf-tarefas aquecer geral', String((e as Error)?.name || 'falha').slice(0, 40));
-    await rpc('tarefas_srv_trava_soltar', { p_nome: 'aquecer', p_visto: 0 }).catch(() => null);  // não avança o ponto da última passada
-    return { conversas: 0 };
+    console.error('kf-tarefas aquecer geral', String((e as Error)?.message || e).slice(0, 80));
+    await rpc('tarefas_srv_trava_soltar', { p_nome: 'aquecer', p_visto: 0 }).catch(() => null);  // não avança o ponto
+    return { conversas: 0, erro: 'eventos ou conversas não lidos; a próxima passada tenta de novo' };
   }
 }
 
@@ -1633,7 +1659,8 @@ Deno.serve(async (req: Request) => {
         if (lido && lido.audio > 0) return json({ precisaTexto: true, erro: 'A pessoa mandou um áudio que a IA ainda não ouviu. Ouça no Kommo e escreva aqui o que foi dito.' });
         if (!lido || !lido.texto || lido.soMidia) return json({ precisaTexto: true });
         const hist = lido.historico ? `Histórico recente da conversa, dos dois lados (use para entender o contexto; não responda a isto e não repita o que já foi dito): """${lido.historico}""".\n` : '';
-        const bloco = `${hist}O que a pessoa disse e ainda não foi respondido (responda a isto): """${lido.texto}""".`;
+        const corte = lido.cortado ? 'Atenção: o início desta mensagem não coube e ficou de fora; não suponha o que faltou.\n' : '';
+        const bloco = `${hist}${corte}O que a pessoa disse e ainda não foi respondido (responda a isto): """${lido.texto}""".`;
         const SEM = 'Não tenho o texto da mensagem recebida; não invente o que foi dito.';
         const out = await perguntarIA(eu, p.includes(SEM) ? p.replace(SEM, bloco) : `${bloco}\nO pedido: ${p}`, q.contexto);
         return json({ ...out, lido: { trecho: lido.texto.replace(/\s+/g, ' ').slice(-140), n: lido.n } });
