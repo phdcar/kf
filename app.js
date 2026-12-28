@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 165;
+const VERSAO = 166;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2031,6 +2031,40 @@ function render() {
   if (adiando) { const i = $('mot'); if (i && document.activeElement !== i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
 }
 const redesenhar = () => { const y = rolY(); render(); rolar(y); };
+// Trocar de aba ou de pessoa (Carlos, 28/12): o mesmo fade das janelas, nos dois desenhos. A tela nova entra na hora, já na
+// altura e na rolagem certas; a antiga fica por cima, parada onde estava, e uma se dissolve na outra. As opacidades somam
+// sempre 1 (plus-lighter, em app.css), então o que é igual nas duas não pisca. Troca no meio de outra parte de onde estava.
+const FADE_ABA = { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' };  // igual a --fade-abre
+let telaSai = [], telaEntra = null;
+function trocaTela(fn) {
+  const app = $('app');
+  if (menosMov.matches || /gota-/.test(app.className)) return fn();  // durante a entrada, a gota cuida da tela
+  const y = rolY(), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1, antigos = [...app.childNodes], op = +getComputedStyle(app).opacity;
+  const anims = app.getAnimations({ subtree: true }).filter(a => a !== telaEntra).map(a => [a.effect.target, a.effect.pseudoElement, a.animationName, a.currentTime]);
+  const rolados = [...app.querySelectorAll('.mapa-tab-w,.ia-ex')].map(e => [e, e.scrollLeft]);
+  fn();
+  if (!antigos.length || antigos[0].isConnected) return;  // nada mudou (redesenho adiado)
+  const sai = document.createElement('div');
+  sai.className = 'tela-sai'; sai.inert = true; sai.setAttribute('aria-hidden', 'true');
+  sai.append(...antigos);
+  sai.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  sai.style.top = `${(rolY() - y) / z}px`;
+  let caixa = document.querySelector('.telas-saem');
+  if (!caixa) { caixa = document.createElement('div'); caixa.className = 'telas-saem'; caixa.append(document.createElement('div')); app.before(caixa); }
+  // a antiga aparece só até o fim da tela visível ou da página nova: não estica a rolagem
+  const r = app.getBoundingClientRect();
+  caixa.firstChild.style.height = `${Math.max(r.height, innerHeight - r.top) / z}px`;
+  caixa.firstChild.append(sai);
+  // o que pulsa continua do ponto em que estava, parado
+  for (const a of sai.getAnimations({ subtree: true })) { const v = anims.find(x => x[0] === a.effect.target && x[1] === a.effect.pseudoElement && x[2] === a.animationName); if (v) a.currentTime = v[3]; a.pause(); }
+  rolados.forEach(([e, x]) => { e.scrollLeft = x; });
+  telaSai.push({ el: sai, op });
+  if (telaSai.length > 3) telaSai.shift().el.remove();
+  for (const t of telaSai) { if (t.an) { t.op = +getComputedStyle(t.el).opacity; t.an.cancel(); } t.an = t.el.animate({ opacity: [t.op, 0] }, FADE_ABA); }
+  telaEntra?.cancel();
+  const entra = telaEntra = app.animate({ opacity: [0, 1] }, FADE_ABA);
+  entra.onfinish = () => { entra.cancel(); telaEntra = null; telaSai = []; caixa.remove(); };
+}
 
 // ---------- gaveta lateral (item 5, 10/12): adiar, mudar, desfazer e "por que mudou" abrem por cima da lista ----------
 // O formulário é o mesmo de antes (mesmas regras e campos); só deixa de empurrar a lista. A lista fica atrás, no lugar.
@@ -2205,7 +2239,7 @@ async function carregarFontes() {
 }
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
-addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; gota(render, true); rolar(0); });
+addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; trocaTela(() => { render(); rolar(0); }); });
 // ---------- barra das abas em vidro (v36): a lente escorrega até a aba escolhida, estica no caminho e volta como gota;
 // dá para segurar e arrastar o dedo pela barra (a lente vai junto e cresce, como no iOS 26). A luz segue o dedo ou o mouse.
 const lente = document.createElement('i');
@@ -2563,8 +2597,8 @@ document.addEventListener('click', e => {
   const abb = e.target.closest('[data-ab]'); if (abb && iaR) { iaSel = Number(abb.dataset.ab); mostrarIA(iaR); return; }
   const pi = e.target.closest('[data-pia]');
   if (pi) { const t = (F?.pendencias?.itens || []).find(x => String(x.id) === pi.dataset.pia); if (t) abrirIA({ n: t.lead?.nome || '', x: [t.texto, t.lead?.etapa, t.atraso > 0 ? `pendente há ${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') }); return; }
-  const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; quadro = null; if (vt.classList.contains('al')) { redesenhar(); document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); } else gota(redesenhar, true); return; }
-  const vc = e.target.closest('[data-vista-c]'); if (vc) { const v = vc.dataset.vistaC; if (QUADRO_DE[v]) { vistaC = 'hoje'; abrirQuadro(QUADRO_DE[v]); } else { vistaC = v; quadro = null; if (vc.classList.contains('al')) redesenhar(); else gota(redesenhar, true); } return; }
+  const vt = e.target.closest('[data-vista]'); if (vt) { vista = vt.dataset.vista; quadro = null; if (vt.classList.contains('al')) { redesenhar(); document.getElementById('panorama')?.scrollIntoView({ behavior: 'smooth' }); } else trocaTela(redesenhar); return; }
+  const vc = e.target.closest('[data-vista-c]'); if (vc) { const v = vc.dataset.vistaC; if (QUADRO_DE[v] && !vc.matches('[role=tab]')) { vistaC = 'hoje'; abrirQuadro(QUADRO_DE[v]); } else { vistaC = v; quadro = null; if (vc.classList.contains('al')) redesenhar(); else trocaTela(redesenhar); } return; }
   const qa = e.target.closest('[data-qa]') || (!e.target.closest('a,button,details') && e.target.closest('[data-q]'));
   if (qa) { const id = Number(qa.dataset.qid) || null; abrirQuadro(qa.dataset.qa || qa.dataset.q, id); return; }
   const hm = e.target.closest('.hero-m'); if (hm && !e.target.closest('button')) { hm.classList.toggle('toda'); return; }
@@ -2727,13 +2761,7 @@ carregar();
 // encolhe por último e vira a gota grande, que balança; dois pingos sobem para a massa e um pingo pende embaixo; a gota
 // reabre na peça maior e as outras saem dela; o conteúdo volta do borrão. Campo de distância com fusão suave, pintado na
 // placa de vídeo (WebGL) com luz pela inclinação da borda; sem WebGL, o mesmo campo em grade grossa no processador.
-// A gota não recebe toque (pointer-events:none). Troca de aba (gota): versão curta, sem pausa nem pingos.
-let gotaAtiva = false, gotaSegura = false, gotaEntrou = false;
-let gotaPonto = null;  // onde o dedo tocou por último: a gota nasce ali (28/12)
-addEventListener('pointerdown', e => { gotaSegura = true; gotaPonto = { x: e.clientX, y: e.clientY }; }, true);
-addEventListener('pointerup', () => { gotaSegura = false; }, true);
-addEventListener('pointercancel', () => { gotaSegura = false; }, true);
-addEventListener('keydown', () => { gotaPonto = null; }, true);
+// A gota não recebe toque (pointer-events:none). Só na entrada do aplicativo: abas e janelas trocam com fade (Carlos, 28/12).
 const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gotaEscuro = () => { const ap = document.documentElement.dataset.aparencia; return ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches); };
 const gotaApp = () => document.getElementById('app');
@@ -2812,7 +2840,7 @@ function gotaCPU(W, H, cor) {
   } };
 }
 // A: formas de partida; B(): formas de chegada (medidas quando a gota começa a reabrir)
-// o: { IN, pausa, OUT, pingos, direto, toque }. Resolve com a tela pronta ainda coberta; só então o canvas some.
+// o: { IN, pausa, OUT, pingos, direto }. Resolve com a tela pronta ainda coberta; só então o canvas some.
 let gotaLarga = null;  // a placa é uma só: gota nova encerra na hora a anterior, inclusive a que ainda está sumindo
 function gotaCampo(A, B, o) {
   return new Promise(resolve => {
@@ -2823,9 +2851,7 @@ function gotaCampo(A, B, o) {
     cv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:30;pointer-events:none;opacity:${o.direto ? 1 : 0};transition:opacity .09s linear`;
     document.body.append(cv);
     const sc = Math.max(.55, Math.min(1, W / 720)), RG = 100 * sc, RP = 45 * sc, KM = 30 * sc;
-    // um só foco: a gota nasce no ponto tocado (se houver) e se reparte daí; sem toque, no centro
-    const pt = o.toque && gotaPonto ? gotaPonto : null; gotaPonto = null;
-    const CX = pt ? Math.max(RG, Math.min(W - RG, pt.x)) : W / 2, CY = pt ? Math.max(RG, Math.min(H - RG, pt.y)) : H * .4;
+    const CX = W / 2, CY = H * .4;
     const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa, ep = o.pausa / 900;
     // de cima para baixo, com a peça maior na frente: é ela que vira a gota grande e reabre primeiro
     const ordem = fs => { const l = [...fs].sort((a, b) => a.y - b.y); let m = 0; l.forEach((f, i) => { if (f.w * f.h > l[m].w * l[m].h) m = i; }); l.unshift(l.splice(m, 1)[0]); return l; };
@@ -2875,35 +2901,21 @@ function gotaCampo(A, B, o) {
 // o conteúdo volta do borrão, dentro das peças já no lugar
 function gotaConteudo(app, espera) {
   app.classList.add('gota-vazio');
-  app.classList.remove('gota-entra', 'gota-on');
+  app.classList.remove('gota-entra');
   setTimeout(() => { app.classList.add('gota-fim'); app.classList.remove('gota-vazio'); setTimeout(() => app.classList.remove('gota-fim'), 560); }, espera);
 }
 // entrada: as caixas do carregamento se fundem na gota; fn() monta a tela escondida; a gota reabre nos cartões
 function gotaIntro(fn) {
   const app = gotaApp();
-  if (!gotaOn() || !app) { fn(); gotaEntrou = true; return; }
+  if (!gotaOn() || !app) { fn(); return; }
   const sk = gotaRets(app.querySelectorAll('.sk .q'));
   app.classList.add('gota-entra');
   fn();
   const A = gotaRets(app.children);
-  if (!A.length) { app.classList.remove('gota-entra'); gotaEntrou = true; return; }
+  if (!A.length) { app.classList.remove('gota-entra'); return; }
   const P0 = sk.length ? sk : [{ x: innerWidth / 2, y: innerHeight * .4, w: 0, h: 0, r: 0 }];   // sem as caixas, a bola nasce do nada, no centro
-  gotaCampo(P0, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: 700, pausa: 900, OUT: 800, pingos: true, direto: true }).then(() => { gotaEntrou = true; gotaConteudo(app, 240); });
+  gotaCampo(P0, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: 700, pausa: 900, OUT: 800, pingos: true, direto: true }).then(() => { gotaConteudo(app, 240); });
 }
-// troca de aba: versão curta, só fundir e reabrir
-async function gota(fn, rapido = false) {
-  const app = gotaApp();
-  if (gotaAtiva || !gotaOn() || gotaSegura || !app || !gotaEntrou) return fn();
-  const A = gotaRets(app.children);
-  if (!A.length) return fn();
-  gotaAtiva = true;
-  app.classList.add('gota-on');
-  fn();
-  await gotaCampo(A, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: rapido ? 200 : 280, pausa: 0, OUT: rapido ? 280 : 340, toque: true });
-  gotaConteudo(app, 60);
-  gotaAtiva = false;
-}
-
 // ---------- elástico nas bordas (Rubber Band, Carlos 26/12) ----------
 // Arrastar ou rolar além do fim do conteúdo: a tela cede com resistência crescente e, ao soltar, volta com mola para o limite.
 // Só age quando o dedo está na borda e puxa para fora; o resto da rolagem é do navegador. Os botões de segurar, o pop-up
