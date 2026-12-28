@@ -721,6 +721,7 @@ const ROTULO_MIDIA = { voice: '[áudio]', audio: '[áudio]', picture: '[imagem]'
 // caracteres invisíveis (marca de anúncio no começo da mensagem) saem antes
 function semNumeros(t) { return String(t || '').replace(/[\u200b-\u200f\u2060-\u2064\ufeff]/g, '').replace(/\d[\d .()\/-]{6,}\d/g, '[número]'); }
 // mensagens recebidas depois da última resposta de alguém da equipe, da mais antiga para a mais nova
+const AUDIO_TIPOS = ['voice', 'audio'];
 function recebidoDe(mensagens) {
   const ms = [...(mensagens || [])].filter(m => m && Number(m.created_at) > 0).sort((a, b) => a.created_at - b.created_at);
   let ini = 0;
@@ -728,14 +729,15 @@ function recebidoDe(mensagens) {
   const ent = ms.slice(ini).filter(m => m.type === 'incoming');
   const linhas = ent.map(m => semNumeros(String(m.text || '').trim()) || ROTULO_MIDIA[m.message_type] || '').filter(Boolean);
   const texto = linhas.join('\n').slice(-800).trim();
-  return { texto, n: ent.length, soMidia: !!ent.length && !linhas.some(l => !/^\[[^\]]+\]$/.test(l)) };
+  // áudio da paciente sem texto (voz não transcrita): a IA não sugere enquanto houver (28/12, Carlos: nada sem ter lido o que ela disse)
+  const audio = ent.filter(m => AUDIO_TIPOS.includes(m.message_type) && !String(m.text || '').trim()).length;
+  return { texto, n: ent.length, audio, soMidia: !!ent.length && !linhas.some(l => !/^\[[^\]]+\]$/.test(l)) };
 }
 // END leitura-recebido
 async function lerRecebido(talk: number) {
   try {
     const j: any = await kommo(`/api/v4/talks/${talk}/messages?limit=30`);
-    const r = recebidoDe(j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []));
-    return r.texto && !r.soMidia ? r : null;
+    return recebidoDe(j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []));
   } catch (e) {
     console.error('kf-tarefas leitura da conversa', String((e as Error)?.message || e).slice(0, 80));  // só o código do erro, nunca o texto
     return null;
@@ -1502,7 +1504,8 @@ Deno.serve(async (req: Request) => {
       if (p.length < 3) return json({ erro: 'Escreva o que a pessoa respondeu.' }, 400);
       if (q.ler) {  // a ficha pede a leitura da conversa; sem leitura, não há sugestão (a equipe cola a mensagem)
         const lido = Number(q.talk) > 0 ? await lerRecebido(Number(q.talk)) : null;
-        if (!lido) return json({ precisaTexto: true });
+        if (lido && lido.audio > 0) return json({ precisaTexto: true, erro: 'Há áudio da paciente ainda não lido. Ouça e cole aqui o que ela disse, para responder com base nisso.' });
+        if (!lido || !lido.texto || lido.soMidia) return json({ precisaTexto: true });
         const bloco = `Mensagens que a pessoa escreveu (lidas no Kommo, da mais antiga para a mais nova): """${lido.texto}""". Responda ao que a pessoa escreveu.`;
         const SEM = 'Não tenho o texto da mensagem recebida; não invente o que foi dito.';
         const out = await perguntarIA(eu, p.includes(SEM) ? p.replace(SEM, bloco) : `${bloco}\nO pedido: ${p}`, q.contexto);
