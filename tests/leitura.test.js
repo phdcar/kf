@@ -129,5 +129,11 @@ assert.deepStrictEqual(f.falas, [], 'cache atrasado não mostra falas');
 assert.strictEqual(f.atrasado, true);
 // no máximo 3 falas, as mais novas
 f = falasPendentes([1, 2, 3, 4].map(i => linha(1000 + i, 'paciente', 'fala ' + i)), 1004);
-assert.deepStrictEqual(f.falas.map(x => x.texto), ['fala 2', 'fala 3', 'fala 4']);
+assert.deepStrictEqual(f.falas.map(x => x.texto), ['fala 1', 'fala 2', 'fala 3', 'fala 4'], 'todas as falas sem resposta, sem o corte de 3');
+assert.strictEqual(f.deFora, 0);
+// muitas falas longas: até 1200 caracteres, o mais novo fica, e o sinal diz que há mais
+f = falasPendentes([1, 2, 3].map(i => linha(1000 + i, 'paciente', String(i).repeat(500))), 1003);
+assert.strictEqual(f.falas.length, 2, 'duas de 500 cabem em 1200; a terceira sai');
+assert.ok(f.falas[1].texto.startsWith('3'), 'o mais novo fica');
+assert.strictEqual(f.deFora, 1, 'sinal de que há mais no Kommo');
 console.log('ok: falas pendentes da espera');

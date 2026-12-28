@@ -869,9 +869,19 @@ function falasPendentes(linhas, ultimaEntradaSeg) {
   const ultimo = ms.length ? ms[ms.length - 1].em_msg : 0;
   const atrasado = !!ultimaEntradaSeg && ultimo < ultimaEntradaSeg;  // o cache está atrás da última mensagem: não mostra fala antiga
   const audiosSemTexto = pend.filter(m => !m.texto && (m.tipo === 'voice' || m.tipo === 'audio')).length;
-  const falas = atrasado ? [] : pend.filter(m => m.texto).slice(-3).map(m => ({ texto: String(m.texto), transcrito: !!m.transcrito, quando: m.em_msg }));
-  return { falas, audiosSemTexto: atrasado ? 0 : audiosSemTexto, atrasado };
+  if (atrasado) return { falas: [], deFora: 0, audiosSemTexto: 0, atrasado };
+  // todas as falas sem resposta, da mais nova para trás, até LIMITE_FALAS caracteres; o resto vira um sinal "há mais no Kommo"
+  const comTexto = pend.filter(m => m.texto);
+  const mantidas = []; let total = 0;
+  for (let i = comTexto.length - 1; i >= 0; i--) {
+    const t = String(comTexto[i].texto);
+    if (mantidas.length && total + t.length > LIMITE_FALAS) break;
+    mantidas.unshift({ texto: t.slice(-LIMITE_FALAS), transcrito: !!comTexto[i].transcrito, quando: comTexto[i].em_msg });
+    total += t.length;
+  }
+  return { falas: mantidas, deFora: comTexto.length - mantidas.length, audiosSemTexto, atrasado };
 }
+const LIMITE_FALAS = 1200;
 // END falas-espera
 // Lista de espera: junta a cada pessoa as falas que ainda não têm resposta (só do cache; sem cache recente, não mostra fala antiga).
 async function juntarFalas(itens: any[]) {
@@ -885,7 +895,7 @@ async function juntarFalas(itens: any[]) {
   for (const l of linhas) { const k = Number(l.talk_id); if (!porTalk.has(k)) porTalk.set(k, []); porTalk.get(k)!.push(l); }
   for (const x of itens) {
     const r = falasPendentes(porTalk.get(Number(x.talk)) || [], segundosDe(x.desde));
-    x.falas = r.falas; x.audiosSemTexto = r.audiosSemTexto; x.falasAtrasadas = r.atrasado;
+    x.falas = r.falas; x.falasDeFora = r.deFora; x.audiosSemTexto = r.audiosSemTexto; x.falasAtrasadas = r.atrasado;
   }
 }
 
