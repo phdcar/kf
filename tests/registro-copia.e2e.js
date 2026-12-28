@@ -47,8 +47,9 @@ const srv = http.createServer((q, r) => {
   const e = envios[0] || {};
   ok(e.acao === 'registrar_copia' && e.lead === 556 && e.tela === 'proxima' && e.ideia === 'modelo', 'registro leva lead, tela e tipo da ideia');
   ok(e.texto === 'Oi, [nome]! Tudo bem?', `o texto vai sem o nome da paciente (${e.texto})`);
-  ok(e.situacao === 'Lead novo', 'registro leva a situação que a equipe via');
+  ok(e.situacao === 'proxima', `registro leva a situação em rótulo fechado (${e.situacao})`);
   ok(!JSON.stringify(e).includes('Ana'), 'nenhum pedaço do nome da paciente vai ao registro');
+  // origem, situação, abordagem e limpeza de nome da ficha: cobertas por tests/registro-copia.test.js (a ficha não expõe o estado ao teste)
   ok(erros.length === 0, `sem erros na página (${erros.join(' | ') || 'nenhum'})`);
   await b.close(); srv.close();
   console.log(falhas ? `\n${falhas} falha(s)` : '\nTodos os testes passaram.');

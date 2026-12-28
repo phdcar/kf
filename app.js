@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 136;
+const VERSAO = 137;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2168,26 +2168,55 @@ async function mudar(id, estado, mot, semAviso, volta, nota, modo, pend) {
   if (antesAt && !atrasadas(p).length) return toast('Nada mais atrasado. Respira 🌷', true, undo);
   toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'A pessoa'), false, undo);
 }
-// Aprender com o que foi enviado (28/12): cada cópia, de qualquer botão, vai à função com o texto (sem nomes),
-// a situação, a origem e a versão do app. Sem lead conhecido não há o que cruzar depois, então não grava.
 const TELA_ACAO = { 'gch-copiar': ['gancho', 'ia'], 'ia-copiar': ['pergunta', 'ia'], 'cad-copiar': ['caminho', 'modelo'], 'copiar-hero': ['proxima', 'modelo'], 'copiar': ['tarefa', 'modelo'], 'copiar-se': ['lista', 'modelo'] };
+// Rótulos fechados da situação: a descrição livre da tarefa pode trazer nome ou dado de saúde, então não sai
+const SITUACOES_COPIA = ['espera_janela_aberta', 'espera_janela_fechada', 'espera', 'ficha', 'proxima', 'confirmar', 'tarefa', 'lista', 'pergunta', 'caminho'];
+function situacaoCopia(tela, esp) {
+  if (esp) { const j = esp.situacao?.janela; return j ? (j.aberta ? 'espera_janela_aberta' : 'espera_janela_fechada') : 'espera'; }
+  return SITUACOES_COPIA.includes(tela) ? tela : 'ficha';
+}
+// Nome sem diferença de maiúsculas, acento nem espaço: "ana  LIMA" e "Ana Lima" saem como [nome]
+const VARIANTES = { a: 'aáàâãä', e: 'eéèêë', i: 'iíìîï', o: 'oóòôõö', u: 'uúùûü', c: 'cç', n: 'nñ' };
+function padraoNome(p) {
+  return [...p].map(ch => {
+    if (/\s/.test(ch)) return '\\s+';
+    const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return VARIANTES[base] ? `[${VARIANTES[base]}]` : ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }).join('');
+}
+// Sem lookbehind (iPhones antigos não têm): o caractere antes do nome entra no grupo e volta no lugar
 function limpaNomes(txt, nome) {
-  let s = String(txt);
-  for (const p of [String(nome || '').trim(), ...String(nome || '').trim().split(/\s+/)]) if (p.length >= 3) s = s.split(p).join('[nome]');
+  let s = String(txt || '');
+  const partes = String(nome || '').trim().split(/\s+/).filter(p => p.length >= 3);
+  if (!partes.length) return s;
+  const pedacos = [partes.join(' '), ...partes].sort((x, y) => y.length - x.length);
+  for (const p of pedacos) s = s.replace(new RegExp(`(^|[^\\p{L}])${padraoNome(p)}(?![\\p{L}])`, 'giu'), '$1[nome]');
   return s;
 }
+// Aprender com o que foi enviado (28/12): cada cópia, de qualquer botão, vai à função com o texto (sem nomes),
+// a situação, a origem, a abordagem escolhida e a versão do app. Sem lead conhecido não há o que cruzar, então não grava.
+// Nunca atrapalha a cópia: qualquer erro aqui é engolido.
 function registrarCopia(btn, alvo) {
-  const b = btn.closest('a, button') || btn;
-  let tela = b.dataset.cop, ideia = b.dataset.ideia;
-  if (!tela) [tela, ideia] = TELA_ACAO[b.dataset.a] || ['copia', 'modelo'];
-  const cont = b.closest('[data-id], [data-hero]');
-  const tid = cont ? Number(cont.dataset.id ?? cont.dataset.hero) : NaN;
-  const vista = Number.isFinite(tid) && tid > 0 ? acharV(tid)[0] : null;
-  const lead = Number((b.getAttribute('href') || '').match(/\/leads\/detail\/(\d+)/)?.[1]) || Number(vista?.lead) || (tela === 'gancho' ? Number(gch?.esp?.lead) : 0);
-  if (!(lead > 0)) return;
-  const nome = vista?.n || gch?.n || '';
-  const situacao = vista?.x || (tela === 'gancho' ? (gch?.esp ? 'esperando_resposta' : 'ficha') : '');
-  funcao({ acao: 'registrar_copia', lead, tela, ideia: ideia || 'ia', situacao: String(situacao).slice(0, 80), origem: vista?.tp?.tipo || '', texto: limpaNomes(alvo?.textContent || '', nome).slice(0, 2000), regras: VERSAO }).catch(() => {});
+  try {
+    const b = btn.closest('a, button') || btn;
+    let tela = b.dataset.cop, ideia = b.dataset.ideia;
+    if (!tela) [tela, ideia] = TELA_ACAO[b.dataset.a] || ['copia', 'modelo'];
+    const cont = b.closest('[data-id], [data-hero]');
+    const tid = cont ? Number(cont.dataset.id ?? cont.dataset.hero) : NaN;
+    const vista = Number.isFinite(tid) && tid > 0 ? acharV(tid)[0] : null;
+    const esp = tela === 'gancho' ? gch?.esp : null;
+    const abs = tela === 'gancho' ? (gch?.r?.abordagens || []) : tela === 'pergunta' ? (iaR?.abordagens || []).filter(x => x && x.mensagem) : [];
+    const sel = tela === 'gancho' ? Number(gch?.sel) : Number(iaSel);
+    const ab = abs[sel] || null;
+    const lead = Number((b.getAttribute('href') || '').match(/\/leads\/detail\/(\d+)/)?.[1]) || Number(vista?.lead) || Number(esp?.lead) || Number(iaCtx?.lead) || 0;
+    if (!(lead > 0)) return;
+    const nome = vista?.n || gch?.n || iaCtx?.n || '';
+    funcao({
+      acao: 'registrar_copia', lead, tela, ideia: ideia || 'ia', situacao: situacaoCopia(tela, esp),
+      origem: vista?.tp?.tipo || esp?.tp?.tipo || '', abordagem: ab ? String(ab.nome || '').slice(0, 60) : '', posicao: ab ? sel : -1,
+      texto: limpaNomes(alvo?.textContent || '', nome).slice(0, 2000), regras: VERSAO,
+    }).catch(() => {});
+  } catch (e) { /* o registro nunca atrapalha a cópia */ }
 }
 function copiar(btn, alvo) {
   if (!alvo) return;
