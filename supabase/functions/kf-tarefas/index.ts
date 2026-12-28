@@ -729,15 +729,18 @@ function recebidoDe(mensagens) {
   const ent = ms.slice(ini).filter(m => m.type === 'incoming');
   const linhas = ent.map(m => (m.transcrito ? '[áudio transcrito] ' : '') + (semNumeros(String(m.text || '').trim()) || ROTULO_MIDIA[m.message_type] || '')).filter(Boolean);
   const texto = linhas.join('\n').slice(-800).trim();
+  // histórico recente dos dois lados, antes do que a pessoa escreveu sem resposta (para entender o contexto, não para repetir)
+  const antes = ms.slice(0, ini).filter(m => (m.type === 'incoming' || (m.type === 'outgoing' && m.author && m.author.type === 'internal')) && (String(m.text || '').trim() || m.transcrito || ROTULO_MIDIA[m.message_type]));
+  const historico = antes.map(m => { const quem = m.type === 'incoming' ? 'Paciente' : 'Equipe'; const t = (m.transcrito ? '[áudio transcrito] ' : '') + (semNumeros(String(m.text || '').trim()) || ROTULO_MIDIA[m.message_type] || ''); return `${quem}: ${t.slice(0, 300)}`; }).join('\n').slice(-2000).trim();
   // áudio da paciente sem texto (voz não transcrita): a IA não sugere enquanto houver (28/12, Carlos: nada sem ter lido o que a pessoa disse)
   const audio = ent.filter(m => AUDIO_TIPOS.includes(m.message_type) && !m.transcrito && !String(m.text || '').trim()).length;
-  return { texto, n: ent.length, audio, soMidia: !!ent.length && !linhas.some(l => !/^\[[^\]]+\]$/.test(l)) };
+  return { texto, historico, n: ent.length, audio, soMidia: !!ent.length && !linhas.some(l => !/^\[[^\]]+\]$/.test(l)) };
 }
 // END leitura-recebido
 // Transcrição de áudio da paciente (28/12, Carlos: a IA ouve antes de sugerir). Só o que chegou depois da última resposta da equipe.
 // O áudio fica só na memória desta leitura: não vai a log, banco nem cache. Segue redirecionamento só para domínios da lista.
 const AUDIO_HOSTS = ['drive-c.kommo.com', 'storage.googleapis.com'];
-const AUDIO_MAX_BYTES = 5_000_000, AUDIO_MAX_QTD = 5, AUDIO_TIMEOUT_MS = 12_000, OPENAI_MODELO = 'gpt-transcribe';
+const AUDIO_MAX_BYTES = 5_000_000, AUDIO_MAX_QTD = 5, AUDIO_MAX_ANTIGOS = 8, AUDIO_TIMEOUT_MS = 12_000, OPENAI_MODELO = 'gpt-transcribe';
 async function baixarAudio(link: string): Promise<{ bytes: Uint8Array; tipo: string } | null> {
   let u: URL;
   try { u = new URL(link, KOMMO); } catch { return null; }
@@ -770,19 +773,25 @@ async function transcrever(bytes: Uint8Array, tipo: string): Promise<string | nu
 }
 async function transcreverRecebidos(mensagens: any[]): Promise<any[]> {
   if (!env('OPENAI_API_KEY').trim()) return mensagens;
-  const ms = mensagens.map(m => ({ ...m }));
-  const alvos = ms.filter(m => m && m.type === 'incoming' && AUDIO_TIPOS.includes(m.message_type) && !String(m.text || '').trim()).slice(-AUDIO_MAX_QTD);
-  for (const m of alvos) {
-    try {
-      const link = m.attachment?.link;
-      if (!link) continue;
-      const a = await baixarAudio(String(link));
-      if (!a) continue;
-      const t = await transcrever(a.bytes, a.tipo);
-      if (t) { m.text = t; m.transcrito = true; }
-    } catch (e) {
-      console.error('kf-tarefas áudio', String((e as Error)?.name || 'falha').slice(0, 40));  // só o tipo de erro
-    }
+  const ms = mensagens.map(m => ({ ...m })).filter(m => m && Number(m.created_at) > 0).sort((a, b) => a.created_at - b.created_at);
+  let ini = 0;
+  ms.forEach((m, i) => { if (m.type === 'outgoing' && m.author && m.author.type === 'internal') ini = i + 1; });
+  const semTexto = (m: any) => AUDIO_TIPOS.includes(m.message_type) && !String(m.text || '').trim() && m.attachment?.link;
+  // primeiro o que a pessoa mandou sem resposta (bloqueia se falhar); depois os áudios antigos dos dois lados (falha não bloqueia)
+  const pendentes = ms.filter((m, i) => i >= ini && m.type === 'incoming' && semTexto(m)).slice(-AUDIO_MAX_QTD);
+  const antigos = ms.filter((m, i) => i < ini && semTexto(m)).slice(-AUDIO_MAX_ANTIGOS);
+  const alvos = [...pendentes, ...antigos];
+  for (let i = 0; i < alvos.length; i += 4) {
+    await Promise.all(alvos.slice(i, i + 4).map(async m => {
+      try {
+        const a = await baixarAudio(String(m.attachment.link));
+        if (!a) return;
+        const t = await transcrever(a.bytes, a.tipo);
+        if (t) { m.text = t; m.transcrito = true; }
+      } catch (e) {
+        console.error('kf-tarefas áudio', String((e as Error)?.name || 'falha').slice(0, 40));  // só o tipo de erro
+      }
+    }));
   }
   return ms;
 }
@@ -1559,7 +1568,8 @@ Deno.serve(async (req: Request) => {
         const lido = Number(q.talk) > 0 ? await lerRecebido(Number(q.talk)) : null;
         if (lido && lido.audio > 0) return json({ precisaTexto: true, erro: 'A pessoa mandou um áudio que a IA ainda não ouviu. Ouça no Kommo e escreva aqui o que foi dito.' });
         if (!lido || !lido.texto || lido.soMidia) return json({ precisaTexto: true });
-        const bloco = `Mensagens que a pessoa escreveu (lidas no Kommo, da mais antiga para a mais nova): """${lido.texto}""". Responda ao que a pessoa escreveu.`;
+        const hist = lido.historico ? `Histórico recente da conversa, dos dois lados (use para entender o contexto; não responda a isto e não repita o que já foi dito): """${lido.historico}""".\n` : '';
+        const bloco = `${hist}O que a pessoa disse e ainda não foi respondido (responda a isto): """${lido.texto}""".`;
         const SEM = 'Não tenho o texto da mensagem recebida; não invente o que foi dito.';
         const out = await perguntarIA(eu, p.includes(SEM) ? p.replace(SEM, bloco) : `${bloco}\nO pedido: ${p}`, q.contexto);
         return json({ ...out, lido: { trecho: lido.texto.replace(/\s+/g, ' ').slice(-140), n: lido.n } });
