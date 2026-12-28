@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 158;
+const VERSAO = 159;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -158,6 +158,8 @@ const NOME_INICIAL = /^[\p{L}'’-]+( [\p{L}'’-]+)* \p{L}\.$/u;
 const ehNome = d => !!(d && d.n && (d.pac || d.lead || NOME_INICIAL.test(String(d.n).trim())));
 // nome curto para o aviso do topo: primeiro e último nome (28/12)
 const nomeCurto = n => { const p = nomeBonito(n).split(' ').filter(Boolean); return p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : p.join(' '); };
+// nas caixas pequenas de Hoje o nome de pessoa também fica curto, para caber na linha com a hora; tarefa sem paciente fica inteira
+const nomeCaixa = (n, gente = true) => gente && n && !/ e |\(/.test(n) ? nomeCurto(n) : n;
 function nomeBonito(n) {
   const s = String(n || '').trim().replace(/\s+/g, ' ');
   if (!s) return s;
@@ -1413,7 +1415,7 @@ function linhaT(t, k) {
   const feita = t.estado === 'feita', adiada = t.estado === 'adiada';
   const h = feita ? `✓ ${hora(t.raw.marcado_em)}` : adiada ? 'adiada' : t.atraso ? quando(t.atraso) : t.obrig ? 'ao fechar' : t.h || (t.nivel === 'agora' ? 'agora' : t.nivel === 'semana' ? 'semana' : 'hoje');
   const c = feita ? 'g' : adiada ? 'a' : t.atraso || t.obrig || t.nivel === 'agora' ? 'r' : t.nivel === 'semana' ? 'g' : 'a';
-  return { n: t.n, h, c, hc: feita ? 'g' : t.atraso ? 'r' : '', at: `data-qa="${k}" data-qid="${t.id}"`, cls: feita ? 'feito' : '' };
+  return { n: nomeCaixa(t.n, ehNome(t)), h, c, hc: feita ? 'g' : t.atraso ? 'r' : '', at: `data-qa="${k}" data-qid="${t.id}"`, cls: feita ? 'feito' : '' };
 }
 // ícones de tipo e nível (22/12) antes do nome: 🏠 da casa, 📣 tráfego, 🌿 bio; ⭐ VIP, 👑 Queen
 // ícone de tipo e nível (22/12): SVG no traço da página, com nome para leitor de tela e no título
@@ -1507,9 +1509,9 @@ function legendaTipo(dono) {
 function linhaEsp(x, comDono) {
   const m = minDesde(x);
   const jn = x.situacao?.janela;  // o que explica a ordem: quem tem janela aberta mostra quanto resta; o resto, que usa modelo
-  return { n: x.nome, ico: iconesTipo(x.tp), h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'Modelo Meta') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
+  return { n: nomeCaixa(x.nome), ico: iconesTipo(x.tp), h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'Modelo Meta') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
 }
-const linhaPendQ = t => ({ n: t.lead?.nome || t.texto, ico: iconesTipo(t.tp), h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
+const linhaPendQ = t => ({ n: t.lead?.nome ? nomeCaixa(t.lead.nome) : t.texto, ico: iconesTipo(t.tp), h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
 // procura a paciente que espera, para a ficha saber desde quando e em que etapa ela está
 const acharEsp = k => (F?.sinais ? [...(F.sinais.aguardando || []), ...(F.sinais.semRetorno || [])] : []).find(x => chaveEsp(x) === k) || null;
 
@@ -1554,11 +1556,11 @@ function quadrosEquipe(p) {
       vazio: F ? 'Nada fora do lugar' : 'Lendo o Kommo e o Faccia…',
       html: () => (blocoAlertas(p) || '') + blocoSemPasso(p) || vazioQ('Nada fora do lugar agora. Eu sigo de olho no Kommo e no Faccia.') },
     { k: 'agenda', l: CONFIRMA.includes(p.id) && cf.length ? 'Confirmar' : 'Agenda', t: 'Agenda de hoje', n: cf.length || (F?.agenda ? ag.length : '…'), st: cf.length ? 'red' : 'azul',
-      rows: [...cf.map(a => ({ n: a.p, h: quandoAg(a).replace(' às ', ' '), c: 'r', hc: 'r', at: 'data-qa="agenda"' })), ...ag.filter(a => !cf.includes(a)).map(a => ({ n: a.p || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="agenda"', cls: a.st === 'atendida' ? 'feito' : '' }))],
+      rows: [...cf.map(a => ({ n: nomeCaixa(a.p), h: quandoAg(a).replace(' às ', ' '), c: 'r', hc: 'r', at: 'data-qa="agenda"' })), ...ag.filter(a => !cf.includes(a)).map(a => ({ n: nomeCaixa(a.p) || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="agenda"', cls: a.st === 'atendida' ? 'feito' : '' }))],
       vazio: F?.agenda ? 'Nada marcado hoje' : F?.agendaErro ? 'Faccia fora do ar' : 'Lendo o Faccia…',
       html: () => blocoConfirmar(p) + `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>` },
     { k: 'vem', l: 'Vem por aí', t: 'Vem por aí', n: vt.length + sem.length + fut.length, st: 'azul',
-      rows: [...vt.map(x => ({ n: x.n || '—', h: `volta ${diaSemana(x.volta)}`, c: 'l', at: 'data-qa="vem"' })), ...sem.map(t => linhaT(t, 'vem')), ...fut.map(linhaPendQ)],
+      rows: [...vt.map(x => ({ n: nomeCaixa(x.n, !!x.lead) || '—', h: `volta ${diaSemana(x.volta)}`, c: 'l', at: 'data-qa="vem"' })), ...sem.map(t => linhaT(t, 'vem')), ...fut.map(linhaPendQ)],
       vazio: 'Nada combinado para os próximos dias',
       html: () => blocoVoltam(vt, comDono) + secao(p, gSem, ts) + blocoKommo(fut, 'No Kommo, próximos 7 dias', 'Tarefas com prazo marcado no Kommo.', comDono) + (agFut.length ? `<section><h2>Agenda dos próximos dias<span class="cont">Faccia</span></h2>${[...new Set(agFut.map(a => a.dia))].slice(0, 5).map(d => `<h4 class="dia">${diaSemana(d)}, ${dataCurta(d)}</h4><div class="agenda">${agFut.filter(a => a.dia === d).map(linhaAg).join('')}</div>`).join('')}</section>` : '') || vazioQ('Nada combinado para os próximos dias.') },
     ...(LEADS.includes(p.id) && CAD ? [quadroCad()] : [])
@@ -1588,7 +1590,7 @@ function quadrosCarlos(p) {
   const ag = F?.agenda ? F.agenda.itens.filter(a => a.dia === F.agenda.hoje) : [];
   return [
     { k: 'aval', l: 'Avaliar', t: 'Para você avaliar', n: av.length, st: av.length ? 'amb' : 'ok',
-      rows: av.map(a => ({ n: a.n || TIPO_FILA(a), h: a.quem || '', c: 'l', at: 'data-qa="aval"', cls: 'forte' })), vazio: 'Nada esperando você',
+      rows: av.map(a => ({ n: nomeCaixa(a.n, !!a.lead) || TIPO_FILA(a), h: a.quem || '', c: 'l', at: 'data-qa="aval"', cls: 'forte' })), vazio: 'Nada esperando você',
       html: () => filaCarlos() },
     { k: 'radar', l: 'Radar', t: 'Radar', n: al.length + (sp.length ? 1 : 0), st: alRed ? 'red' : al.length || sp.length ? 'amb' : 'ok',
       rows: [...al.map(a => ({ n: a.n, h: '', c: { red: 'r', amb: 'a', lil: 'l', grn: 'g' }[a.c || 'red'] || 'a', at: 'data-qa="radar"', cls: 'long' })), ...(sp.length ? [{ n: pl(sp.length, 'lead sem próximo passo', 'leads sem próximo passo'), h: 'Kommo', c: 'a', at: 'data-qa="radar"' }] : [])],
@@ -1605,7 +1607,7 @@ function quadrosCarlos(p) {
       rows: [...ts.filter(aberta), ...ts.filter(t => !aberta(t))].map(t => linhaT(t, 'meu')), vazio: 'Nada para você hoje',
       html: () => resumoTopo(p) + `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + listaDoDia(p) },
     { k: 'clinica', l: 'Na clínica', t: 'Na clínica hoje', n: F?.agenda ? ag.length : '…', st: 'azul',
-      rows: ag.map(a => ({ n: a.p || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="clinica"', cls: a.st === 'atendida' ? 'feito' : '' })),
+      rows: ag.map(a => ({ n: nomeCaixa(a.p) || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="clinica"', cls: a.st === 'atendida' ? 'feito' : '' })),
       vazio: F?.agenda ? 'Nada marcado hoje' : 'Lendo o Faccia…',
       html: () => `<section><h2>Agenda de hoje<span class="cont">Faccia, só leitura</span></h2>${agendaHoje()}</section><section><h2>Feito hoje pela equipe</h2>${feitoHoje()}</section>` }
   ];
@@ -1936,7 +1938,7 @@ function render() {
   const p = pessoa(aba);
   if (!p) return;
   $('app').innerHTML = ehDono(p) ? telaCarlos(p) : telaEquipe(p);
-  $('dia').innerHTML = `${esc(dataLonga(D.data))}${souDono() ? ` <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>` : ''}`;
+  $('dia').innerHTML = `${esc(dataLonga(D.data))}${souDono() ? ` <span class="vapp" title="Versão do aplicativo"><i>· </i>v${VERSAO}</span>` : ''}`;
   tituloBase = document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {
     $('nav').hidden = false;
@@ -1997,7 +1999,7 @@ function fecharGaveta() {
 function telaSemChave(msg, colar) {
   // App da Tela de Início sem a chave: colar o link pessoal uma vez e ele fica guardado neste aparelho
   $('app').innerHTML = `<h1>Plano do dia</h1><p class="sub">${esc(msg)}</p>${colar ? `<form class="colar" id="colar"><label for="lk">Cole aqui o seu link pessoal</label><input id="lk" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://phdcar.github.io/kf/?k=…"><button class="copy" type="submit">Entrar</button><p class="d" id="lk-e" hidden>Esse não parece o link pessoal. Confira e cole de novo.</p></form>` : ''}`;
-  $('dia').innerHTML = `Clínica KF <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>`;
+  $('dia').innerHTML = `Clínica KF <span class="vapp" title="Versão do aplicativo"><i>· </i>v${VERSAO}</span>`;
 }
 
 document.addEventListener('submit', e => {
