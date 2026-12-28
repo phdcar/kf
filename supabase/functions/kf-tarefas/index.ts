@@ -827,6 +827,45 @@ async function lerRecebido(talk: number) {
   }
 }
 
+// Aquecer (28/12, Carlos: a conversa já lida quando a equipe abre o app). Rotina do pg_cron a cada 5 minutos, em horário de uso.
+// Só olha conversas com mensagem recebida desde a última passada (eventos do Kommo) e transcreve os áudios para o cache por mensagem.
+// Só guarda texto transcrito (sem áudio, sem link, sem telefone). Uma execução de cada vez (tarefas_srv_trava_pegar).
+const AQUECER_MAX_CONVERSAS = 30;
+async function aquecerConversas(): Promise<{ conversas: number; ocupado?: boolean }> {
+  if (!env('OPENAI_API_KEY').trim()) return { conversas: 0 };
+  if (await rpc('tarefas_srv_trava_pegar', { p_nome: 'aquecer', p_segundos: 240 }) !== true) return { conversas: 0, ocupado: true };
+  try {
+    const visto = Number(await rpc('tarefas_srv_trava_visto', { p_nome: 'aquecer' })) || 0;
+    const agora = Math.floor(Date.now() / 1000);
+    const desde = visto > 0 ? visto - 120 : agora - 36 * 3600;  // folga de 2 min para não perder evento na virada
+    const talks = new Set<number>();
+    for (let page = 1; page <= 5; page++) {
+      const j: any = await kommo(`/api/v4/events?filter[type][]=incoming_chat_message&filter[created_at][from]=${desde}&limit=100&page=${page}`).catch(() => null);
+      const a = j?._embedded?.events || [];
+      for (const e of a) { const t = talkDoEvento(e); if (t > 0) talks.add(t); }
+      if (a.length < 100) break;
+    }
+    let conversas = 0;
+    for (const talk of [...talks].slice(0, AQUECER_MAX_CONVERSAS)) {
+      try {
+        const j: any = await kommo(`/api/v4/talks/${talk}/messages?limit=30`);
+        const msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
+        await transcreverRecebidos(talk, msgs);  // grava no cache o que foi transcrito
+        conversas++;
+      } catch (e) {
+        console.error('kf-tarefas aquecer', String((e as Error)?.message || e).slice(0, 80));  // só o código do erro
+      }
+      await new Promise(r => setTimeout(r, 350));  // ritmo do Kommo
+    }
+    await rpc('tarefas_srv_trava_soltar', { p_nome: 'aquecer', p_visto: agora });
+    return { conversas };
+  } catch (e) {
+    console.error('kf-tarefas aquecer geral', String((e as Error)?.name || 'falha').slice(0, 40));
+    await rpc('tarefas_srv_trava_soltar', { p_nome: 'aquecer', p_visto: 0 }).catch(() => null);  // não avança o ponto da última passada
+    return { conversas: 0 };
+  }
+}
+
 // ---------- qualificação comercial (28/12, Carlos: a IA monta o rascunho e a Comercial confere e cola no Faccia) ----------
 // Só leitura. A conversa é lida na hora e não é guardada (nem cache, nem banco, nem log); telefone e números longos saem antes.
 // Do Faccia entra só a cor da qualificação, sem texto (a API não devolve o texto). A origem vem do Kommo, nunca da IA.
@@ -1468,6 +1507,10 @@ Deno.serve(async (req: Request) => {
   try {
     const q = await req.json().catch(() => ({}));
     if (q.acao === 'lembrete') return json(await lembrete(req.headers.get('x-kf-cron') || '', String(q.quando || '')));
+    if (q.acao === 'aquecer' && req.headers.get('x-kf-cron')) {  // rotina de 5 minutos (pg_cron), mesmo segredo dos lembretes
+      if (await rpc('tarefas_srv_cron_valido', { p_segredo: req.headers.get('x-kf-cron') || '' }) !== true) return json({ erro: 'acesso negado' }, 403);
+      return json(await aquecerConversas());
+    }
     if (q.acao === 'cruzar_copias' && req.headers.get('x-kf-cron')) {  // rotina diária (pg_cron), com o mesmo segredo dos lembretes
       if (await rpc('tarefas_srv_cron_valido', { p_segredo: req.headers.get('x-kf-cron') || '' }) !== true) return json({ erro: 'acesso negado' }, 403);
       return json(await cruzarCopias(30));
