@@ -994,7 +994,7 @@ async function transcreverArquivo(bytes, tipo) {
   if (!r.ok) { try { await r.body?.cancel(); } catch { /* */ } return { status: r.status }; }
   const j = await r.json().catch(() => null);
   const t = String(j?.text || '').trim();
-  return { texto: t.length >= 2 ? t : null, status: 200 };
+  return { texto: t.length >= 2 ? textoParaCache(t) : null, status: 200 };  // telefone e CPF ditados não chegam ao arquivo
 }
 // Uma tentativa falhou: conta na fila (com 5 desiste sozinho, com motivo).
 async function falhouArquivo(msgId, motivo) {
@@ -1041,7 +1041,7 @@ async function arquivarFila(orcamentoMs) {
         });
         if (!up.ok) { await falhouArquivo(it.msg_id, `upload ${up.status}`); r.falharam++; continue; }
         const texto = await cacheTranscricao(talk, it.msg_id);  // transcrição já feita pela leitura, se houver
-        await rpc('tarefas_srv_arquivo_concluir', { p_msg_id: it.msg_id, p_talk: talk, p_caminho: caminho, p_texto: texto || '', p_criado: it.criado });
+        await rpc('tarefas_srv_arquivo_concluir', { p_msg_id: it.msg_id, p_talk: talk, p_caminho: caminho, p_texto: textoParaCache(texto || ''), p_criado: it.criado });
         r.arquivados++;
       }
     }
@@ -1057,7 +1057,7 @@ async function arquivarFila(orcamentoMs) {
           const bytes = new Uint8Array(await g.arrayBuffer());
           const t = await transcreverArquivo(bytes, g.headers.get('content-type') || 'audio/ogg');
           if (t.status === 401 || t.status === 429) break;  // chave ou crédito: não conta
-          await rpc('tarefas_srv_audios_texto', { p_msg_id: x.msg_id, p_texto: t.texto || '' });
+          await rpc('tarefas_srv_audios_texto', { p_msg_id: x.msg_id, p_texto: textoParaCache(t.texto || '') });  // mesmo tratamento do cache: sem telefone nem CPF
           if (t.texto) r.textos++;
         } catch (e) { console.error('kf-tarefas arquivo texto', String((e && e.message) || e).slice(0, 80)); await rpc('tarefas_srv_audios_texto', { p_msg_id: x.msg_id, p_texto: '' }).catch(() => null); }
       }

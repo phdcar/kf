@@ -3,6 +3,9 @@ const assert = require('node:assert'), fs = require('node:fs'), path = require('
 const src = fs.readFileSync(process.env.KF_FUNCAO || path.join(__dirname, '..', 'supabase/functions/kf-tarefas/index.ts'), 'utf8');  // KF_FUNCAO: testar outra versão (ex.: a do 839baa8)
 const bloco = src.slice(src.indexOf('// BEGIN arquivo-audios'), src.indexOf('// END arquivo-audios'));
 const LINK = 'https://drive-c.kommo.com/secreto-123';
+const leituraBloco = src.slice(src.indexOf('// BEGIN leitura-recebido'), src.indexOf('// END leitura-recebido'));
+const textoParaCache = new Function(`${leituraBloco}; return textoParaCache;`)();  // o mesmo tratamento do cache
+
 
 function montar(o = {}) {
   const log = { rpc: [], storage: [], kommo: [] };
@@ -35,7 +38,7 @@ function montar(o = {}) {
       log.storage.push(['openai']);
       const st = o.openai || 'ok';
       if (st !== 'ok') return { ok: false, status: st, body: { cancel() {} }, json: async () => ({}) };
-      return { ok: true, status: 200, json: async () => ({ text: st === 'semtexto' ? '' : 'olá, quero saber o valor' }) };
+      return { ok: true, status: 200, json: async () => ({ text: st === 'semtexto' ? '' : (o.textoOpenai || 'olá, quero saber o valor') }) };
     }
     const caminho = url.split('/audios-kf/')[1];
     if (url.includes('drive-c.kommo.com') || url.includes('storage.googleapis.com')) {
@@ -64,9 +67,9 @@ function montar(o = {}) {
   const transcrever = async () => null;  // a função do arquivo usa transcreverArquivo (com status), testada pelo fetch da OpenAI
   const talkDoEvento = (e) => e.talk;
   const env = (k) => (k === 'OPENAI_API_KEY' ? (o.semOpenAI ? '' : 'chave') : '');
-  const f = new Function('rpc', 'fetch', 'kommo', 'URL_DB', 'SRK', 'KOMMO', 'AUDIO_HOSTS', 'AUDIO_TIMEOUT_MS', 'OPENAI_MODELO', 'FormData', 'Blob', 'cacheTranscricao', 'transcrever', 'talkDoEvento', 'env', 'console',
+  const f = new Function('rpc', 'fetch', 'kommo', 'URL_DB', 'SRK', 'KOMMO', 'AUDIO_HOSTS', 'AUDIO_TIMEOUT_MS', 'OPENAI_MODELO', 'FormData', 'Blob', 'cacheTranscricao', 'transcrever', 'talkDoEvento', 'env', 'textoParaCache', 'console',
     `${bloco}; return { enfileirarAudios, arquivarFila, apagarCaminhos, descartarAudios, apagarConversa, cargaAudios, ARQUIVO_POR_PASSADA };`);
-  const api = f(rpc, fetch, kommo, 'https://x.supabase.co', 'chave', 'https://kfclnc979.kommo.com', ['drive-c.kommo.com', 'storage.googleapis.com'], 12000, 'gpt-transcribe', FormData, Blob, cacheTranscricao, transcrever, talkDoEvento, env, { error() {} });
+  const api = f(rpc, fetch, kommo, 'https://x.supabase.co', 'chave', 'https://kfclnc979.kommo.com', ['drive-c.kommo.com', 'storage.googleapis.com'], 12000, 'gpt-transcribe', FormData, Blob, cacheTranscricao, transcrever, talkDoEvento, env, textoParaCache, { error() {} });
   return { ...api, log, fila, audios, excluidas, storage };
 }
 
@@ -214,6 +217,14 @@ const texto = (id, t = 1767000000) => ({ id, message_type: 'text', created_at: t
   await s.enfileirarAudios(34, [voz('o2')]);
   await s.arquivarFila(40000);
   assert.strictEqual(s.audios.get('o2').tentativas_texto, 1, '500 conta');
+
+  // 19. telefone e CPF ditados no áudio não chegam ao arquivo (o texto passa pelo mesmo filtro do cache)
+  s = montar({ textoOpenai: 'meu telefone é 71 99999-1234 e o CPF 123.456.789-09', msgs: { 60: [voz('ditado')] } });
+  await s.enfileirarAudios(60, [voz('ditado')]);
+  await s.arquivarFila(40000);
+  const guardado = s.audios.get('ditado').texto;
+  assert.ok(guardado && !/\d{7,}/.test(guardado) && !/\d{3}\.\d{3}/.test(guardado), 'número ditado não fica: ' + guardado);
+  assert.ok(guardado.includes('[número]'));
 
   console.log('arquivo-audios: ok');
 })().catch(e => { console.error(e); process.exit(1); });
