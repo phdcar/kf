@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 143;
+const VERSAO = 144;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -484,6 +484,11 @@ function abrirHist(lead, n, auto, esp) {
   renderHistT(); renderAcesso();
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
+  // Relevo: a folha nasce de uma gota no nome tocado (28/12); a folha fica escondida até a gota reabrir
+  if (gotaOn() && gotaEntrou && gotaPonto) {
+    const P = gotaPonto, hs = $('hist'); hs.classList.add('gota-ficha');
+    gotaCampo([{ x: P.x, y: P.y, w: 22, h: 11, r: 11 }], () => gotaRets([hs]).length ? gotaRets([hs]) : [{ x: innerWidth / 2, y: innerHeight / 2, w: 150, h: 300, r: 24 }], { IN: 300, pausa: 0, OUT: 360, toque: true }).then(() => hs.classList.remove('gota-ficha'));
+  }
   abrirGanchos(n, auto, esp);
   const eu = ++histCtl;
   rpc('tarefas_historico', { p_chave: chave, p_lead: lead || null, p_nome: n || null })
@@ -2613,7 +2618,8 @@ carregar();
 // placa de vídeo (WebGL) com luz pela inclinação da borda; sem WebGL, o mesmo campo em grade grossa no processador.
 // A gota não recebe toque (pointer-events:none). Troca de aba (gota): versão curta, sem pausa nem pingos.
 let gotaAtiva = false, gotaSegura = false, gotaEntrou = false;
-addEventListener('pointerdown', () => { gotaSegura = true; }, true);
+let gotaPonto = null;  // onde o dedo tocou por último: a gota nasce ali (28/12)
+addEventListener('pointerdown', e => { gotaSegura = true; gotaPonto = { x: e.clientX, y: e.clientY }; }, true);
 addEventListener('pointerup', () => { gotaSegura = false; }, true);
 addEventListener('pointercancel', () => { gotaSegura = false; }, true);
 const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2700,7 +2706,10 @@ function gotaCampo(A, B, o) {
     cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:30;pointer-events:none;opacity:${o.direto ? 1 : 0};transition:opacity .09s linear`;
     document.body.append(cv);
-    const sc = Math.max(.55, Math.min(1, W / 720)), CX = W / 2, CY = H * .4, RG = 100 * sc, RP = 45 * sc, KM = 30 * sc;
+    const sc = Math.max(.55, Math.min(1, W / 720)), RG = 100 * sc, RP = 45 * sc, KM = 30 * sc;
+    // um só foco: a gota nasce no ponto tocado (se houver) e se reparte daí; sem toque, no centro
+    const pt = o.toque && gotaPonto ? gotaPonto : null; gotaPonto = null;
+    const CX = pt ? Math.max(RG, Math.min(W - RG, pt.x)) : W / 2, CY = pt ? Math.max(RG, Math.min(H - RG, pt.y)) : H * .4;
     const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa, ep = o.pausa / 900;
     // de cima para baixo, com a peça maior na frente: é ela que vira a gota grande e reabre primeiro
     const ordem = fs => { const l = [...fs].sort((a, b) => a.y - b.y); let m = 0; l.forEach((f, i) => { if (f.w * f.h > l[m].w * l[m].h) m = i; }); l.unshift(l.splice(m, 1)[0]); return l; };
@@ -2725,8 +2734,9 @@ function gotaCampo(A, B, o) {
       const bal = h > 0 ? Math.sin(h / 500 * Math.PI * 2) * .1 * Math.exp(-h / 1100) * (1 - gotaE(t, solta, solta + OUT * .4)) : 0;
       const L = forms.map((f, i) => {
         const p = k(i), q = 1 - p, gw = i ? RP : RG * (1 + bal), gh = i ? RP : RG * (1 - bal * .8), gy = i ? CY - 25 * sc : CY;
-        const w = f.w * q + gw * p, hh = f.h * q + gh * p;
-        return [f.x * q + CX * p, f.y * q + gy * p, w, hh, Math.min(f.r * q + Math.min(gw, gh) * p, w, hh), 5 - 3 * p];
+        const w = f.w * q + gw * p; let hh = f.h * q + gh * p;
+        if (p > .15 && p < .95) hh = Math.min(hh, 100 * sc);  // no movimento, nada de placa: a altura fica até ~100 px
+        return [f.x * q + CX * p, f.y * q + gy * p, w, hh, Math.min(f.r * q + Math.min(gw, gh) * p, w, hh), 2 + 1.2 * (1 - p)];
       });
       if (o.pingos && h > 0) {
         // dois pingos que nascem embaixo e sobem para a massa; um pingo que pende sob a gota
@@ -2772,7 +2782,7 @@ async function gota(fn, rapido = false) {
   gotaAtiva = true;
   app.classList.add('gota-on');
   fn();
-  await gotaCampo(A, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: rapido ? 200 : 280, pausa: 0, OUT: rapido ? 280 : 340 });
+  await gotaCampo(A, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: rapido ? 200 : 280, pausa: 0, OUT: rapido ? 280 : 340, toque: true });
   gotaConteudo(app, 60);
   gotaAtiva = false;
 }

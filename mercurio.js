@@ -13,7 +13,7 @@ float pot(vec2 p,vec4 b,float q){vec2 u=abs(p-b.xy)/max(b.zw,vec2(.5));float s=m
  float d=(e-1.)*s;                                       // px aproximados fora da borda
  return e<1.? .5+.5*(1.-e*e) : .5*exp(-d/ (6.+s*.10));}
 float F(vec2 p){float f=0.;for(int i=0;i<${N};i++){if(B[i].z<=0.)continue;f+=pot(p,B[i],Q[i]);}return f;}
-float H(vec2 p){float f=clamp((F(p)-.5)*2.,0.,1.6);return sqrt(f/(1.+.35*f));}
+float H(vec2 p){float f=max((F(p)-.5)*2.,0.);return sqrt(1.-exp(-1.15*f))*1.12;}
 vec3 amb(vec3 r,float esc){                               // estúdio: céu claro, horizonte nítido, chão, janela, toque coral
  float y=r.y;
  vec3 ceu=mix(vec3(.60,.64,.66),vec3(.98,.99,1.),smoothstep(.05,.85,y));
