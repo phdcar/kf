@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 140;
+const VERSAO = 141;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -484,7 +484,7 @@ function abrirHist(lead, n, auto, esp) {
   renderHistT(); renderAcesso();
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
-  abrirGanchos(n, auto, esp);
+  abrirGanchos(n, auto, esp, lead);
   const eu = ++histCtl;
   rpc('tarefas_historico', { p_chave: chave, p_lead: lead || null, p_nome: n || null })
     .then(l => { if (eu === histCtl) $('histl').innerHTML = linhaTempo(l || []); })
@@ -569,7 +569,7 @@ function pedidoEsp(x, n) {
     x.conversou ? 'A equipe já respondeu antes da última mensagem recebida: não é primeiro contato. Não repita a queixa nem o valor da consulta, não peça desculpas e continue o que já foi tratado.' : '',
     primeiro ? REGRAS_PRIMEIRO : REGRAS_CAD].filter(Boolean).join('\n');
 }
-function abrirGanchos(n, auto, esp) {
+function abrirGanchos(n, auto, esp, lead) {
   gCtl?.abort(); gSeq++;
   if (!n || !ehPaciente(n)) { gch = null; desenharGanchos(); return; }
   // quem já recebeu resposta da equipe sai de "Esperando": a ficha não mostra mais as respostas de espera (nem o pedido de desculpas)
@@ -577,7 +577,8 @@ function abrirGanchos(n, auto, esp) {
   const ach = tarefaDe(n);
   // a resposta de espera vale só para aquela mensagem (hora em que a pessoa escreveu): uma nova mensagem gera outra
   const k = esp ? 'esp:' + (esp.desde || '') + ':' + chaveG(n) : chaveG(n);
-  gch = { k, n, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null, texto: '', qual: null };
+  // o número do lead é o da própria pessoa (28/12): em Esperando ele vem em esp.id. Sem ele, duas pessoas de mesmo nome se confundem
+  gch = { k, n, lead: esp?.id || lead || null, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null, texto: '', qual: null };
   // 27/12: na espera a IA não lê a mensagem (plano Advanced). Respostas guardadas sem o texto colado não valem mais.
   if (!gch.r?.comTexto) gch.r = null;
   if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
@@ -615,7 +616,7 @@ async function criarQualificacao() {
   g.qual = { carregando: true };
   desenharGanchos();
   try {
-    const out = await funcao({ acao: 'qualificacao', talk: g.esp.talk, lead: g.esp.lead || null, nome: g.n });
+    const out = await funcao({ acao: 'qualificacao', talk: g.esp.talk, lead: g.lead || null, nome: g.n });
     if (gch !== g) return;
     if (out.erro) g.qual = { erro: out.erro };
     else if (out.semTexto) g.qual = { erro: 'Não há texto recente da paciente para qualificar. Confira a conversa no Kommo.' };
@@ -696,14 +697,14 @@ function desenharGanchos() {
   if (sit?.modelo_texto && !fechada) h += '<h3 class="gch-quando">Quando a pessoa responder</h3>';
   // 26/12 (Carlos, recorte do PR 118): "Falado" é uma peça só, no canto direito da linha de ações secundárias; "Outras ideias" fica à esquerda, leve
   const falado = gch.esp && gch.esp.id ? `<button type="button" class="segurar gch-falado" id="gchja" aria-label="Falado: já conversamos com a pessoa"><span class="seg-f" aria-hidden="true"></span><span class="seg-t" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span class="seg-n">Falado</span></span></button>` : '';
-  if (fechada) h += `<p class="gch-s">A conversa só reabre com modelo aprovado pela Meta. Quando a pessoa responder, as respostas voltam aqui.</p><div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.esp?.lead || null, gch.n))}" target="_blank" rel="noopener">Abrir no Kommo</a></div><div class="gch-sec">${falado}</div>`;
+  if (fechada) h += `<p class="gch-s">A conversa só reabre com modelo aprovado pela Meta. Quando a pessoa responder, as respostas voltam aqui.</p><div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.lead, gch.n))}" target="_blank" rel="noopener">Abrir no Kommo</a></div><div class="gch-sec">${falado}</div>`;
   else if (gch.carregando) h += `<p class="gch-s">${gch.esp ? `Lendo o que ${nome} escreveu…` : `Pensando em três jeitos de puxar a conversa com ${nome}…`}</p><div class="ia-load"><i></i><i></i><i></i></div><div class="gch-sec">${falado}</div>`;
   else if (ab.length) {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
     h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? '<span class="gch-star" aria-hidden="true"> ★</span>' : ''}</button>`).join('')}</div>
       ${gch.r?.comTexto ? `<div class="gch-lido"><span class="gch-ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span><span><b>${gch.r.doKommo ? 'Li no Kommo o que a pessoa escreveu' : 'Li a mensagem que você colou'}</b><i>“${esc(gch.r.trecho || '')}”</i></span></div>` : ''}
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
-      <div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.esp?.lead || null, gch.n))}" target="_blank" rel="noopener" data-cop="gancho" data-ideia="ia">Copiar e abrir no Kommo</a></div>
+      <div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.lead, gch.n))}" target="_blank" rel="noopener" data-cop="gancho" data-ideia="ia">Copiar e abrir no Kommo</a></div>
       <div class="gch-sec"><button class="link lil" data-a="gch-outras">Outras ideias</button>${falado}</div>`;
   } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `Não consegui ler no Kommo o que ${nome} escreveu. Cole a mensagem aqui para a IA ler antes de responder.`}</p><div class="gch-txt"><textarea id="gchtxt" rows="3" maxlength="600" aria-label="Mensagem da pessoa" placeholder="Cole a mensagem da pessoa">${esc(gch.texto || '')}</textarea></div><div class="acoes gch-main"><button class="copy" data-a="gch-criar">Criar respostas</button></div><p class="ia-av">Pedido de curso ou mentoria? É um projeto previsto, a princípio, para 2027. Ofereça a lista de espera, sem prometer data, conteúdo nem preço.</p><div class="gch-sec">${falado}</div>`;
   // 26/12 (diagramação): a nota da IA vai ao pé da resposta, em tom de rodapé, depois de "Falado"
@@ -2270,7 +2271,7 @@ function registrarCopia(btn, alvo) {
     const abs = tela === 'gancho' ? (gch?.r?.abordagens || []) : tela === 'pergunta' ? (iaR?.abordagens || []).filter(x => x && x.mensagem) : [];
     const sel = tela === 'gancho' ? Number(gch?.sel) : Number(iaSel);
     const ab = abs[sel] || null;
-    const lead = Number((b.getAttribute('href') || '').match(/\/leads\/detail\/(\d+)/)?.[1]) || Number(vista?.lead) || Number(esp?.lead) || Number(iaCtx?.lead) || 0;
+    const lead = Number((b.getAttribute('href') || '').match(/\/leads\/detail\/(\d+)/)?.[1]) || Number(vista?.lead) || (tela === 'gancho' ? Number(gch?.lead) : 0) || Number(iaCtx?.lead) || 0;
     if (!(lead > 0)) return;
     const nome = vista?.n || gch?.n || iaCtx?.n || '';
     funcao({
