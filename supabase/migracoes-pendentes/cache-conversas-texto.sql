@@ -1,5 +1,5 @@
 -- Cache de texto das conversas (28/12, pedido do Carlos). Só texto transcrito e mensagens, sem áudio, sem link, sem telefone.
--- Aplicada no banco em 28/12 (Carlos escolheu "Ligar e testar"). A rotina de 5 minutos (aquecer-conversas.sql) ainda não está agendada.
+-- Aplicada no banco em 28/12 (Carlos escolheu "Ligar e testar"). As rotinas da limpeza e do aquecer (aquecer-conversas.sql) estão agendadas no banco desde 28/12 (teste real com a chave da OpenAI passou).
 
 create table if not exists public.tarefas_srv_conversas (
   talk_id bigint not null,

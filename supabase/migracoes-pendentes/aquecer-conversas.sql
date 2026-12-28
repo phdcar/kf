@@ -1,6 +1,6 @@
 -- Aquecer as conversas (28/12, Carlos: a conversa já lida quando a equipe abre o app).
 -- Trava de execução e ponto da última passada (eventos do Kommo), só para a rotina "aquecer" da função kf-tarefas.
--- Depende de cache-conversas-texto.sql (tarefas_srv_conversas). NÃO aplicar sem OK do Carlos.
+-- Depende de cache-conversas-texto.sql (tarefas_srv_conversas). Aplicada e agendada no banco em 28/12 (Carlos escolheu "Ligar e testar").
 -- Horário: 8h às 19h (Brasília) = 11h às 22h UTC, dias úteis, a cada 5 min; e uma passada às 7h50 (Brasília) antes da abertura.
 
 create table if not exists public.tarefas_srv_trava (
