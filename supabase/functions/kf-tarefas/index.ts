@@ -1162,6 +1162,87 @@ const SITUACOES_COPIA = ['espera_janela_aberta', 'espera_janela_fechada', 'esper
 // Tira do texto o que identifica: e-mail e sequências de 6 ou mais dígitos (telefone, CPF, cartão); nomes já saem no aplicativo
 const limpaTextoCopia = (t: string) => t.replace(/\S+@\S+/g, '[contato]').replace(/\d[\d .()\-\/]{4,}\d/g, m => m.replace(/\D/g, '').length >= 6 ? '[número]' : m).slice(0, 2000);
 
+// ---------- cruzamento das cópias com o que saiu e o resultado (28/12) ----------
+// Só lê o que a equipe copiou e o que foi enviado/recebido no Kommo. Guarda só o resultado (usada, editada, não usada, não enviada),
+// o que a pessoa fez depois (respondeu, agendou, pagou) e se a sugestão pode ganhar peso. O texto da mensagem enviada nunca é guardado.
+// Peso só com grupo de pelo menos MIN_GRUPO casos cruzados; sugestão que cita média, desconto, parcela, vídeo, oferta ou valor de tratamento
+// não ganha peso, mesmo com resultado (regra de 28/12). Valor da consulta (R$ 300) é permitido.
+// Trecho sem tipos de propósito: tests/cruzamento-copias.test.js lê este bloco.
+// BEGIN cruzamento-copias (28/12)
+const MIN_GRUPO = 30;             // abaixo disso, nenhum grupo ganha nem perde peso
+const JANELA_ENVIO_H = 24;        // o envio conta até 24 h depois da cópia (janela do WhatsApp)
+const JANELA_RESPOSTA_D = 7;      // resposta e agendamento em 7 dias
+const JANELA_PAGAMENTO_D = 30;    // pagamento em 30 dias (a consulta costuma vir depois)
+// valor de tratamento, média, desconto, parcela, vídeo, promoção ou oferta: não ganha peso. R$ 300 (consulta) é permitido.
+const PROIBIDO_PESO = /(m[ée]dia|desconto|parcel|v[íi]deo|promo[çc]|oferta|R\$\s*(?!300\b)\d|tratamento[^.\n]{0,60}R\$|R\$[^.\n]{0,60}tratamento)/i;
+function normTxt(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\[nome\]/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+// proporção de palavras em comum (maior das duas listas): 1 = igual, 0 = nada em comum
+function similaridade(a, b) {
+  const A = new Set(normTxt(a).split(' ').filter(Boolean)), B = new Set(normTxt(b).split(' ').filter(Boolean));
+  if (!A.size || !B.size) return 0;
+  let n = 0; for (const w of A) if (B.has(w)) n++;
+  return n / Math.max(A.size, B.size);
+}
+// copiada = a sugestão; enviadas = textos que a equipe mandou no mesmo lead nas 24 h seguintes
+// cobertura = quanto da sugestão copiada aparece na enviada; extra = palavras a mais que a equipe acrescentou
+function cobertura(a, b) {
+  const A = new Set(normTxt(a).split(' ').filter(Boolean)), B = new Set(normTxt(b).split(' ').filter(Boolean));
+  if (!A.size) return { cov: 0, extra: 0 };
+  let n = 0; for (const w of A) if (B.has(w)) n++;
+  return { cov: n / A.size, extra: B.size - n };
+}
+function resultadoCopia(copiada, enviadas) {
+  if (!enviadas || !enviadas.length) return 'nao_enviada';
+  let melhor = { cov: 0, extra: 0 };
+  for (const e of enviadas) { const c = cobertura(copiada, e); if (c.cov > melhor.cov) melhor = c; }
+  if (melhor.cov >= 0.95 && melhor.extra <= 2) return 'usada';   // o nome da paciente entra como uma palavra a mais
+  if (melhor.cov >= 0.6) return 'editada';
+  return 'nao_usada';
+}
+function pesoPermitido(texto) { return !PROIBIDO_PESO.test(String(texto || '')); }
+// rows: { tela, ideia, situacao, origem, abordagem, permitido, n, cruzadas, respondeu, agendou, pagou }
+// taxas só sobre as cópias já cruzadas; grupo pequeno mostra o tamanho e não mostra taxa nem peso
+function resumoGrupos(rows) {
+  return (rows || []).map(r => {
+    const cruz = Number(r.cruzadas) || 0, visivel = cruz >= MIN_GRUPO;
+    const taxa = (k) => visivel && cruz ? Math.round((Number(r[k]) || 0) / cruz * 100) : null;
+    return {
+      tela: r.tela, ideia: r.ideia, situacao: r.situacao, origem: r.origem, abordagem: r.abordagem,
+      n: Number(r.n) || 0, cruzadas: cruz, visivel,
+      resposta: taxa('respondeu'), agendamento: taxa('agendou'), pagamento: taxa('pagou'),
+      peso: visivel && r.permitido ? 'pode ganhar peso' : (r.permitido ? 'sem peso ainda' : 'fora da regra de texto'),
+    };
+  });
+}
+// END cruzamento-copias
+// mensagens da conversa do lead (já lidas do Kommo): enviadas pela equipe e recebidas, com o tempo em segundos
+function mensagensDaConversa(j) { return (j && j._embedded && j._embedded.messages) || (j && j.messages) || (Array.isArray(j) ? j : []); }
+async function cruzarCopias(limite) {
+  const pend: any[] = (await rpc('tarefas_srv_copias_pendentes', { p_limite: limite })) || [];
+  let feitas = 0, falhas = 0;
+  for (const c of pend) {
+    try {
+      const em = Date.parse(c.em) / 1000;
+      // conversas do lead (endpoint a confirmar com a conta real antes de publicar; se falhar, a cópia fica pendente)
+      const cj: any = await kommo(`/api/v4/talks?filter[entity_type]=lead&filter[entity_id]=${Number(c.lead)}`);
+      const talks = (cj && cj._embedded && cj._embedded.talks) || [];
+      let msgs: any[] = [];
+      for (const t of talks) msgs = msgs.concat(mensagensDaConversa(await kommo(`/api/v4/talks/${Number(t.id)}/messages?limit=100`)));
+      const enviadas = msgs.filter((m: any) => m.type === 'outgoing' && m.author && m.author.type === 'internal' && m.created_at >= em && m.created_at <= em + JANELA_ENVIO_H * 3600).map((m: any) => String(m.text || ''));
+      const respondeu = msgs.some((m: any) => m.type === 'incoming' && m.created_at > em && m.created_at <= em + JANELA_RESPOSTA_D * 86400);
+      await rpc('tarefas_srv_copia_cruzar', {
+        p_id: Number(c.id), p_resultado: resultadoCopia(String(c.texto || ''), enviadas), p_respondeu: respondeu,
+        p_agendou: null, p_pagou: null, p_permitido: pesoPermitido(c.texto),  // agendamento e pagamento: ainda sem fonte confirmada
+      });
+      feitas++;
+    } catch (e) {
+      falhas++;
+      console.error('kf-tarefas cruzar copia', String((e as Error)?.message || e).slice(0, 80));  // só o código, nunca o texto
+    }
+  }
+  return { processadas: feitas, falhas };
+}
+
 // ---------- servidor ----------
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const segundosDe = (iso: string) => Date.parse(iso) / 1000;
@@ -1204,6 +1285,15 @@ Deno.serve(async (req: Request) => {
         p_texto: limpaTextoCopia(String(q.texto || '')), p_regras: Number(q.regras) > 0 ? Math.floor(Number(q.regras)) : 0,
       });
       return json({ ok: true });
+    }
+
+    if (q.acao === 'cruzar_copias') {  // rotina do Carlos: cruza as cópias vencidas com o Kommo (só o dono)
+      if (eu.papel !== 'dono') return json({ erro: 'acesso negado' }, 403);
+      return json(await cruzarCopias(Math.min(Math.max(Number(q.limite) || 20, 1), 50)));
+    }
+    if (q.acao === 'copias_resumo') {  // só o Carlos; grupos com tamanho, sem texto e sem lead
+      if (eu.papel !== 'dono') return json({ erro: 'acesso negado' }, 403);
+      return json({ grupos: resumoGrupos(((await rpc('tarefas_srv_copias_resumo', {})) || []) as any[]), minimo: MIN_GRUPO });
     }
 
     if (q.acao === 'contagem_niveis') {  // só o Carlos; só números, para a aba dele
