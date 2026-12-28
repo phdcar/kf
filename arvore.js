@@ -2,7 +2,7 @@
 // pessoa disse agora e a resposta pronta; embaixo, as perguntas que podem vir e o que cada uma costuma trazer depois.
 // Textos e regras em arvore-textos.js. O que é do aplicativo (tela, avisos, dados da ficha) chega de app.js por criarArvore.
 window.criarArvore = function (app) {
-const { $, esc, toast, copiar, nomeBonito, chaveG, ehPaciente, tarefaDe, itemDaFicha, algumaFolha, veuFora, fecharIA } = app;
+const { $, esc, toast, copiar, nomeBonito, chaveG, ehPaciente, tarefaDe, itemDaFicha, janelaAbre, janelaFecha, fecharIA } = app;
 const ARV = window.ARVORE, ARVK = 'kf-caminho', ARV_A_VISTA = 2;
 const ICONE_ARVORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.2V7.1M12 17.6c0-3.6-6.2-2.2-6.2-6.4M12 14.6c0-3 6.2-1.6 6.2-5.4"/><circle cx="5.8" cy="8.9" r="2.2"/><circle cx="12" cy="4.9" r="2.2"/><circle class="ch" cx="18.2" cy="7" r="2.2"/></svg>';
 const ARV_SETA = '<svg class="arv-s" viewBox="0 0 9 15" aria-hidden="true"><path d="M1.5 1.5 7.5 7.5l-6 6"/></svg>';
@@ -36,17 +36,14 @@ function abrirArvore(n, no, esp) {
   if (n && !arv.v.nome) arv.v.nome = nomeBonito(n).split(/\s+/)[0];
   arvFoco = document.activeElement;
   if (no && ARV.NOS[no] && arv.tr[arv.tr.length - 1]?.k !== no) arvAnda(no, falaDe(no)); else arvDesenha();
-  const el = $('arv'); $('veu').hidden = false; el.hidden = false; el.scrollTop = 0;
-  requestAnimationFrame(() => { $('veu').classList.add('on'); el.classList.add('on'); arvMira(false); });
-  app.gotaJanela(el);
+  const el = $('arv'); janelaAbre(el); el.scrollTop = 0;
+  requestAnimationFrame(() => { if (arv) arvMira(false); });
 }
 function falaDe(k) { for (const [, its] of ARV.INICIO) for (const i of its) if (i[1] === k) return i[0]; return ARV.NOS[k].f; }
 function fecharArvore() {
   if (arv?.edita) arvLerCampos();
-  const el = $('arv'); el.classList.remove('on'); arv = null; renderAcesso();
-  const sozinha = $('hist').hidden && $('iaf').hidden && $('gav').hidden && $('folha').hidden;
-  if (sozinha) veuFora();
-  setTimeout(() => { if (arv) return; el.hidden = true; el.querySelector('#arvc').innerHTML = ''; if (!algumaFolha()) $('veu').hidden = true; }, 260);
+  const el = $('arv'); arv = null; renderAcesso();
+  janelaFecha(el, () => { el.querySelector('#arvc').innerHTML = ''; });
   (arvFoco?.isConnected ? arvFoco : document.querySelector('[data-arv-abrir]'))?.focus({ preventScroll: true });
 }
 
