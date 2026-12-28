@@ -1062,6 +1062,10 @@ async function mapaValores() {
   };
 }
 
+// Registro de cópias (28/12): valores aceitos, para a função não gravar nada fora do combinado
+const TELAS_COPIA = ['gancho', 'ficha', 'proxima', 'confirmar'];
+const IDEIAS_COPIA = ['ia', 'modelo'];
+
 // ---------- servidor ----------
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const segundosDe = (iso: string) => Date.parse(iso) / 1000;
@@ -1091,6 +1095,13 @@ Deno.serve(async (req: Request) => {
       const lead = Number(q.lead);
       if (!(lead > 0)) return json({ erro: 'Lead inválido.' }, 400);
       await rpc('tarefas_srv_ja_conversamos_marcar', { p_lead: lead, p_quem: String(eu.nome || eu.id || ''), p_nota: String(q.nota || '').slice(0, 300) });
+      return json({ ok: true });
+    }
+
+    if (q.acao === 'registrar_copia') {  // "Copiar e abrir no Kommo" (28/12): só lead, tela, tipo da ideia e quem copiou; o texto não chega aqui
+      const lead = Number(q.lead), tela = String(q.tela || ''), ideia = String(q.ideia || '');
+      if (!(lead > 0) || !TELAS_COPIA.includes(tela) || !IDEIAS_COPIA.includes(ideia)) return json({ erro: 'Registro inválido.' }, 400);
+      await rpc('tarefas_srv_copia_registrar', { p_lead: lead, p_quem: String(eu.nome || eu.id || ''), p_tela: tela, p_ideia: ideia });
       return json({ ok: true });
     }
 
