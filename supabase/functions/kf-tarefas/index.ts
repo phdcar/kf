@@ -1217,22 +1217,53 @@ function resumoGrupos(rows) {
 // END cruzamento-copias
 // mensagens da conversa do lead (já lidas do Kommo): enviadas pela equipe e recebidas, com o tempo em segundos
 function mensagensDaConversa(j) { return (j && j._embedded && j._embedded.messages) || (j && j.messages) || (Array.isArray(j) ? j : []); }
-async function cruzarCopias(limite) {
+// Etapas de agendamento do Kommo (funil Atendimento, ids do list_pipelines de 28/12): 1ª consulta, procedimento e retorno agendados
+const ETAPAS_AGENDADAS = [98981527, 98981531, 98982015];
+// Agenda do Faccia num período, por nome completo (só leitura); um nome que aparece mais de uma vez não conta
+async function agendaDoPeriodo(de: string, ate: string) {
+  const mapa = new Map<string, number[]>();
+  let cur: string | null = null;
+  for (let i = 0; i < 10; i++) {
+    const j: any = await faccia(`/v1/appointments?from=${encodeURIComponent(de + 'T00:00:00Z')}&to=${encodeURIComponent(ate + 'T23:59:59Z')}&limit=500${cur ? `&cursor=${encodeURIComponent(cur)}` : ''}`);
+    const a: any[] = Array.isArray(j) ? j : (j.data || j.items || j.appointments || []);
+    for (const x of a) {
+      const nome = x.patient?.name || x.patient_name || x.name || '';
+      const quando = Date.parse(x.start_time || '');
+      if (!nome || !(quando > 0)) continue;
+      const k = chaveNome(nome);
+      mapa.set(k, [...(mapa.get(k) || []), quando]);
+    }
+    cur = Array.isArray(j) ? null : (j.next_cursor || null);
+    if (!cur || !a.length) break;
+  }
+  return mapa;
+}
+async function cruzarCopias(limite: number) {
   const pend: any[] = (await rpc('tarefas_srv_copias_pendentes', { p_limite: limite })) || [];
+  if (!pend.length) return { processadas: 0, falhas: 0 };
+  const hoje = Date.now();
+  const agendaFaccia = await agendaDoPeriodo(ymd(hoje - 60 * 86400e3), ymd(hoje + 90 * 86400e3)).catch(() => null);
   let feitas = 0, falhas = 0;
   for (const c of pend) {
     try {
       const em = Date.parse(c.em) / 1000;
-      // conversas do lead (endpoint a confirmar com a conta real antes de publicar; se falhar, a cópia fica pendente)
+      // conversas do lead, com o mesmo caminho que a leitura da conversa já usa em produção
       const cj: any = await kommo(`/api/v4/talks?filter[entity_type]=lead&filter[entity_id]=${Number(c.lead)}`);
       const talks = (cj && cj._embedded && cj._embedded.talks) || [];
       let msgs: any[] = [];
       for (const t of talks) msgs = msgs.concat(mensagensDaConversa(await kommo(`/api/v4/talks/${Number(t.id)}/messages?limit=100`)));
       const enviadas = msgs.filter((m: any) => m.type === 'outgoing' && m.author && m.author.type === 'internal' && m.created_at >= em && m.created_at <= em + JANELA_ENVIO_H * 3600).map((m: any) => String(m.text || ''));
       const respondeu = msgs.some((m: any) => m.type === 'incoming' && m.created_at > em && m.created_at <= em + JANELA_RESPOSTA_D * 86400);
+      // agendou: lead numa etapa agendada do Kommo, ou consulta futura no Faccia com nome completo único (nome só em memória)
+      const lead: any = await kommo(`/api/v4/leads/${Number(c.lead)}`);
+      const porEtapa = ETAPAS_AGENDADAS.includes(Number(lead && lead.status_id));
+      const nome = String(lead && lead.name || '');
+      const dat = agendaFaccia && nome.includes(' ') ? (agendaFaccia.get(chaveNome(nome)) || []) : null;
+      const porFaccia = dat && dat.length === 1 ? dat[0] >= em * 1000 : null;
+      const agendou = porEtapa ? true : (porFaccia === null ? null : porFaccia);
       await rpc('tarefas_srv_copia_cruzar', {
         p_id: Number(c.id), p_resultado: resultadoCopia(String(c.texto || ''), enviadas), p_respondeu: respondeu,
-        p_agendou: null, p_pagou: null, p_permitido: pesoPermitido(c.texto),  // agendamento e pagamento: ainda sem fonte confirmada
+        p_agendou: agendou, p_pagou: null, p_permitido: pesoPermitido(c.texto),  // pagamento: sem dado nesta etapa
       });
       feitas++;
     } catch (e) {
@@ -1254,6 +1285,10 @@ Deno.serve(async (req: Request) => {
   try {
     const q = await req.json().catch(() => ({}));
     if (q.acao === 'lembrete') return json(await lembrete(req.headers.get('x-kf-cron') || '', String(q.quando || '')));
+    if (q.acao === 'cruzar_copias' && req.headers.get('x-kf-cron')) {  // rotina diária (pg_cron), com o mesmo segredo dos lembretes
+      if (await rpc('tarefas_srv_cron_valido', { p_segredo: req.headers.get('x-kf-cron') || '' }) !== true) return json({ erro: 'acesso negado' }, 403);
+      return json(await cruzarCopias(30));
+    }
     const eu = typeof q.chave === 'string' && q.chave.length >= 12 ? await rpc('tarefas_srv_quem', { p_chave: q.chave }) : null;
     if (!eu) return json({ erro: 'acesso negado' }, 403);
     if (q.acao === 'responsavel_kommo') {  // a equipe transferiu pelo nome: grava o responsável no lead do Kommo (se ligado)

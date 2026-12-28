@@ -46,3 +46,19 @@ revoke all on function public.tarefas_srv_copias_resumo() from public, anon, aut
 grant execute on function public.tarefas_srv_copias_pendentes(int) to service_role;
 grant execute on function public.tarefas_srv_copia_cruzar(bigint, text, boolean, boolean, boolean, boolean) to service_role;
 grant execute on function public.tarefas_srv_copias_resumo() to service_role;
+
+-- Confere o segredo da rotina (o mesmo guardado em tarefas.config, usado pelos lembretes). Não cria segredo novo.
+create or replace function public.tarefas_srv_cron_valido(p_segredo text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select p_segredo is not null and p_segredo <> '' and p_segredo is not distinct from (select v from tarefas.config where k = 'cron');
+$$;
+revoke all on function public.tarefas_srv_cron_valido(text) from public, anon, authenticated;
+grant execute on function public.tarefas_srv_cron_valido(text) to service_role;
+
+-- Rotina diária, 05:20 (depois da virada do dia), no mesmo modelo dos lembretes. Só se pg_net e pg_cron existirem.
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_net') and exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    perform cron.schedule('copias-cruzar-diario', '20 5 * * *', $c$ select net.http_post(url := 'https://jmaghjeoucunvidtqeke.supabase.co/functions/v1/kf-tarefas', headers := jsonb_build_object('Content-Type', 'application/json', 'x-kf-cron', (select v from tarefas.config where k = 'cron')), body := '{"acao":"cruzar_copias"}'::jsonb) $c$);
+  end if;
+end $$;

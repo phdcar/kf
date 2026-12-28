@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 141;
+const VERSAO = 142;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1425,6 +1425,41 @@ function pedirMapa(forcar) {
   funcao({ acao: 'mapa_valores' }).then(m => { mapaV = m && !m.erro ? m : { erro: true, msg: m?.erro || '' }; render(); })
     .catch(() => { mapaV = { erro: true, msg: '' }; render(); });
 }
+// ---------- resultado das sugestões copiadas (28/12, só você vê): agregados do servidor, grupo pequeno não mostra taxa ----------
+// Trecho sem tipos de propósito: tests/copias-painel.test.js lê este bloco.
+// BEGIN copias-painel (28/12)
+let copiasV = null, copiasAberto = false, copiasEm = 0;
+function pedirCopias(forcar) {
+  if (copiasV && copiasV.carregando) return;
+  if (!forcar && copiasV && !copiasV.erro && Date.now() - copiasEm < 600e3) return;
+  copiasEm = Date.now(); copiasV = { carregando: true }; render();
+  funcao({ acao: 'copias_resumo' }).then(m => { copiasV = m && !m.erro ? m : { erro: true }; render(); })
+    .catch(() => { copiasV = { erro: true }; render(); });
+}
+const COPIAS_TELA = { gancho: 'Gancho da ficha', ficha: 'Resposta da ficha', proxima: 'Próxima', confirmar: 'Confirmar consulta', pergunta: 'Pergunte à IA', caminho: 'Caminho até a consulta', tarefa: 'Tarefa', lista: 'Lista', copia: 'Outra cópia' };
+const COPIAS_SIT = { espera_janela_aberta: 'Espera, janela aberta', espera_janela_fechada: 'Espera, janela fechada', espera: 'Espera', ficha: 'Ficha', proxima: 'Próxima', confirmar: 'Confirmar', tarefa: 'Tarefa', lista: 'Lista', pergunta: 'Pergunta', caminho: 'Caminho' };
+function copiasHtml() {
+  if (!copiasAberto) return '<p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-abrir">Resultado das sugestões copiadas (só você vê)</button></p>';
+  if (!copiasV || copiasV.carregando) return '<div class="mapa-v" role="status"><p class="leg-c">Lendo as sugestões copiadas…</p></div>';
+  if (copiasV.erro) return '<div class="mapa-v" role="alert"><p class="leg-c">Não consegui ler agora.</p><p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-atualizar">Tentar de novo</button></p></div>';
+  const grupos = copiasV.grupos || [], minimo = copiasV.minimo || 30;
+  if (!grupos.length) return '<div class="mapa-v"><p class="leg-c">Ainda estamos começando: nenhuma sugestão copiada foi cruzada. Os resultados aparecem sete dias depois de cada cópia.</p></div>';
+  const pct = v => (v === null || v === undefined) ? 'sem dado' : v + '%';
+  const linhas = grupos.map(g => {
+    const rot = `${COPIAS_TELA[g.tela] || esc(g.tela)} · ${COPIAS_SIT[g.situacao] || esc(g.situacao)} · ${g.origem ? esc(g.origem) : 'origem sem dado'}`;
+    const peso = g.peso === 'pode ganhar peso' ? 'pode ganhar peso' : (g.peso === 'sem peso ainda' ? 'sem peso ainda' : 'fora da regra de texto');
+    return g.visivel
+      ? `<tr><th scope="row">${rot}</th><td>${g.n}</td><td>${g.cruzadas}</td><td>${pct(g.resposta)}</td><td>${pct(g.agendamento)}</td><td>sem dado</td><td>${peso}</td></tr>`
+      : `<tr><th scope="row">${rot}</th><td>${g.n}</td><td>${g.cruzadas}</td><td colspan="4">poucos casos (mínimo ${minimo})</td></tr>`;
+  }).join('');
+  const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Copiadas</th><th scope="col">Cruzadas</th><th scope="col">Respondeu</th><th scope="col">Agendou</th><th scope="col">Pagou</th><th scope="col">Peso</th></tr></thead>';
+  return `<div class="mapa-v">
+    <p class="leg-c"><span>Taxas só com ${minimo} ou mais casos cruzados no grupo. Pagamento: sem dado nesta etapa. Associação não é causa.</span></p>
+    <div class="mapa-tab-w"><table class="mapa-t">${cab}<tbody>${linhas}</tbody></table></div>
+    <p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-atualizar">Atualizar</button></p>
+  </div>`;
+}
+// END copias-painel
 function mapaHtml() {
   if (!mapaAberto) return '<p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-abrir">Mapa de valores (só você vê)</button></p>';
   if (!mapaV || mapaV.carregando) return '<div class="mapa-v" role="status"><p class="leg-c">Montando o mapa com o Faccia. Na primeira vez pode levar alguns minutos; depois fica guardado por 24 h.</p></div>';
@@ -1757,7 +1792,7 @@ function telaCarlos(p) {
   const nav = (D.avaliar || []).length;
   let h = `<div class="topo"><h1>Equipe hoje</h1>${IA_MINI}</div>`;
   h += abasHTML(vistaC, [['hoje', `Hoje${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['panorama', 'Panorama']], 'vista-c');
-  if (vistaC === 'panorama') return h + mapaHtml() + panorama(p);
+  if (vistaC === 'panorama') return h + mapaHtml() + copiasHtml() + panorama(p);
   const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : (kv || nav ? '' : 'A equipe está em dia.')}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
   h += pulso(p, txt);
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no Panorama</button>` : ''}</div></article>`;
@@ -2396,6 +2431,8 @@ document.addEventListener('click', e => {
   if (a === 'pac-abrir') { pacAberto = !pacAberto; renderHistT(); return; }
   if (a === 'mapa-abrir') { mapaAberto = true; pedirMapa(false); return; }
   if (a === 'mapa-atualizar') { pedirMapa(true); return; }
+  if (a === 'copias-abrir') { copiasAberto = true; pedirCopias(false); return; }
+  if (a === 'copias-atualizar') { pedirCopias(true); return; }
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn, !!hb.dataset.esp, hb.dataset.esp ? acharEsp(hb.dataset.esp) : null); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
   if (a === 'ficha-transf') { // Transferir a partir da ficha: a troca abre na gaveta, por cima da lista (Carlos, 23/12)
