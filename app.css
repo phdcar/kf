@@ -631,7 +631,8 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 .gch .gch-lido-t{min-width:0}
 .gch .gch-lido b{display:block;font-weight:600;color:var(--ink)}
 .gch .gch-lido i{display:block;font-style:normal;margin-top:2px;overflow-wrap:anywhere}
-.gch .gch-ear{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--lil) 16%,transparent);color:var(--lil)}
+.gch .gch-ear{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--brown) 13%,transparent);color:var(--brown)}
+html[data-estilo=relevo] .gch .gch-ear{background:var(--coral-face);color:var(--coral-t)}
 .gch .gch-ouviu{align-self:center;font-size:12.5px;color:var(--soft)}
 .gch .gch-ok{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;margin-top:0;border-radius:50%;background:var(--grnbg);color:var(--grn)}
 
@@ -1991,3 +1992,10 @@ html[data-estilo=relevo] :is(.quad,#panorama,.mapa-v){container-type:inline-size
   html[data-estilo=relevo] .mapa-t.mapa-t:not(.copias-t) tr{grid-template-columns:22px 40px minmax(0,1fr) minmax(0,1.15fr);gap:3px 4px}
 }
 html[data-estilo=relevo] .rs-n{text-align:left}
+
+/* fone e ficha no celular (28/12, Carlos): a ficha chega até o fim da tela; a safe-area do iPhone fica como espaço interno,
+   nada da janela de trás aparece embaixo */
+@media (max-width:999px){
+  .gaveta{top:calc(12px + env(safe-area-inset-top,0px));bottom:0;left:0;right:0;width:auto;max-width:none;border-radius:24px 24px 0 0;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+  html[data-estilo=relevo] .gaveta{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+}

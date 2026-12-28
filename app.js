@@ -732,7 +732,7 @@ function desenharFalas() { const f = $('falasEsp'); if (f) f.innerHTML = falasEs
 function gchLido(r) {
   const ou = r.ouvidos || {}, np = Number(ou.paciente) || 0, ne = Number(ou.equipe) || 0;
   const plural = n => n > 1 ? 'áudios' : 'áudio';
-  const quem = [np && `${np} ${plural(np)} da paciente`, ne && `${ne} ${plural(ne)} da equipe`].filter(Boolean).join(' e ');
+  const quem = [np && `${np} ${plural(np)} da pessoa`, ne && `${ne} ${plural(ne)} da equipe`].filter(Boolean).join(' e ');
   const soAudio = r.doKommo && r.escritos === 0;  // conversa sem texto escrito pela pessoa: o título não diz que ela escreveu
   const titulo = r.doKommo ? (soAudio ? 'Li no Kommo o que a pessoa disse' : 'Li no Kommo o que a pessoa escreveu') : 'Li a mensagem que você colou';
   const check = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
