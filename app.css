@@ -627,9 +627,13 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 /* ações da resposta (26/12, recorte do PR 118): o principal em largura total; abaixo, "Outras ideias" leve à esquerda e "Falado" à direita, na mesma linha */
 .gch .gch-main{margin-top:14px}
 .gch .gch-txt{margin-top:12px}
-.gch .gch-lido{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;font-size:13px;line-height:1.4;color:var(--soft)}
+.gch .gch-lido{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px 8px;align-items:start;margin:0 0 10px;font-size:13px;line-height:1.4;color:var(--soft)}
+.gch .gch-lido-t{min-width:0}
 .gch .gch-lido b{display:block;font-weight:600;color:var(--ink)}
 .gch .gch-lido i{display:block;font-style:normal;margin-top:2px;overflow-wrap:anywhere}
+.gch .gch-ear{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--brown) 13%,transparent);color:var(--brown)}
+html[data-estilo=relevo] .gch .gch-ear{background:var(--coral-face);color:var(--coral-t)}
+.gch .gch-ouviu{align-self:center;font-size:12.5px;color:var(--soft)}
 .gch .gch-ok{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;margin-top:0;border-radius:50%;background:var(--grnbg);color:var(--grn)}
 
 .gch .gch-txt textarea{display:block;width:100%;min-height:96px;resize:none;border:1px solid color-mix(in srgb,var(--lil) 35%,transparent);border-radius:12px;padding:10px 12px;font:16px/1.45 Inter,sans-serif;background:var(--bg);color:var(--ink);box-sizing:border-box}
@@ -745,13 +749,15 @@ p.ag-dia{color:var(--soft)}
 /* painel "Por que mudou" (v51, Carlos 15/12): a rolagem é do conteúdo, dentro da caixa arredondada; a barra não sai da curva de baixo */
 #gav{overflow:hidden;padding:0}
 #gav>.gv{box-sizing:border-box;height:100%;overflow-y:auto;overscroll-behavior:none;padding:0 20px 24px}
-.gaveta>.fh,.gv>.fh{position:sticky;top:0;z-index:1;margin:0 -20px;padding:22px 20px 12px;background:var(--elev)}
+.gaveta>.fh,.gv>.fh{position:sticky;top:0;z-index:3;margin:0 -20px;padding:22px 20px 12px;background:var(--elev)}
 .gaveta>.fh::before,.gv>.fh::before{content:"";position:absolute;left:50%;top:8px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--line);opacity:.8}
 #hist{z-index:22}
 .gv{border-top:0}
 .gv>:not(.fh){zoom:var(--z)}
 /* conteúdo dentro da caixa (v49, Carlos 15/12): texto ou mensagem longa quebra a linha em vez de vazar e abrir rolagem lateral */
 .gaveta{overflow-x:hidden}.gv,.gv *{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.gv>.fh{max-width:none}  /* cabeçalho com margem negativa: sem isso, Fechar para 20 px antes da borda (Clássico; o Relevo já tinha) */
+.gv .acoes{max-width:none}  /* rodapé com margem negativa: mesmo defeito do cabeçalho no Clássico */
 .gv-n{margin:2px 0 14px}
 .gv-n b{display:block;font:600 17px/1.3 Inter,system-ui,sans-serif}
 .gv-n span{display:block;font-size:14px;color:var(--soft);margin-top:2px}
@@ -1988,3 +1994,10 @@ html[data-estilo=relevo] :is(.quad,#panorama,.mapa-v){container-type:inline-size
   html[data-estilo=relevo] .mapa-t.mapa-t:not(.copias-t) tr{grid-template-columns:22px 40px minmax(0,1fr) minmax(0,1.15fr);gap:3px 4px}
 }
 html[data-estilo=relevo] .rs-n{text-align:left}
+
+/* fone e ficha no celular (28/12, Carlos): a ficha chega até o fim da tela; a safe-area do iPhone fica como espaço interno,
+   nada da janela de trás aparece embaixo */
+@media (max-width:999px){
+  .gaveta{top:calc(12px + env(safe-area-inset-top,0px));bottom:0;left:0;right:0;width:auto;max-width:none;border-radius:24px 24px 0 0;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+  html[data-estilo=relevo] .gaveta{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px));border-radius:28px 28px 0 0}
+}

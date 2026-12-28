@@ -741,7 +741,12 @@ function recebidoDe(mensagens) {
   const historico = antes.map(m => { const quem = m.type === 'incoming' ? 'Paciente' : 'Equipe'; const t = (m.transcrito ? '[áudio transcrito] ' : '') + (semNumeros(String(m.text || '').trim()) || ROTULO_MIDIA[m.message_type] || ''); return `${quem}: ${t.slice(0, m.transcrito ? 600 : 300)}`; }).join('\n').slice(-4000).trim();
   // áudio da paciente sem texto (voz não transcrita): a IA não sugere enquanto houver (28/12, Carlos: nada sem ter lido o que a pessoa disse)
   const audio = ent.filter(m => AUDIO_TIPOS.includes(m.message_type) && !m.transcrito && !String(m.text || '').trim()).length;
-  return { texto, cortado, historico, n: ent.length, audio, soMidia: !!ent.length && !linhas.some(l => !/^\[[^\]]+\]$/.test(l)) };
+  // áudios transcritos que de fato foram para a IA (28/12, Carlos: o fone só aparece quando a escuta entrou na sugestão)
+  const MARCA = '[áudio transcrito]';
+  const ouvidos = { paciente: texto.split(MARCA).length - 1, equipe: 0 };
+  const escritos = ent.filter(m => !m.transcrito && String(m.text || '').trim()).length;  // texto escrito pela pessoa, sem contar áudio
+  historico.split('\n').forEach(l => { if (l.startsWith(`Paciente: ${MARCA}`)) ouvidos.paciente++; else if (l.startsWith(`Equipe: ${MARCA}`)) ouvidos.equipe++; });
+  return { texto, cortado, historico, n: ent.length, audio, ouvidos, escritos, soMidia: !!ent.length && !linhas.some(l => !/^\[[^\]]+\]$/.test(l)) };
 }
 // END leitura-recebido
 // Transcrição de áudio da paciente (28/12, Carlos: a IA ouve antes de sugerir). Só o que chegou depois da última resposta da equipe.
@@ -1780,7 +1785,7 @@ Deno.serve(async (req: Request) => {
         const bloco = `${hist}${corte}O que a pessoa disse e ainda não foi respondido (responda a isto): """${lido.texto}""".`;
         const SEM = 'Não tenho o texto da mensagem recebida; não invente o que foi dito.';
         const out = await perguntarIA(eu, p.includes(SEM) ? p.replace(SEM, bloco) : `${bloco}\nO pedido: ${p}`, q.contexto);
-        return json({ ...out, lido: { trecho: lido.texto.replace(/\s+/g, ' ').slice(-140), n: lido.n } });
+        return json({ ...out, lido: { trecho: lido.texto.replace(/\[áudio transcrito\] ?/g, '').replace(/\s+/g, ' ').slice(-140), n: lido.n, ouvidos: lido.ouvidos, escritos: lido.escritos } });
       }
       return json(await perguntarIA(eu, p, q.contexto));
     }
