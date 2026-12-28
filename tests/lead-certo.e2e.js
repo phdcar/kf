@@ -6,7 +6,8 @@ const { chromium, devices } = require('playwright');
 const RAIZ = process.env.KF_RAIZ || path.join(__dirname, '..'), KOMMO = 'https://kfclnc979.kommo.com';
 const agora = new Date(), iso = d => new Date(d).toISOString(), dia = iso(agora).slice(0, 10);
 const it = (id, dados) => ({ id, k: `t${id}`, grupo: 'g', ordem: id, obrigatoria: false, dados, estado: 'aberta', marcado_em: null, marcado_por: null, motivo: null, volta: null, nota: null, atrasada_de: null, ajustes: [] });
-const tarefas = [it(1, { n: 'Ana Lima', x: 'Lead novo', m: 'Oi, Ana! Tudo bem?', lead: '556', nivel: 'agora' })];
+// a tarefa 2 é de OUTRA Bia Souza (lead 888): não pode entrar no contexto da IA de quem está esperando (lead 777)
+const tarefas = [it(1, { n: 'Ana Lima', x: 'Lead novo', m: 'Oi, Ana! Tudo bem?', lead: '556', nivel: 'agora' }), it(2, { n: 'Bia Souza', x: 'Retorno de botox da outra pessoa', m: 'Oi, Bia!', lead: '888', nivel: 'hoje' })];
 const ESPERA = { id: 777, nome: 'Bia Souza', etapa: 'Contato inicial', dono: 'renata', fechado: false, talk: 91, desde: iso(agora - 10 * 60000), horas: 0, minutos: 10, novo: true, conversou: false, negFutura: false, situacao: { janela: { aberta: true, restaMin: 1430 } } };
 const pessoa = (id, nome, t = []) => ({ id, nome, papel: 'equipe', tarefas: t, plano: { titulo: `Bom dia, ${nome}`, sub: '', dica: '', alertas: [], grupos: [{ id: 'g', l: 'Hoje', c: 'grn', it: t.map(x => x.id) }] } });
 const plano = () => ({ hoje: dia, data: dia, agora: iso(agora), eu: { id: 'renata', nome: 'Renata', papel: 'equipe' }, pessoas: [pessoa('renata', 'Renata', tarefas), pessoa('deise', 'Deise'), pessoa('isis', 'Isis')], dono: 'carlos', versao: 1 });
@@ -22,7 +23,7 @@ const srv = http.createServer((q, r) => {
   let falhas = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FALHA', m); if (!c) falhas++; };
   const cx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, ...devices['iPhone 15'], viewport: { width: 390, height: 844 } });
   await cx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `http://127.0.0.1:${porta}` });
-  const pg = await cx.newPage(), erros = [], envios = [], buscas = [], quals = [];
+  const pg = await cx.newPage(), erros = [], envios = [], buscas = [], quals = [], ias = [];
   pg.on('pageerror', e => erros.push(e.message)); pg.setDefaultTimeout(4000);
   await pg.addInitScript(() => { window.KF_TESTE = { url: 'https://mock.test', key: 'x', atualizarSegundos: 3600 }; });
   const H = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
@@ -34,6 +35,7 @@ const srv = http.createServer((q, r) => {
     const q = JSON.parse(r.request().postData() || '{}');
     if (q.acao === 'registrar_copia') envios.push(q);
     if (q.acao === 'kommo') buscas.push(q);
+    if (q.acao === 'ia') ias.push(q);
     if (q.acao === 'qualificacao') quals.push(q);
     let o = {};
     if (u.includes('tarefas_abrir')) o = plano();
@@ -55,6 +57,9 @@ const srv = http.createServer((q, r) => {
   const href = await link.getAttribute('href').catch(() => '');
   ok(href === `${KOMMO}/leads/detail/777`, `o link leva ao lead de quem está esperando (${href})`);
   ok(buscas.length === 0, `com o número do lead, não há busca por nome (${buscas.length})`);
+  ok(ias.length === 1 && !JSON.stringify(ias[0]).includes('Retorno de botox'), 'a tarefa de outra pessoa de mesmo nome não entra no pedido à IA');
+  const chaves = await pg.evaluate(() => Object.keys(localStorage).flatMap(k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && v.itens ? Object.keys(v.itens) : []; } catch { return []; } }));
+  ok(chaves.some(k => k.startsWith('esp:') && k.endsWith(':bia souza:777')), `a resposta guardada leva o número do lead na chave (${chaves.join(' | ')})`);
   const pop = pg.waitForEvent('popup').catch(() => null);
   await link.click(); await pop; await pg.waitForTimeout(800);
   const e = envios[0] || {};

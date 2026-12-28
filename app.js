@@ -512,10 +512,12 @@ const chaveG = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-
 function ganchosGuardados() { try { const g = JSON.parse(localStorage.getItem(GK)) || {}; return g.data === D?.data && g.v === VERSAO ? g.itens || {} : {}; } catch (e) { return {}; } }
 function guardarGanchos(k, r) { try { const it = ganchosGuardados(); it[k] = r; localStorage.setItem(GK, JSON.stringify({ data: D.data, v: VERSAO, itens: it })); } catch (e) {} }
 // a tarefa dela que dá o contexto: a aberta primeiro, e a da lista de quem olha antes das outras
-function tarefaDe(n) {
+// com o número do lead dos dois lados, a tarefa de outra pessoa de mesmo nome não vale (28/12)
+function tarefaDe(n, lead) {
   let melhor = null, nota = -1;
   for (const p of D?.pessoas || []) for (const t of p.tarefas) {
     if (!t.dados?.n || !mesmoNome(t.dados.n, n)) continue;
+    if (lead && t.dados.lead && String(t.dados.lead) !== String(lead)) continue;
     const v = (t.estado === 'aberta' ? 2 : 0) + (p.id === D.eu.id ? 1 : 0);
     if (v > nota) { nota = v; melhor = { t: vis(t, p), p }; }
   }
@@ -574,11 +576,12 @@ function abrirGanchos(n, auto, esp, lead) {
   if (!n || !ehPaciente(n)) { gch = null; desenharGanchos(); return; }
   // quem já recebeu resposta da equipe sai de "Esperando": a ficha não mostra mais as respostas de espera (nem o pedido de desculpas)
   if (esp && !esperandoIds().includes(chaveEsp(esp))) esp = null;
-  const ach = tarefaDe(n);
+  const ld = esp?.id || lead || null, ach = tarefaDe(n, ld);
   // a resposta de espera vale só para aquela mensagem (hora em que a pessoa escreveu): uma nova mensagem gera outra
-  const k = esp ? 'esp:' + (esp.desde || '') + ':' + chaveG(n) : chaveG(n);
+  // a chave leva o número do lead: duas pessoas de mesmo nome não dividem respostas guardadas
+  const kn = chaveG(n) + (ld ? ':' + ld : ''), k = esp ? 'esp:' + (esp.desde || '') + ':' + kn : kn;
   // o número do lead é o da própria pessoa (28/12): em Esperando ele vem em esp.id. Sem ele, duas pessoas de mesmo nome se confundem
-  gch = { k, n, lead: esp?.id || lead || null, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null, texto: '', qual: null };
+  gch = { k, n, lead: ld, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null, texto: '', qual: null };
   // 27/12: na espera a IA não lê a mensagem (plano Advanced). Respostas guardadas sem o texto colado não valem mais.
   if (!gch.r?.comTexto) gch.r = null;
   if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
