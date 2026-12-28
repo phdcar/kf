@@ -55,3 +55,11 @@ console.log('leitura: ok');
   if (r.n !== 2 || !r.texto.startsWith('Olá, gostaria') || !r.texto.includes('cursos, mentoria') || /[\u200b-\u200f\ufeff]/.test(r.texto) || r.texto.includes('automática')) { console.error('FALHA: conversa real', r); process.exit(1); }
   console.log('ok: invisíveis removidos e robô não corta a leitura');
 }
+
+// áudio transcrito entra como fala da pessoa, marcado como transcrito, e não conta como pendente
+{
+  const t = { created_at: 11, type: 'incoming', author: { type: 'external' }, text: 'quero saber o valor', message_type: 'voice', transcrito: true };
+  const r = recebidoDe([m(10, 'incoming', 'oi'), t]);
+  assert.ok(r.texto.includes('[áudio transcrito] quero saber o valor'));
+  assert.strictEqual(r.audio, 0);
+}

@@ -727,17 +727,70 @@ function recebidoDe(mensagens) {
   let ini = 0;
   ms.forEach((m, i) => { if (m.type === 'outgoing' && m.author && m.author.type === 'internal') ini = i + 1; });
   const ent = ms.slice(ini).filter(m => m.type === 'incoming');
-  const linhas = ent.map(m => semNumeros(String(m.text || '').trim()) || ROTULO_MIDIA[m.message_type] || '').filter(Boolean);
+  const linhas = ent.map(m => (m.transcrito ? '[áudio transcrito] ' : '') + (semNumeros(String(m.text || '').trim()) || ROTULO_MIDIA[m.message_type] || '')).filter(Boolean);
   const texto = linhas.join('\n').slice(-800).trim();
   // áudio da paciente sem texto (voz não transcrita): a IA não sugere enquanto houver (28/12, Carlos: nada sem ter lido o que a pessoa disse)
-  const audio = ent.filter(m => AUDIO_TIPOS.includes(m.message_type) && !String(m.text || '').trim()).length;
+  const audio = ent.filter(m => AUDIO_TIPOS.includes(m.message_type) && !m.transcrito && !String(m.text || '').trim()).length;
   return { texto, n: ent.length, audio, soMidia: !!ent.length && !linhas.some(l => !/^\[[^\]]+\]$/.test(l)) };
 }
 // END leitura-recebido
+// Transcrição de áudio da paciente (28/12, Carlos: a IA ouve antes de sugerir). Só o que chegou depois da última resposta da equipe.
+// O áudio fica só na memória desta leitura: não vai a log, banco nem cache. Segue redirecionamento só para domínios da lista.
+const AUDIO_HOSTS = ['drive-c.kommo.com', 'storage.googleapis.com'];
+const AUDIO_MAX_BYTES = 5_000_000, AUDIO_MAX_QTD = 5, AUDIO_TIMEOUT_MS = 12_000, OPENAI_MODELO = 'gpt-transcribe';
+async function baixarAudio(link: string): Promise<{ bytes: Uint8Array; tipo: string } | null> {
+  let u: URL;
+  try { u = new URL(link, KOMMO); } catch { return null; }
+  for (let salto = 0; salto < 3; salto++) {
+    if (u.protocol !== 'https:' || !AUDIO_HOSTS.includes(u.hostname)) return null;
+    const r = await fetch(u.toString(), { redirect: 'manual', signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
+    if (r.status >= 300 && r.status < 400) { const loc = r.headers.get('location'); try { await r.body?.cancel(); } catch { /* */ } if (!loc) return null; u = new URL(loc, u); continue; }
+    if (!r.ok) { try { await r.body?.cancel(); } catch { /* */ } return null; }
+    const tam = Number(r.headers.get('content-length') || 0);
+    if (tam > AUDIO_MAX_BYTES) { try { await r.body?.cancel(); } catch { /* */ } return null; }
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (!bytes.length || bytes.length > AUDIO_MAX_BYTES) return null;
+    return { bytes, tipo: r.headers.get('content-type') || 'audio/ogg' };
+  }
+  return null;
+}
+async function transcrever(bytes: Uint8Array, tipo: string): Promise<string | null> {
+  const chave = env('OPENAI_API_KEY').trim();
+  if (!chave) return null;
+  const ext = tipo.includes('mp4') ? 'mp4' : tipo.includes('mpeg') ? 'mp3' : 'ogg';
+  const corpo = new FormData();
+  corpo.append('file', new Blob([bytes], { type: tipo }), `audio.${ext}`);
+  corpo.append('model', OPENAI_MODELO);
+  corpo.append('language', 'pt');  // a conferir na documentação de gpt-transcribe (campo language ou languages)
+  const r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${chave}` }, body: corpo, signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
+  if (!r.ok) { console.error('kf-tarefas transcrição', r.status); return null; }  // só o código HTTP, nunca o conteúdo
+  const j: any = await r.json().catch(() => null);
+  const t = String(j?.text || '').trim();
+  return t.length >= 2 ? t : null;
+}
+async function transcreverRecebidos(mensagens: any[]): Promise<any[]> {
+  if (!env('OPENAI_API_KEY').trim()) return mensagens;
+  const ms = mensagens.map(m => ({ ...m }));
+  const alvos = ms.filter(m => m && m.type === 'incoming' && AUDIO_TIPOS.includes(m.message_type) && !String(m.text || '').trim()).slice(-AUDIO_MAX_QTD);
+  for (const m of alvos) {
+    try {
+      const link = m.attachment?.link;
+      if (!link) continue;
+      const a = await baixarAudio(String(link));
+      if (!a) continue;
+      const t = await transcrever(a.bytes, a.tipo);
+      if (t) { m.text = t; m.transcrito = true; }
+    } catch (e) {
+      console.error('kf-tarefas áudio', String((e as Error)?.name || 'falha').slice(0, 40));  // só o tipo de erro
+    }
+  }
+  return ms;
+}
 async function lerRecebido(talk: number) {
   try {
     const j: any = await kommo(`/api/v4/talks/${talk}/messages?limit=30`);
-    return recebidoDe(j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []));
+    const msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
+    return recebidoDe(await transcreverRecebidos(msgs));
   } catch (e) {
     console.error('kf-tarefas leitura da conversa', String((e as Error)?.message || e).slice(0, 80));  // só o código do erro, nunca o texto
     return null;
