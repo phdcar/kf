@@ -764,7 +764,8 @@ async function transcrever(bytes: Uint8Array, tipo: string): Promise<string | nu
   const corpo = new FormData();
   corpo.append('file', new Blob([bytes], { type: tipo }), `audio.${ext}`);
   corpo.append('model', OPENAI_MODELO);
-  corpo.append('language', 'pt');  // a conferir na documentação de gpt-transcribe (campo language ou languages)
+  // Sem campo de idioma: a documentação de gpt-transcribe mostra "languages" só como extra_body (lista), formato não confirmado para form-data.
+  // Sem o campo, o modelo detecta o idioma sozinho; o português é bem reconhecido. Não enviar "language" (campo não confirmado).
   const r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${chave}` }, body: corpo, signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
   if (!r.ok) { console.error('kf-tarefas transcrição', r.status); return null; }  // só o código HTTP, nunca o conteúdo
   const j: any = await r.json().catch(() => null);
