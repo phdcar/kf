@@ -1174,7 +1174,7 @@ const JANELA_ENVIO_H = 24;        // o envio conta até 24 h depois da cópia (j
 const JANELA_RESPOSTA_D = 7;      // resposta e agendamento em 7 dias
 const JANELA_PAGAMENTO_D = 30;    // pagamento em 30 dias (a consulta costuma vir depois)
 // valor de tratamento, média, desconto, parcela, vídeo, promoção ou oferta: não ganha peso. R$ 300 (consulta) é permitido.
-const PROIBIDO_PESO = /(m[ée]dia|desconto|parcel|v[íi]deo|promo[çc]|oferta|R\$\s*(?!300\b)\d|tratamento[^.\n]{0,60}R\$|R\$[^.\n]{0,60}tratamento)/i;
+const PROIBIDO_PESO = /(m[ée]dia|desconto|parcel|v[íi]deo|promo[çc]|oferta|R\$\s*(?!300\b)\d|tratamento[^.\n]{0,60}R\$\s*(?!300\b)\d|R\$\s*(?!300\b)\d[^.\n]{0,60}tratamento)/i;
 function normTxt(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\[nome\]/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 // proporção de palavras em comum (maior das duas listas): 1 = igual, 0 = nada em comum
 function similaridade(a, b) {
@@ -1204,42 +1204,82 @@ function pesoPermitido(texto) { return !PROIBIDO_PESO.test(String(texto || ''));
 // taxas só sobre as cópias já cruzadas; grupo pequeno mostra o tamanho e não mostra taxa nem peso
 function resumoGrupos(rows) {
   return (rows || []).map(r => {
-    const cruz = Number(r.cruzadas) || 0, perm = Number(r.permitidas) || 0;
-    const visivel = cruz >= MIN_GRUPO;
-    // taxa só com o próprio denominador (cruzadas em que o dado existe), sem contar nulo como "não"
+    const env = Number(r.enviadas) || 0, perm = Number(r.permitidas) || 0;
+    const visivel = env >= MIN_GRUPO;  // o mínimo vale para as enviadas (usada ou editada)
+    // taxa só com o próprio denominador (enviadas em que o dado existe), sem contar nulo como "não"
     const taxa = (num, den) => { const d = Number(den) || 0; return d >= MIN_GRUPO ? Math.round((Number(num) || 0) / d * 100) : null; };
     return {
       tela: r.tela, ideia: r.ideia, situacao: r.situacao, origem: r.origem, abordagem: r.abordagem,
-      n: Number(r.n) || 0, cruzadas: cruz, visivel,
+      n: Number(r.n) || 0, enviadas: env, visivel,
       resposta: taxa(r.respondeu, r.resp_den), agendamento: taxa(r.agendou, r.agen_den), pagamento: null,
-      // só vale orientar a IA se todas as cruzadas do grupo passaram na regra de texto
-      orienta: visivel && cruz > 0 && perm === cruz ? 'sim' : 'ainda não',
+      // só orienta a IA se todas as enviadas do grupo passaram na regra de texto
+      orienta: visivel && env > 0 && perm === env ? 'sim' : 'ainda não',
     };
   });
+}
+// Regras do cruzamento (puras, testadas). Só "usada" e "editada" contam como enviadas.
+const ENVIADA = (r) => r === 'usada' || r === 'editada';
+// respondeu: mensagem recebida depois do envio, em 7 dias. Sem resposta: falso só se a conversa foi lida até o começo da janela.
+function respondeuDecidido(a) {
+  if (a.entradas.some(t => t > a.envio && t <= a.envio + JANELA_RESPOSTA_D * 86400)) return true;
+  return a.cobre ? false : null;
+}
+// agendou: só o que foi marcado depois do envio e dentro de 7 dias. Consulta que já existia não conta.
+// Etapa do Kommo: data do evento de mudança. Faccia: sem data de criação, então consulta futura já existente deixa nulo.
+// Nulo quando a leitura falhou, o nome é incompleto ou há duas pessoas com o mesmo nome.
+function agendouDecidido(a) {
+  if (!ENVIADA(a.resultado)) return null;
+  if (a.etapas === null) return null;
+  if (a.etapas.some(t => t >= a.envio && t <= a.envio + JANELA_RESPOSTA_D * 86400)) return true;
+  if (a.agenda === null || !a.agenda.completo || a.agenda.pacientes > 1 || a.agenda.futura) return null;
+  return false;  // nenhuma consulta desta pessoa depois do envio (ou sem consulta nenhuma)
+}
+// a conversa cobre a janela quando a última página veio incompleta (não há mais) ou alguma mensagem é anterior ao envio
+function cobreJanela(ultimaPagina, menorT, em) {
+  return ultimaPagina < 100 || (menorT !== null && menorT <= em);
 }
 // END cruzamento-copias
 // mensagens da conversa do lead (já lidas do Kommo): enviadas pela equipe e recebidas, com o tempo em segundos
 function mensagensDaConversa(j) { return (j && j._embedded && j._embedded.messages) || (j && j.messages) || (Array.isArray(j) ? j : []); }
 // Etapas de agendamento do Kommo (funil Atendimento, ids do list_pipelines de 28/12): 1ª consulta, procedimento e retorno agendados
 const ETAPAS_AGENDADAS = [98981527, 98981531, 98982015];
-// Agenda do Faccia num período, por nome completo (só leitura); um nome que aparece mais de uma vez não conta
+// Agenda do Faccia num período, por nome (só leitura). Guarda o id da paciente, para distinguir duas pessoas com o mesmo nome.
 async function agendaDoPeriodo(de: string, ate: string) {
-  const mapa = new Map<string, number[]>();
+  const mapa = new Map<string, { pid: string; quando: number; cancelado: boolean }[]>();
   let cur: string | null = null;
   for (let i = 0; i < 10; i++) {
     const j: any = await faccia(`/v1/appointments?from=${encodeURIComponent(de + 'T00:00:00Z')}&to=${encodeURIComponent(ate + 'T23:59:59Z')}&limit=500${cur ? `&cursor=${encodeURIComponent(cur)}` : ''}`);
     const a: any[] = Array.isArray(j) ? j : (j.data || j.items || j.appointments || []);
     for (const x of a) {
-      const nome = x.patient?.name || x.patient_name || x.name || '';
+      const nome = String(x.patient?.name || x.patient_name || x.name || '').trim();
       const quando = Date.parse(x.start_time || '');
       if (!nome || !(quando > 0)) continue;
       const k = chaveNome(nome);
-      mapa.set(k, [...(mapa.get(k) || []), quando]);
+      mapa.set(k, [...(mapa.get(k) || []), { pid: String(x.patient?.id || x.patient_id || nome), quando, cancelado: x.status === 'cancelled' }]);
     }
     cur = Array.isArray(j) ? null : (j.next_cursor || null);
     if (!cur || !a.length) break;
   }
   return mapa;
+}
+// Leitura da conversa de um lead, só metadados de eventos e mensagens (nunca grava texto):
+// talks do lead vêm dos eventos de mensagem (formato que a leitura de sinais já usa em produção).
+async function eventosDoLead(lead: number, contatos: number[], de: number, ate: number) {
+  const talks = new Set<number>(), etapas: number[] = [];
+  let ultimaPagina = 0, menorT: number | null = null;
+  for (let page = 1; page <= 20; page++) {
+    const j: any = await kommo(`/api/v4/events?filter[type][]=incoming_chat_message&filter[type][]=outgoing_chat_message&filter[type][]=lead_status_changed&filter[created_at][from]=${de}&filter[created_at][to]=${ate}&limit=100&page=${page}`);
+    const a: any[] = j?._embedded?.events || [];
+    for (const e of a) {
+      const mine = (e.entity_type === 'lead' && Number(e.entity_id) === lead) || (e.entity_type === 'contact' && contatos.includes(Number(e.entity_id)));
+      if (!mine) continue;
+      if (e.type === 'lead_status_changed') { if (JSON.stringify(e.value_after || []).match(new RegExp(`\\b(${ETAPAS_AGENDADAS.join('|')})\\b`))) etapas.push(Number(e.created_at)); }
+      else { const t = talkDoEvento(e); if (t > 0) talks.add(t); }
+    }
+    ultimaPagina = a.length;
+    if (a.length < 100) break;
+  }
+  return { talks: [...talks], etapas, ultimaPagina };
 }
 async function cruzarCopias(limite: number) {
   const pend: any[] = (await rpc('tarefas_srv_copias_pendentes', { p_limite: limite })) || [];
@@ -1250,27 +1290,42 @@ async function cruzarCopias(limite: number) {
   for (const c of pend) {
     try {
       const em = Date.parse(c.em) / 1000;
-      // conversas do lead, com o mesmo caminho que a leitura da conversa já usa em produção
-      const cj: any = await kommo(`/api/v4/talks?filter[entity_type]=lead&filter[entity_id]=${Number(c.lead)}`);
-      const talks = (cj && cj._embedded && cj._embedded.talks) || [];
-      let msgs: any[] = [];
-      for (const t of talks) msgs = msgs.concat(mensagensDaConversa(await kommo(`/api/v4/talks/${Number(t.id)}/messages?limit=100`)));
-      const enviadas = msgs.filter((m: any) => m.type === 'outgoing' && m.author && m.author.type === 'internal' && m.created_at >= em && m.created_at <= em + JANELA_ENVIO_H * 3600).map((m: any) => String(m.text || ''));
-      const respondeu = msgs.some((m: any) => m.type === 'incoming' && m.created_at > em && m.created_at <= em + JANELA_RESPOSTA_D * 86400);
-      // agendou: lead numa etapa agendada do Kommo, ou consulta futura no Faccia com nome completo único (nome só em memória)
-      const lead: any = await kommo(`/api/v4/leads/${Number(c.lead)}`);
-      const porEtapa = ETAPAS_AGENDADAS.includes(Number(lead && lead.status_id));
+      const lead: any = await kommo(`/api/v4/leads/${Number(c.lead)}?with=contacts`);
+      const contatos = ((lead?._embedded?.contacts) || []).map((x: any) => Number(x.id)).filter((x: number) => x > 0);
+      const ev = await eventosDoLead(Number(c.lead), contatos, Math.floor(em) - 3600, Math.floor(em) + (JANELA_RESPOSTA_D * 86400) + 3600).catch(() => null);
+      // mensagens das conversas do lead, paginadas (100 por página, até 5 páginas)
+      let msgs: any[] = [], cobre = true;
+      for (const t of (ev?.talks || [])) {
+        let ultima = 0, menor: number | null = null;
+        for (let page = 1; page <= 5; page++) {
+          const pag: any[] = mensagensDaConversa(await kommo(`/api/v4/talks/${t}/messages?limit=100&page=${page}`));
+          msgs = msgs.concat(pag); ultima = pag.length;
+          for (const m of pag) if (Number(m.created_at) > 0) menor = menor === null ? m.created_at : Math.min(menor, m.created_at);
+          if (pag.length < 100) break;
+        }
+        if (!cobreJanela(ultima, menor, em)) cobre = false;
+      }
+      if (ev === null) cobre = false;
+      const enviadas = msgs.filter((m: any) => m.type === 'outgoing' && m.author && m.author.type === 'internal' && m.created_at >= em && m.created_at <= em + JANELA_ENVIO_H * 3600);
+      const resultado = resultadoCopia(String(c.texto || ''), enviadas.map((m: any) => String(m.text || '')));
+      const envio = enviadas.length ? Math.min(...enviadas.map((m: any) => m.created_at)) : em;
+      const entradas = msgs.filter((m: any) => m.type === 'incoming').map((m: any) => Number(m.created_at));
       const nome = String(lead && lead.name || '');
-      const dat = agendaFaccia && nome.includes(' ') ? (agendaFaccia.get(chaveNome(nome)) || []) : null;
-      const porFaccia = dat && dat.length === 1 ? dat[0] >= em * 1000 : null;
-      const agendou = porEtapa ? true : (porFaccia === null ? null : porFaccia);
+      const ag = agendaFaccia && nome ? {
+        completo: nome.includes(' ') && nome.trim().split(/\s+/).length >= 2,
+        pacientes: new Set((agendaFaccia.get(chaveNome(nome)) || []).filter(x => !x.cancelado).map(x => x.pid)).size,
+        futura: (agendaFaccia.get(chaveNome(nome)) || []).some(x => !x.cancelado && x.quando >= envio * 1000),
+      } : null;
+      const respondeu = ENVIADA(resultado) ? respondeuDecidido({ entradas, envio, cobre }) : null;
+      const agendou = agendouDecidido({ resultado, envio, etapas: ev ? ev.etapas : null, agenda: ag });
       await rpc('tarefas_srv_copia_cruzar', {
-        p_id: Number(c.id), p_resultado: resultadoCopia(String(c.texto || ''), enviadas), p_respondeu: respondeu,
+        p_id: Number(c.id), p_resultado: resultado, p_respondeu: respondeu,
         p_agendou: agendou, p_pagou: null, p_permitido: pesoPermitido(c.texto),  // pagamento: sem dado nesta etapa
       });
       feitas++;
     } catch (e) {
       falhas++;
+      await rpc('tarefas_srv_copia_falhou', { p_id: Number(c.id) }).catch(() => null);  // conta a tentativa; depois de 5, a cópia sai da fila
       console.error('kf-tarefas cruzar copia', String((e as Error)?.message || e).slice(0, 80));  // só o código, nunca o texto
     }
   }

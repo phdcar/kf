@@ -1248,6 +1248,7 @@ html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset 
 .mapa-t td:nth-child(n+2){font-variant-numeric:tabular-nums}
 .mapa-v .leg-c{font-size:.9em;line-height:1.45}
 .copias-t{min-width:460px;table-layout:auto}
+html[data-estilo=relevo] .mapa-t.copias-t thead th:first-child{text-align:left}
 .copias-t th[scope=col]{padding-right:8px}
 @media (max-width:480px){
   .copias-t{min-width:0;width:100%;table-layout:auto}
@@ -1256,6 +1257,7 @@ html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset 
   .copias-t tr{padding:12px 0;border-bottom:1px solid rgba(127,127,127,.25)}
   .copias-t th[scope=row]{border-bottom:0}
   .copias-t tr:last-child{border-bottom:0}
+  html[data-estilo=relevo] .mapa-t.copias-t td{border-bottom:0}
   .copias-t th[scope=row],.copias-t th:first-child{padding:0 0 6px;white-space:normal;max-width:none;min-width:0;width:100%}
   .copias-t td{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border:0;text-align:right}
   .copias-t td::before{content:attr(data-l);text-align:left;color:var(--soft,inherit);opacity:.85}

@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 143;
+const VERSAO = 144;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1454,10 +1454,10 @@ function copiasCorpo() {
     const rot = [tela, sit && sit !== tela ? sit : '', COPIAS_ORIGEM[g.origem] || esc(g.origem || 'origem sem dado')].filter(Boolean).join(' · ');
     const orienta = g.orienta === 'sim' ? 'sim' : 'ainda não';
     return g.visivel
-      ? `<tr><th scope="row">${rot}</th><td data-l="Copiadas">${g.n}</td><td data-l="Cruzadas">${g.cruzadas}</td><td data-l="Respondeu">${pct(g.resposta)}</td><td data-l="Agendou">${pct(g.agendamento)}</td><td data-l="Pagou">sem dado</td><td data-l="Pode orientar a IA">${orienta}</td></tr>`
-      : `<tr><th scope="row">${rot}</th><td data-l="Copiadas">${g.n}</td><td data-l="Cruzadas">${g.cruzadas}</td><td colspan="4" data-l="">poucos casos (mínimo ${minimo})</td></tr>`;
+      ? `<tr><th scope="row">${rot}</th><td data-l="Copiadas">${g.n}</td><td data-l="Enviadas">${g.enviadas}</td><td data-l="Respondeu">${pct(g.resposta)}</td><td data-l="Agendou">${pct(g.agendamento)}</td><td data-l="Pagou">sem dado</td><td data-l="Pode orientar a IA">${orienta}</td></tr>`
+      : `<tr><th scope="row">${rot}<br><small>poucos casos (mínimo ${minimo})</small></th><td data-l="Copiadas">${g.n}</td><td data-l="Enviadas">${g.enviadas}</td><td data-l="Respondeu">—</td><td data-l="Agendou">—</td><td data-l="Pagou">—</td><td data-l="Pode orientar a IA">—</td></tr>`;
   }).join('');
-  const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Copiadas</th><th scope="col">Cruzadas</th><th scope="col">Respondeu</th><th scope="col">Agendou</th><th scope="col">Pagou</th><th scope="col">Pode orientar a IA</th></tr></thead>';
+  const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Copiadas</th><th scope="col">Enviadas</th><th scope="col">Respondeu</th><th scope="col">Agendou</th><th scope="col">Pagou</th><th scope="col">Pode orientar a IA</th></tr></thead>';
   return `<div class="mapa-v">
     <p class="leg-c"><span>Taxas só com ${minimo} ou mais casos cruzados no grupo. Pagamento: sem dado nesta etapa.</span></p>
     <div class="mapa-tab-w"><table class="mapa-t copias-t">${cab}<tbody>${linhas}</tbody></table></div>

@@ -8,15 +8,24 @@ alter table tarefas.copias add column if not exists respondeu boolean;
 alter table tarefas.copias add column if not exists agendou boolean;
 alter table tarefas.copias add column if not exists pagou boolean;
 alter table tarefas.copias add column if not exists verificado_em timestamptz;
+alter table tarefas.copias add column if not exists tentativas int not null default 0;
 
 -- Cópias vencidas (7 dias ou mais, até 60 dias) ainda sem cruzamento.
 create or replace function public.tarefas_srv_copias_pendentes(p_limite int default 20)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(x), '[]'::jsonb) from (
     select c.id, c.lead, c.texto, c.em from tarefas.copias c
-    where c.verificado_em is null and c.em < now() - interval '7 days' and c.em > now() - interval '60 days'
-    order by c.em limit greatest(p_limite, 1)) x;
+    where c.verificado_em is null and c.tentativas < 5 and c.em < now() - interval '7 days' and c.em > now() - interval '60 days'
+    order by c.tentativas, c.em limit greatest(p_limite, 1)) x;
 $$;
+
+-- Uma falha conta como tentativa; depois de 5, a cópia sai da fila (não trava as outras).
+create or replace function public.tarefas_srv_copia_falhou(p_id bigint)
+returns void language sql volatile security definer set search_path = '' as $$
+  update tarefas.copias set tentativas = tentativas + 1 where id = p_id;
+$$;
+revoke all on function public.tarefas_srv_copia_falhou(bigint) from public, anon, authenticated;
+grant execute on function public.tarefas_srv_copia_falhou(bigint) to service_role;
 
 create or replace function public.tarefas_srv_copia_cruzar(p_id bigint, p_resultado text, p_respondeu boolean,
   p_agendou boolean, p_pagou boolean, p_permitido boolean)
@@ -33,12 +42,12 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(g), '[]'::jsonb) from (
     select tela, ideia, situacao, origem, abordagem,
            count(*) as n,
-           count(verificado_em) as cruzadas,
-           count(*) filter (where verificado_em is not null and permitido) as permitidas,
-           count(*) filter (where verificado_em is not null and respondeu is not null) as resp_den,
-           count(*) filter (where respondeu) as respondeu,
-           count(*) filter (where verificado_em is not null and agendou is not null) as agen_den,
-           count(*) filter (where agendou) as agendou
+           count(*) filter (where resultado in ('usada', 'editada')) as enviadas,
+           count(*) filter (where resultado in ('usada', 'editada') and respondeu is not null) as resp_den,
+           count(*) filter (where resultado in ('usada', 'editada') and respondeu) as respondeu,
+           count(*) filter (where resultado in ('usada', 'editada') and agendou is not null) as agen_den,
+           count(*) filter (where resultado in ('usada', 'editada') and agendou) as agendou,
+           count(*) filter (where resultado in ('usada', 'editada') and permitido) as permitidas
     from tarefas.copias
     group by tela, ideia, situacao, origem, abordagem) g;
 $$;
