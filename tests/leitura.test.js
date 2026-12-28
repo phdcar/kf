@@ -112,3 +112,22 @@ console.log('ok: histórico com áudio transcrito');
 // (28/12, revisão) a vírgula do check fica antes do comentário: sem isso o CREATE TABLE não aplica
 assert.ok(/check \(length\(texto\) <= 4000\),/.test(sqlCache), 'vírgula do check do cache fora do lugar');
 console.log('ok: sintaxe do check do cache');
+
+// (28/12, falas na espera) o que a pessoa disse e ainda não teve resposta da equipe
+const { falasPendentes } = new Function(`${src.slice(src.indexOf('// BEGIN falas-espera'), src.indexOf('// END falas-espera'))}; return { falasPendentes };`)();
+const linha = (em_msg, quem, texto, interna = quem === 'equipe', tipo = 'text', transcrito = false) => ({ em_msg, quem, texto, interna, tipo, transcrito });
+let f = falasPendentes([linha(1000, 'paciente', 'quero saber o valor'), linha(1010, 'equipe', 'Olá', true), linha(1020, 'paciente', 'e os horários?'), linha(1030, 'paciente', '', false, 'voice')], 1030);
+assert.deepStrictEqual(f.falas.map(x => x.texto), ['e os horários?'], 'resposta da equipe tira o que veio antes');
+assert.strictEqual(f.audiosSemTexto, 1, 'áudio sem texto é contado à parte');
+assert.strictEqual(f.atrasado, false);
+// mensagem do robô não conta como resposta da equipe
+f = falasPendentes([linha(1000, 'paciente', 'oi'), linha(1010, 'equipe', 'lembrete automático', false)], 1000);
+assert.strictEqual(f.falas.length, 1, 'robô não encerra a espera');
+// cache atrás da última entrada: não mostra fala antiga como se fosse a atual
+f = falasPendentes([linha(1000, 'paciente', 'oi')], 1500);
+assert.deepStrictEqual(f.falas, [], 'cache atrasado não mostra falas');
+assert.strictEqual(f.atrasado, true);
+// no máximo 3 falas, as mais novas
+f = falasPendentes([1, 2, 3, 4].map(i => linha(1000 + i, 'paciente', 'fala ' + i)), 1004);
+assert.deepStrictEqual(f.falas.map(x => x.texto), ['fala 2', 'fala 3', 'fala 4']);
+console.log('ok: falas pendentes da espera');

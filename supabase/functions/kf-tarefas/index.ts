@@ -604,6 +604,7 @@ async function sinais() {
   const sp = semPasso.map(info).map(({ fechado, ...x }) => x);
   // Feito sozinho: aproveita as mesmas mensagens lidas acima; se falhar, os sinais seguem normais
   const feitos = await feitoSozinho(ev).catch(e => { console.error('kf-tarefas feito sozinho', String((e as Error)?.message || e)); return 0; });
+  await juntarFalas([...semRetorno, ...aguardando]);  // falas sem resposta, para todas as listas de espera (paciente da casa e lead novo)
   return { semRetorno, aguardando, semPasso: sp, feitos, em: agora };
 }
 
@@ -834,6 +835,60 @@ async function lerRecebido(talk: number) {
   }
 }
 
+// Falas da conversa para a lista de espera (28/12, Carlos: ao abrir o app, a equipe já vê o que a pessoa disse).
+// Guarda as últimas 30 mensagens com texto (ou áudio), dos dois lados, com a hora. Mesmos cuidados do cache: sem número longo, 7 dias.
+async function gravarFalas(talk: number, mensagens: any[]) {
+  const linhas: any[] = [];
+  for (const m of (mensagens || []).slice(-30)) {
+    const id = m && m.id ? String(m.id) : '', t = Number(m?.created_at) || 0;
+    if (!id || t <= 0) continue;
+    const texto = textoParaCache(m.text || '');
+    const audio = AUDIO_TIPOS.includes(m.message_type);
+    if (!texto && !audio) continue;  // figurinha, foto etc.: não entra
+    linhas.push({ talk_id: talk, msg_id: id, quem: m.type === 'incoming' ? 'paciente' : 'equipe', texto, transcrito: !!m.transcrito, em_msg: t,
+      interna: !!(m.author && m.author.type === 'internal'), tipo: String(m.message_type || 'text').slice(0, 20) });
+  }
+  if (!linhas.length) return;
+  try {
+    const r = await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
+      method: 'POST',
+      headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify(linhas),
+    });
+    if (!r.ok) { console.error('kf-tarefas falas gravação', r.status); try { await r.body?.cancel(); } catch { /* */ } }  // só o código HTTP
+  } catch (e) { console.error('kf-tarefas falas gravação', String((e as Error)?.name || 'falha').slice(0, 40)); }
+}
+// BEGIN falas-espera (28/12)
+// O que a pessoa disse e ainda não teve resposta da equipe, da mais antiga para a mais nova. Só quem está no cache e é mais novo que a última entrada.
+// Sem resposta da equipe interna: uma mensagem do robô não conta como resposta. Áudio sem texto é contado à parte.
+function falasPendentes(linhas, ultimaEntradaSeg) {
+  const ms = [...(linhas || [])].filter(x => x && Number(x.em_msg) > 0).sort((a, b) => a.em_msg - b.em_msg);
+  let ini = 0;
+  ms.forEach((m, i) => { if (m.quem === 'equipe' && m.interna) ini = i + 1; });
+  const pend = ms.slice(ini).filter(m => m.quem === 'paciente');
+  const ultimo = ms.length ? ms[ms.length - 1].em_msg : 0;
+  const atrasado = !!ultimaEntradaSeg && ultimo < ultimaEntradaSeg;  // o cache está atrás da última mensagem: não mostra fala antiga
+  const audiosSemTexto = pend.filter(m => !m.texto && (m.tipo === 'voice' || m.tipo === 'audio')).length;
+  const falas = atrasado ? [] : pend.filter(m => m.texto).slice(-3).map(m => ({ texto: String(m.texto), transcrito: !!m.transcrito, quando: m.em_msg }));
+  return { falas, audiosSemTexto: atrasado ? 0 : audiosSemTexto, atrasado };
+}
+// END falas-espera
+// Lista de espera: junta a cada pessoa as falas que ainda não têm resposta (só do cache; sem cache recente, não mostra fala antiga).
+async function juntarFalas(itens: any[]) {
+  const talks = [...new Set(itens.filter(x => x.talk > 0).map(x => Number(x.talk)))];
+  let linhas: any[] = [];
+  if (talks.length) {
+    try { linhas = (await rpc('tarefas_srv_falas', { p_talks: talks, p_limite: 5000 })) || []; }
+    catch (e) { console.error('kf-tarefas falas leitura', String((e as Error)?.message || e).slice(0, 60)); }
+  }
+  const porTalk = new Map<number, any[]>();
+  for (const l of linhas) { const k = Number(l.talk_id); if (!porTalk.has(k)) porTalk.set(k, []); porTalk.get(k)!.push(l); }
+  for (const x of itens) {
+    const r = falasPendentes(porTalk.get(Number(x.talk)) || [], segundosDe(x.desde));
+    x.falas = r.falas; x.audiosSemTexto = r.audiosSemTexto; x.falasAtrasadas = r.atrasado;
+  }
+}
+
 // Aquecer (28/12, Carlos: a conversa já lida quando a equipe abre o app). Rotina do pg_cron a cada 5 minutos, em horário de uso.
 // Só olha conversas com mensagem recebida desde a última passada (eventos do Kommo) e transcreve os áudios para o cache por mensagem.
 // Só guarda texto transcrito (sem áudio, sem link, sem telefone). Uma execução de cada vez (tarefas_srv_trava_pegar).
@@ -851,7 +906,6 @@ function pontoDoAquecer(tempoPorConversa, naoLidas, teto, agora, falhou) {
 }
 // END aquecer-ponto
 async function aquecerConversas(): Promise<{ conversas: number; pendentes?: number; ocupado?: boolean; erro?: string }> {
-  if (!env('OPENAI_API_KEY').trim()) return { conversas: 0 };
   if (await rpc('tarefas_srv_trava_pegar', { p_nome: 'aquecer', p_segundos: 240 }) !== true) return { conversas: 0, ocupado: true };
   const agora = Math.floor(Date.now() / 1000);
   try {
@@ -883,7 +937,8 @@ async function aquecerConversas(): Promise<{ conversas: number; pendentes?: numb
       try {
         const j: any = await kommo(`/api/v4/talks/${talk}/messages?limit=30`);
         const msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
-        await transcreverRecebidos(talk, msgs);  // grava no cache o que foi transcrito
+        const ms = await transcreverRecebidos(talk, msgs);  // transcreve os áudios (com chave) e guarda o que foi transcrito
+        await gravarFalas(talk, ms);  // guarda as falas com a hora, para a lista de espera
         lidas.add(talk);
       } catch (e) {
         const msg = String((e as Error)?.message || e);
