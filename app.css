@@ -1287,7 +1287,7 @@ html[data-estilo=relevo] .mapa-t.copias-t thead th:first-child{text-align:left}
 /* entrada do Relevo (gotaIntro): conteúdo escondido enquanto a gota entra; depois cartões vazios, só o relevo, e o texto volta */
 html[data-estilo=relevo] #app.gota-entra > *{visibility:hidden}
 html[data-estilo=relevo] #app.gota-vazio{pointer-events:none}
-html[data-estilo=relevo] #hist.gota-ficha{visibility:hidden}
+html[data-estilo=relevo] :is(.folha,.gaveta).gota-ficha{clip-path:inset(50%)}
 html[data-estilo=relevo] #app.gota-vazio > * > *,html[data-estilo=relevo] #app.gota-vazio > :not(:has(> *)){opacity:0}
 
 /* ---------- Relevo completo (24/12, captura do iPhone do Carlos) ----------

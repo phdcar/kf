@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 159;
+const VERSAO = 160;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -488,11 +488,7 @@ function abrirHist(lead, n, auto, esp) {
   renderHistT(); renderAcesso();
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
-  // Relevo: a folha nasce de uma gota no nome tocado (28/12); a folha fica escondida até a gota reabrir
-  if (gotaOn() && gotaEntrou && gotaPonto) {
-    const P = gotaPonto, hs = $('hist'); hs.classList.add('gota-ficha');
-    gotaCampo([{ x: P.x, y: P.y, w: 22, h: 11, r: 11 }], () => gotaRets([hs]).length ? gotaRets([hs]) : [{ x: innerWidth / 2, y: innerHeight / 2, w: 150, h: 300, r: 24 }], { IN: 300, pausa: 0, OUT: 360, toque: true }).then(() => hs.classList.remove('gota-ficha'));
-  }
+  gotaJanela($('hist'));
   abrirGanchos(n, auto, esp);
   const eu = ++histCtl;
   rpc('tarefas_historico', { p_chave: chave, p_lead: lead || null, p_nome: n || null })
@@ -1736,7 +1732,7 @@ function desenharQuadro() {
   $('qdh').innerHTML = `${esc(q.t)}${q.vivo && F?.sinais?.em && hora(F.sinais.em) ? ` <span class="qd-em">Kommo às ${hora(F.sinais.em)}</span>` : ''}`;
   $('qdc').dataset.k = q.k;
   $('qdc').innerHTML = q.html();
-  if (el.hidden) { el.hidden = false; $('veu').hidden = false; el.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); el.classList.add('on'); }); }
+  if (el.hidden) { el.hidden = false; $('veu').hidden = false; el.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); el.classList.add('on'); }); gotaJanela(el); }
   else { el.scrollTop = y; el.classList.add('on'); $('veu').classList.add('on'); }
 }
 function abrirQuadro(k, alvo) {
@@ -1983,7 +1979,7 @@ function renderGaveta() {
   const g = $('gav'), h = gavetaHTML();
   if (h) {
     g.innerHTML = h;
-    if (g.hidden) { g.hidden = false; $('veu').hidden = false; g.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); g.classList.add('on'); }); }
+    if (g.hidden) { g.hidden = false; $('veu').hidden = false; g.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); g.classList.add('on'); }); gotaJanela(g); }
     else { g.classList.add('on'); $('veu').classList.add('on'); }
   } else if (!g.hidden) {
     g.classList.remove('on');
@@ -2340,7 +2336,7 @@ function copiar(btn, alvo) {
 }
 
 // ---------- Ajustes (aparência e tamanho do texto) ----------
-function abrirFolha() { $('veu').hidden = false; $('folha').hidden = false; aplicarPrefs(); requestAnimationFrame(() => { $('veu').classList.add('on'); $('folha').classList.add('on'); }); $('folha').querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); }
+function abrirFolha() { $('veu').hidden = false; $('folha').hidden = false; aplicarPrefs(); requestAnimationFrame(() => { $('veu').classList.add('on'); $('folha').classList.add('on'); }); $('folha').querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); gotaJanela($('folha')); }
 function fecharFolha() { veuFora(); $('folha').classList.remove('on'); setTimeout(() => { $('folha').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250); document.querySelector('.ajb')?.focus({ preventScroll: true }); }
 
 // ---------- Pergunte à IA ----------
@@ -2366,6 +2362,7 @@ function abrirIA(ctx) {
   $('iares').innerHTML = '';
   $('veu').hidden = false; $('iaf').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('iaf').classList.add('on'); $('iaq').focus({ preventScroll: true }); });
+  gotaJanela($('iaf'));
 }
 function fecharIA() {
   pararVoz(); iaCtl?.abort();
@@ -2647,7 +2644,7 @@ document.addEventListener('click', async e => {
 
 // Caminho até a consulta (arvore.js): recebe daqui o que usa da página; o que muda com o tempo é lido na hora
 const { ICONE_ARVORE, ARV_SETA, renderAcesso, fecharArvore } = window.criarArvore({
-  $, esc, toast, copiar, nomeBonito, chaveG, ehPaciente, tarefaDe, itemDaFicha, algumaFolha, veuFora, fecharIA,
+  $, esc, toast, copiar, nomeBonito, chaveG, ehPaciente, tarefaDe, itemDaFicha, algumaFolha, veuFora, fecharIA, gotaJanela,
   get D() { return D; }, get histAtual() { return histAtual; }, get gch() { return gch; }, get iaCtx() { return iaCtx; },
 });
 
@@ -2665,9 +2662,11 @@ carregar();
 // A gota não recebe toque (pointer-events:none). Troca de aba (gota): versão curta, sem pausa nem pingos.
 let gotaAtiva = false, gotaSegura = false, gotaEntrou = false;
 let gotaPonto = null;  // onde o dedo tocou por último: a gota nasce ali (28/12)
+let gotaSolto = 0;  // quando o dedo saiu da tela: toque antigo não conta como origem de uma janela
 addEventListener('pointerdown', e => { gotaSegura = true; gotaPonto = { x: e.clientX, y: e.clientY }; }, true);
-addEventListener('pointerup', () => { gotaSegura = false; }, true);
-addEventListener('pointercancel', () => { gotaSegura = false; }, true);
+addEventListener('pointerup', () => { gotaSegura = false; gotaSolto = performance.now(); }, true);
+addEventListener('pointercancel', () => { gotaSegura = false; gotaSolto = performance.now(); }, true);
+addEventListener('keydown', () => { gotaPonto = null; }, true);
 const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gotaEscuro = () => { const ap = document.documentElement.dataset.aparencia; return ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches); };
 const gotaApp = () => document.getElementById('app');
@@ -2746,9 +2745,11 @@ function gotaCPU(W, H, cor) {
   } };
 }
 // A: formas de partida; B(): formas de chegada (medidas quando a gota começa a reabrir)
-// o: { IN, pausa, OUT, pingos, direto }. Resolve com a tela pronta ainda coberta; só então o canvas some.
+// o: { IN, pausa, OUT, pingos, direto, toque, vivo }. vivo(): quando devolve false, a gota acaba ali mesmo. Resolve com a tela pronta ainda coberta; só então o canvas some.
+let gotaLarga = null;  // a placa é uma só: gota nova encerra na hora a anterior, inclusive a que ainda está sumindo
 function gotaCampo(A, B, o) {
   return new Promise(resolve => {
+    gotaLarga?.();
     const W = innerWidth, H = innerHeight, esc = gotaEscuro(), cor = gotaCores(esc);
     const pintor = (window.KF_TESTE && window.KF_TESTE.semGL ? null : gotaGL()) || gotaCPU(W, H, cor), cv = pintor.cv;
     cv.setAttribute('aria-hidden', 'true');
@@ -2762,11 +2763,13 @@ function gotaCampo(A, B, o) {
     // de cima para baixo, com a peça maior na frente: é ela que vira a gota grande e reabre primeiro
     const ordem = fs => { const l = [...fs].sort((a, b) => a.y - b.y); let m = 0; l.forEach((f, i) => { if (f.w * f.h > l[m].w * l[m].h) m = i; }); l.unshift(l.splice(m, 1)[0]); return l; };
     const AO = ordem(A), t0 = gotaAgora();
-    let raf = 0, Bx = null, feito = false;
-    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); resolve(); requestAnimationFrame(() => { cv.style.transition = 'opacity .18s linear'; cv.style.opacity = '0'; setTimeout(() => cv.remove(), 220); }); };
+    let raf = 0, tira = 0, Bx = null, feito = false;
+    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); resolve(); raf = requestAnimationFrame(() => { cv.style.transition = 'opacity .18s linear'; cv.style.opacity = '0'; }); tira = setTimeout(() => cv.remove(), 240); };
+    gotaLarga = () => { feito = true; cancelAnimationFrame(raf); clearTimeout(tira); cv.remove(); resolve(); };
     setTimeout(fim, 6000);
     const quadro = () => {
       if (feito) return;
+      if (o.vivo && !o.vivo()) return fim();
       const now = gotaAgora(), t = now - t0, h = t - IN;
       let forms, k;
       if (t < solta) {
@@ -2802,6 +2805,22 @@ function gotaCampo(A, B, o) {
     quadro();
     if (!o.direto) requestAnimationFrame(() => { cv.style.opacity = '1'; });
   });
+}
+// Relevo: a janela nasce de uma gota no ponto tocado (ficha, listas, Ajustes, IA, gaveta e Caminho; 28/12). Chamar logo depois
+// de abrir: a folha sobe recortada (clip-path: aceita foco e rolagem, não recebe toque) até a gota reabrir. Sem toque
+// recente (teclado, código), no Clássico ou com menos movimento, fica só o deslize de sempre.
+function gotaJanela(el) {
+  el.classList.remove('gota-ficha');
+  if (!gotaOn() || !gotaEntrou || !gotaPonto || !(gotaSegura || performance.now() - gotaSolto < 1000)) return;
+  // sem WebGL a reserva cobre a tela com uma chapa: fica só na ficha, como já era; as outras janelas deslizam
+  if (el.id !== 'hist' && (window.KF_TESTE?.semGL || !gotaGL())) return;
+  const P = gotaPonto, aberta = () => el.classList.contains('on');
+  let abriu = false;
+  el.classList.add('gota-ficha');
+  // fechada no meio: continua recortada até sumir de vez, ou aparece se for reaberta
+  const mostra = () => { if (el.hidden || aberta()) el.classList.remove('gota-ficha'); else requestAnimationFrame(mostra); };
+  gotaCampo([{ x: P.x, y: P.y, w: 22, h: 11, r: 11 }], () => { const r = gotaRets([el]); return r.length ? r : [{ x: innerWidth / 2, y: innerHeight / 2, w: 150, h: 300, r: 24 }]; },
+    { IN: 300, pausa: 0, OUT: 360, toque: true, vivo: () => { if (aberta()) abriu = true; return !el.hidden && (aberta() || !abriu); } }).then(mostra);
 }
 // o conteúdo volta do borrão, dentro das peças já no lugar
 function gotaConteudo(app, espera) {
