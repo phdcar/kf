@@ -1,5 +1,5 @@
--- NÃO APLICADA. Cache de texto das conversas (28/12, pedido do Carlos). Só texto transcrito e mensagens, sem áudio, sem link, sem telefone.
--- Aplicar só com o OK do Carlos, pelo chat do projeto.
+-- Cache de texto das conversas (28/12, pedido do Carlos). Só texto transcrito e mensagens, sem áudio, sem link, sem telefone.
+-- Aplicada no banco em 28/12 (Carlos escolheu "Ligar e testar"). A rotina de 5 minutos (aquecer-conversas.sql) ainda não está agendada.
 
 create table if not exists public.tarefas_srv_conversas (
   talk_id bigint not null,
@@ -14,6 +14,8 @@ create table if not exists public.tarefas_srv_conversas (
 alter table public.tarefas_srv_conversas enable row level security;
 -- sem políticas: a chave pública não lê nem escreve. Só a função (chave de serviço) acessa.
 revoke all on public.tarefas_srv_conversas from anon, authenticated;
+-- Sem este grant a gravação do cache falha em banco novo (service_role não recebe permissão automática em tabela nova).
+grant select, insert, update on public.tarefas_srv_conversas to service_role;
 
 create index if not exists tarefas_srv_conversas_criado_idx on public.tarefas_srv_conversas (criado_em);
 
