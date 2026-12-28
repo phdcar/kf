@@ -5,7 +5,7 @@ create table if not exists public.tarefas_srv_conversas (
   talk_id bigint not null,
   msg_id text not null,
   quem text not null check (quem in ('paciente', 'equipe')),
-  texto text not null check (length(texto) <= 4000)  -- igual a LIMITE_CACHE em kf-tarefas (teste em tests/leitura.test.js),
+  texto text not null check (length(texto) <= 4000),  -- igual a LIMITE_CACHE em kf-tarefas (teste em tests/leitura.test.js)
   transcrito boolean not null default false,
   criado_em timestamptz not null default now(),
   primary key (talk_id, msg_id)

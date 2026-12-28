@@ -108,3 +108,7 @@ r = recebidoDe([m(10, 'incoming', 'oi', 'external'), { created_at: 11, type: 'in
 const linhaTx = r.historico.split('\n').find(l => l.startsWith('Paciente: [áudio transcrito]'));
 assert.ok(linhaTx && linhaTx.length <= 'Paciente: [áudio transcrito] '.length + 600, 'áudio transcrito no histórico passa de 600');
 console.log('ok: histórico com áudio transcrito');
+
+// (28/12, revisão) a vírgula do check fica antes do comentário: sem isso o CREATE TABLE não aplica
+assert.ok(/check \(length\(texto\) <= 4000\),/.test(sqlCache), 'vírgula do check do cache fora do lugar');
+console.log('ok: sintaxe do check do cache');
