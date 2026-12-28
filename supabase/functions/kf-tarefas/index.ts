@@ -771,7 +771,25 @@ async function transcrever(bytes: Uint8Array, tipo: string): Promise<string | nu
   const t = String(j?.text || '').trim();
   return t.length >= 2 ? t : null;
 }
-async function transcreverRecebidos(mensagens: any[]): Promise<any[]> {
+// Cache do texto transcrito (uma vez por mensagem; só texto, sem áudio nem link). Sem a tabela aplicada, cai para a transcrição direta.
+async function cacheTranscricao(talk: number, id: string): Promise<string | null> {
+  try {
+    const r = await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?talk_id=eq.${talk}&msg_id=eq.${encodeURIComponent(id)}&select=texto`, { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
+    if (!r.ok) return null;
+    const j: any = await r.json();
+    return j && j[0] ? String(j[0].texto || '') || null : null;
+  } catch { return null; }
+}
+async function guardarTranscricao(talk: number, id: string, quem: string, texto: string) {
+  try {
+    await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
+      method: 'POST',
+      headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({ talk_id: talk, msg_id: id, quem: quem === 'incoming' ? 'paciente' : 'equipe', texto: texto.slice(0, 1000), transcrito: true }),
+    });
+  } catch { /* sem cache: segue sem */ }
+}
+async function transcreverRecebidos(talk: number, mensagens: any[]): Promise<any[]> {
   if (!env('OPENAI_API_KEY').trim()) return mensagens;
   const ms = mensagens.map(m => ({ ...m })).filter(m => m && Number(m.created_at) > 0).sort((a, b) => a.created_at - b.created_at);
   let ini = 0;
@@ -784,10 +802,12 @@ async function transcreverRecebidos(mensagens: any[]): Promise<any[]> {
   for (let i = 0; i < alvos.length; i += 4) {
     await Promise.all(alvos.slice(i, i + 4).map(async m => {
       try {
+        const guardado = m.id ? await cacheTranscricao(talk, String(m.id)) : null;
+        if (guardado) { m.text = guardado; m.transcrito = true; return; }
         const a = await baixarAudio(String(m.attachment.link));
         if (!a) return;
         const t = await transcrever(a.bytes, a.tipo);
-        if (t) { m.text = t; m.transcrito = true; }
+        if (t) { m.text = t; m.transcrito = true; if (m.id) await guardarTranscricao(talk, String(m.id), String(m.type), t); }
       } catch (e) {
         console.error('kf-tarefas áudio', String((e as Error)?.name || 'falha').slice(0, 40));  // só o tipo de erro
       }
@@ -799,7 +819,7 @@ async function lerRecebido(talk: number) {
   try {
     const j: any = await kommo(`/api/v4/talks/${talk}/messages?limit=30`);
     const msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
-    return recebidoDe(await transcreverRecebidos(msgs));
+    return recebidoDe(await transcreverRecebidos(talk, msgs));
   } catch (e) {
     console.error('kf-tarefas leitura da conversa', String((e as Error)?.message || e).slice(0, 80));  // só o código do erro, nunca o texto
     return null;
