@@ -150,15 +150,15 @@ window.OBJECOES = [
   {
     id: 'longe', tema: 'Agenda e distância', quem: 'Renata e Deise', titulo: 'Moro longe', arvore: 'longe',
     falas: ['longe', 'outra cidade', 'interior', 'distancia', 'distância', 'nao moro em salvador', 'não moro em salvador', 'viagem', 'estacionamento', 'onde fica'],
-    conduta: 'Mostre que tudo pode ser resolvido numa ida só e pergunte quando a pessoa costuma vir.',
+    conduta: 'A consulta é sempre presencial. Explique por que a Dra. Kamila precisa ver o rosto de perto e pergunte quando a pessoa costuma vir a Salvador. Não ofereça vídeo nem foto; um caso excepcional se leva à Dra. Kamila.',
     abordagens: [
-      { nome: 'Valor', base: 'Dixon e Toman: poupar esforço', mensagem: '[Nome], muitas pacientes vêm de fora, e a gente organiza consulta e tratamento numa viagem só. Quando você costuma vir a Salvador?' },
-      { nome: 'Acolher', base: 'Voss: rotular a emoção', mensagem: '[Nome], parece que o deslocamento pesa na sua rotina. A consulta dura 1h30 e, dependendo do plano, dá para sair tratada no mesmo dia. Qual dia da semana fica mais fácil para você vir?' },
+      { nome: 'Valor', base: 'Dixon e Toman: poupar esforço', mensagem: '[Nome], muitas pessoas vêm de fora, e a gente combina a consulta com um dia em que você já venha a Salvador. Quando você costuma vir?' },
+      { nome: 'Acolher', base: 'Entrevista motivacional: reflexão', mensagem: '[Nome], entendo que a viagem pesa. A consulta é presencial porque a Dra. Kamila precisa ver o seu rosto de perto para montar o plano com você, e dura 1h30. Quando você costuma vir a Salvador?' },
       { nome: 'Firme', base: 'Pergunta de escolha', mensagem: '[Nome], a clínica fica no Horto Florestal, na Rua Waldemar Falcão, 979, Edifício Horto Office. Qual horário fica melhor para você, [dia A] ou [dia B]?' },
     ],
     recomendada: 0,
-    porque: 'Quem mora longe quer saber se vale a viagem. Saber que tudo cabe numa ida só tira esse peso.',
-    nao_diga: ['"É pertinho"', 'Prometer que vai sair tratada no mesmo dia (depende do plano da Dra.)'],
+    porque: 'Quem mora longe quer saber se vale a viagem. Entender por que a Dra. precisa ver o rosto de perto, e usar uma vinda que já ia acontecer, tira esse peso.',
+    nao_diga: ['"É pertinho"', 'Prometer que vai sair tratada no mesmo dia (depende do plano da Dra.)', 'Oferecer consulta por vídeo ou avaliação por foto'],
     proximo_passo: 'Se a pessoa for de outra cidade, registre no Kommo quando a pessoa costuma vir.',
   },
   {
@@ -166,7 +166,7 @@ window.OBJECOES = [
     falas: ['sem tempo', 'nao tenho tempo', 'não tenho tempo', 'correria', 'corrido', 'trabalho muito', 'agenda cheia'],
     conduta: 'Mostre que é uma ida só e pergunte qual dia costuma ser mais tranquilo.',
     abordagens: [
-      { nome: 'Acolher', base: 'Entrevista motivacional: reflexão', mensagem: '[Nome], a rotina não para, né? A consulta é 1h30 e, dependendo do plano, dá para sair tratada no mesmo dia. Qual dia da semana costuma ser mais tranquilo para você?' },
+      { nome: 'Acolher', base: 'Entrevista motivacional: reflexão', mensagem: '[Nome], a rotina não para, né? A consulta dura 1h30, e a gente escolhe um horário que caiba no seu dia. Qual dia da semana costuma ser mais tranquilo para você?' },
       { nome: 'Firme', base: 'Pergunta de escolha', mensagem: '[Nome], tenho [dia A] às [hora] ou [dia B] às [hora]. Qual dos dois encaixa melhor na sua semana?' },
     ],
     recomendada: 0,
@@ -264,14 +264,14 @@ window.OBJECOES = [
   {
     id: 'foto', tema: 'Comparação e confiança', quem: 'Renata', titulo: 'Dá para avaliar por foto?', arvore: 'foto',
     falas: ['foto', 'sem consulta', 'por video', 'por vídeo', 'online', 'direto o procedimento'],
-    conduta: 'A Dra. precisa ver o rosto de perto. Não sugira procedimento pela foto.',
+    conduta: 'A consulta é sempre presencial: a Dra. precisa ver o rosto de perto. Não sugira procedimento pela foto nem ofereça consulta por vídeo; um caso excepcional se leva à Dra. Kamila.',
     abordagens: [
-      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], a foto ajuda, mas a Dra. precisa ver o seu rosto de perto, o movimento, e conversar com você para montar o plano. O que mais te incomoda quando você se olha hoje?' },
+      { nome: 'Firme', base: 'Regra KF', mensagem: '[Nome], a foto ajuda, mas a Dra. Kamila precisa ver o seu rosto de perto, em movimento, e conversar com você para montar o plano. Por isso a consulta é presencial. O que você gostaria de ver diferente?' },
       { nome: 'Valor', base: 'Dixon e Toman: mostrar o que a pessoa recebe', mensagem: '[Nome], na consulta a Dra. faz fotos e uma análise completa do rosto em 1h30, com coisas que uma foto de celular não mostra. Qual horário fica melhor, [dia A] ou [dia B]?' },
     ],
     recomendada: 0,
-    porque: 'A pessoa quer pular uma etapa por pressa ou insegurança. A pergunta sobre a queixa traz a conversa de volta para a pessoa.',
-    nao_diga: ['"Pela foto parece que você precisa de..."', 'Sugerir procedimento sem consulta'],
+    porque: 'A pessoa quer pular uma etapa por pressa ou insegurança. A pergunta sobre o que deseja traz a conversa de volta para a pessoa.',
+    nao_diga: ['"Pela foto parece que você precisa de..."', 'Sugerir procedimento sem consulta', 'Oferecer consulta por vídeo'],
     proximo_passo: 'Se a pessoa mandar foto, não comente. Guarde a queixa no Kommo para a Dra.',
   },
 
