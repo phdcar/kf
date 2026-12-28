@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 163;
+const VERSAO = 164;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -496,7 +496,7 @@ function abrirHist(lead, n, auto, esp) {
   $('hh').innerHTML = `${esc(n || 'Histórico')}${iconesTipo(esp?.tp || null)}`;  // 23/12: ícones de tipo também no cabeçalho da ficha
   const espL = esp ? (() => { const m = minDesde(esp), j = esp.situacao?.janela; const txtJ = j ? (j.aberta ? `Restam ${fmtRestam(j.restaMin)} para responder` : 'Janela de 24 h fechada · use o modelo') : ''; return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>${j ? `<p class="jan-l ${j.aberta ? (j.restaMin <= 120 ? 'jan-urg' : 'jan-a') : 'jan-f'}">${txtJ}</p>` : ''}`; })() : '';
   // Transferir (Carlos, 23/12): a ficha mostra com quem está a paciente hoje e, de lá, leva à troca de lista
-  $('histc').innerHTML = `${espL}<p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div id="histT"></div><div id="arvac"></div><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead || ehPaciente(n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(lead, n))}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
+  $('histc').innerHTML = `${espL}<div id="falasEsp"></div><p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div id="histT"></div><div id="arvac"></div><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead || ehPaciente(n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(lead, n))}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   ligarSegurarTodos();
   renderHistT(); renderAcesso();
   janelaAbre($('hist'));
@@ -604,6 +604,7 @@ function abrirGanchos(n, auto, esp, lead) {
   const semIA = !!(esp?.situacao?.janela && esp.situacao.janela.aberta === false);  // janela fechada: nada de IA
   // 27/12: a IA só gera depois de ler a mensagem. Na espera, o servidor lê a conversa no Kommo (plano Pro); sem leitura, a equipe cola
   if (!gch.r && !semIA && esp?.talk) criarGanchos(true); else desenharGanchos();
+  if (esp?.falasAtrasadas && esp.talk) atualizarFalasAoVivo(esp);  // cache atrás da última mensagem: a ficha lê a conversa agora
 }
 // "Já conversamos": a paciente sai de Esperando (volta sozinha se a pessoa escrever de novo). Nada muda no Kommo.
 async function marcarJaConversamos() {
@@ -701,18 +702,29 @@ async function criarGanchos(forcar) {
   }
   g.carregando = false; desenharGanchos();
 }
-// Fala completa no topo da ficha, antes de a IA responder (28/12). Marca discreta para áudio transcrito; avisos sem alarme.
+// Fala completa logo depois do cabeçalho da ficha, antes de Responsável (28/12). Áudio transcrito tem marca discreta.
 function falasEsperaHTML(x) {
   if (!x) return '';
-  if (x.falasAtrasadas) return '<section class="fala-bloco"><p class="fala-aviso">A conversa ainda está sendo atualizada. O que a pessoa disse aparece em instantes.</p></section>';
+  if (x.falasAtrasadas) return '<section class="fala-bloco"><h3>O que a pessoa disse</h3><p class="fala-aviso">Lendo a conversa no Kommo…</p></section>';
   const f = x.falas || [];
-  if (!f.length && !x.audiosSemTexto) return '';
-  const itens = f.map(t => `<p class="fala-item">${t.transcrito ? '<span class="fala-tag">áudio transcrito</span>' : ''}${esc(t.texto)}</p>`).join('');
-  const audio = x.audiosSemTexto ? `<p class="fala-aviso">${x.audiosSemTexto > 1 ? `${x.audiosSemTexto} áudios ainda sem texto` : 'Um áudio ainda sem texto'}. Ouça no Kommo e escreva aqui o que foi dito.</p>` : '';
+  if (!f.length) return '';
+  const itens = f.map(t => t.texto
+    ? `<p class="fala-item">${t.transcrito ? '<span class="fala-tag">áudio transcrito</span> ' : ''}${esc(t.texto)}</p>`
+    : `<p class="fala-aviso">${esc(MIDIA_NOME[t.tipo] || (t.tipo === 'voice' || t.tipo === 'audio' ? 'Mandou um áudio, ainda sem texto' : 'Mandou uma mensagem'))}</p>`).join('');
   const mais = x.falasDeFora ? '<p class="fala-aviso">Há mais mensagens antigas no Kommo, antes destas.</p>' : '';
-  return `<section class="fala-bloco"><h3>O que a pessoa disse</h3>${itens}${audio}${mais}</section>`;
+  return `<section class="fala-bloco"><h3>O que a pessoa disse</h3>${itens}${mais}</section>`;
 }
+async function atualizarFalasAoVivo(esp) {
+  try {
+    const r = await funcao({ acao: 'falas_ao_vivo', talk: esp.talk });
+    if (!gch || gch.esp !== esp) return;  // a ficha mudou enquanto lia
+    Object.assign(esp, { falas: r.falas || [], falasDeFora: r.deFora || 0, audiosSemTexto: r.audiosSemTexto || 0, falasAtrasadas: false });
+    desenharFalas();
+  } catch (e) { if (gch && gch.esp === esp) { esp.falasAtrasadas = true; desenharFalas(); } }
+}
+function desenharFalas() { const f = $('falasEsp'); if (f) f.innerHTML = falasEsperaHTML(gch?.esp || null); }
 function desenharGanchos() {
+  desenharFalas();
   const el = $('gch'); if (!el) return;
   if (!gch) { el.hidden = true; return; }
   el.hidden = false;
@@ -721,7 +733,7 @@ function desenharGanchos() {
   // Janela de 24 h fechada (Carlos, 26/12): texto livre não chega à paciente. Sem respostas da IA: só o modelo aprovado,
   // o "Abrir no Kommo" e uma linha curta. Quando a pessoa responder e a janela reabrir, as respostas voltam aqui.
   const fechada = !!(gch.esp && sit?.janela && sit.janela.aberta === false);
-  let h = falasEsperaHTML(gch.esp) + ((gch.esp || true) ? (sit?.modelo_texto ? '<h3>Mande este modelo agora</h3>' : (fechada ? '<h3>Janela de 24 h fechada</h3>' : (ab.length && gch.r?.comTexto ? '<h3>Respostas para mandar agora</h3>' : '<h3>Responder com a mensagem da pessoa</h3>'))) : '<h3>Responder com a mensagem da pessoa</h3>');
+  let h = ((gch.esp || true) ? (sit?.modelo_texto ? '<h3>Mande este modelo agora</h3>' : (fechada ? '<h3>Janela de 24 h fechada</h3>' : (ab.length && gch.r?.comTexto ? '<h3>Respostas para mandar agora</h3>' : '<h3>Responder com a mensagem da pessoa</h3>'))) : '<h3>Responder com a mensagem da pessoa</h3>');
   if (sit?.modelo_texto) h += `<div class="modelo"><div class="modelo-n"><b>${esc(sit.modelo).replace(/_/g, '_\u200b')}</b>${sit.modelo_aprovado ? '<span class="selo" aria-label="Modelo aprovado pela Meta">Modelo Meta ✓</span>' : ''}<button class="mini" type="button" data-a="copiar-nome" data-nome="${esc(sit.modelo)}">Copiar nome</button></div><div class="msg">${esc(sit.modelo_texto)}</div></div>`;
   if (sit?.modelo_texto && !fechada) h += '<h3 class="gch-quando">Quando a pessoa responder</h3>';
   // 26/12 (Carlos, recorte do PR 118): "Falado" é uma peça só, no canto direito da linha de ações secundárias; "Outras ideias" fica à esquerda, leve
@@ -1282,7 +1294,7 @@ function blocoResponder(p, comDono) {
   if (!it.length) return '';
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
   let fechou = false;
-  const linhas = it.map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="nw ${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div>${previaEsp(x) ? `<div class="pz-f">${esc(previaEsp(x))}</div>` : ''}</div></div></div>`; }).join('');
+  const linhas = it.map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="nw ${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div>${falaCartao(x)}</div></div></div>`; }).join('');
   const em = F?.sinais?.em && hora(F.sinais.em) ? `Kommo às ${hora(F.sinais.em)}.` : '';
   return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}</section>`;
 }
@@ -1527,18 +1539,40 @@ function legendaTipo(dono) {
   }
   return `<div class="leg-tipo"><p class="leg-l">${itens}</p>${c}</div>`;
 }
-// Prévia na lista (28/12, Carlos: prévia curta que caiba inteira, sem reticências): a fala se for curta; senão, um aviso.
+// Prévia no cartão (28/12, Carlos): a fala mais recente, em até três linhas, sem reticências. Se houver mais, "continua na ficha".
+const MIDIA_NOME = { picture: 'Mandou uma foto', image: 'Mandou uma foto', video: 'Mandou um vídeo', file: 'Mandou um documento', document: 'Mandou um documento', sticker: 'Mandou uma figurinha', location: 'Mandou uma localização', contact: 'Mandou um contato' };
+const PREVIA_MAX = 72;  // três linhas no cartão a 390 px (conferido na captura)
+function cortaEmPalavra(t, max) {
+  if (t.length <= max) return { t, cortou: false };
+  const c = t.slice(0, max), k = c.lastIndexOf(' ');
+  return { t: (k > max * 0.5 ? c.slice(0, k) : c).replace(/[ ,;:–-]+$/, '').trim(), cortou: true };
+}
+function falaCartao(x) {
+  const p = previaEsp(x);
+  if (!p) return '';
+  return `<div class="pz-f">${p.tag ? `<span class="fala-tag">${esc(p.tag)}</span> ` : ''}${esc(p.texto)}${p.mais ? ' · <span class="pz-mais">continua na ficha</span>' : ''}</div>`;
+}
 function previaEsp(x) {
-  const f = x.falas || [];
-  if (x.falasAtrasadas || (!f.length && !x.audiosSemTexto)) return '';
-  if (!f.length) return x.audiosSemTexto > 1 ? 'Mandou áudios' : 'Mandou um áudio';
-  if (f.length === 1 && !x.falasDeFora && !x.audiosSemTexto && f[0].texto.length <= 40) return `“${f[0].texto}”`;
-  return 'Mandou mensagens · veja na ficha';
+  const f = x.falas || [], ult = f[f.length - 1];
+  if (x.falasAtrasadas) return null;
+  if (!ult) return x.audiosSemTexto ? { tag: '', texto: x.audiosSemTexto > 1 ? 'Mandaram áudios' : 'Mandou um áudio', mais: false } : null;
+  const mais = f.length > 1 || !!x.falasDeFora || !!x.audiosSemTexto;
+  if (!ult.texto) return { tag: '', texto: (ult.tipo === 'voice' || ult.tipo === 'audio') ? 'Mandou um áudio' : (MIDIA_NOME[ult.tipo] || 'Mandou uma mensagem'), mais };
+  const c = cortaEmPalavra(String(ult.texto).replace(/\s+/g, ' '), PREVIA_MAX);
+  return { tag: ult.transcrito ? 'áudio transcrito' : '', texto: c.t, mais: mais || c.cortou };
+}
+// Sinal curto na linha pequena da tela inicial (cabe numa linha a 375 px); fala de texto não aparece aqui
+function sinalEsp(x) {
+  const f = x.falas || [], ult = f[f.length - 1];
+  if (x.falasAtrasadas) return '';
+  if (ult && !ult.texto) return (ult.tipo === 'voice' || ult.tipo === 'audio') ? 'Mandou áudio' : (ult.tipo === 'picture' || ult.tipo === 'image') ? 'Mandou foto' : '';
+  if (!ult && x.audiosSemTexto) return 'Mandou áudio';
+  return '';
 }
 function linhaEsp(x, comDono) {
   const m = minDesde(x);
   const jn = x.situacao?.janela;  // o que explica a ordem: quem tem janela aberta mostra quanto resta; o resto, que usa modelo
-  return { n: nomeCaixa(x.nome), ico: iconesTipo(x.tp), prev: previaEsp(x), h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'Modelo Meta') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
+  return { n: nomeCaixa(x.nome), ico: iconesTipo(x.tp), sinal: sinalEsp(x), h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'Modelo Meta') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
 }
 const linhaPendQ = t => ({ n: t.lead?.nome ? nomeCaixa(t.lead.nome) : t.texto, ico: iconesTipo(t.tp), h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
 // procura a paciente que espera, para a ficha saber desde quando e em que etapa ela está
@@ -1710,7 +1744,7 @@ function liqQuadro(t) {
 
 function quadroHTML(q) {
   const rows = q.rows.slice(0, MAXQ), resto = q.rows.length - rows.length;
-  const li = r => `<li class="${r.cls || ''}"><button type="button" class="${r.prev ? 'com-fala' : ''}" ${r.at}><i class="d ${r.c || ''}"></i><span class="n">${esc(r.n)}</span>${r.ico ? `<span class="ico">${r.ico}</span>` : ''}${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}${r.prev ? `<span class="prev">${esc(r.prev)}</span>` : ''}</button></li>`;
+  const li = r => `<li class="${r.cls || ''}"><button type="button" ${r.at}><i class="d ${r.c || ''}"></i><span class="n">${esc(r.n)}</span>${r.ico ? `<span class="ico">${r.ico}</span>` : ''}${r.sinal ? `<span class="sinal">${esc(r.sinal)}</span>` : ''}${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}</button></li>`;
   // enquanto o Faccia e o Kommo não respondem, a caixa vazia diz que está lendo; não afirma "nada" nem "tudo certo" antes da hora
   const lendo = !F && (FONTE_Q[q.k] || 'F') === 'F' && !q.rows.length;
   const st = lendo && q.st === 'ok' ? 'esp' : q.st === 'ok' && !q.n ? 'esp' : q.st;

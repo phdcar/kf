@@ -836,69 +836,86 @@ async function lerRecebido(talk: number) {
 }
 
 // Falas da conversa para a lista de espera (28/12, Carlos: ao abrir o app, a equipe já vê o que a pessoa disse).
-// Guarda as últimas 30 mensagens com texto (ou áudio), dos dois lados, com a hora. Mesmos cuidados do cache: sem número longo, 7 dias.
+// Guarda as últimas 30 mensagens, dos dois lados, com a hora; foto, figurinha e documento entram sem texto (tipo basta).
+// Texto nunca é trocado por vazio: linha sem texto só entra se ainda não existe (ignore-duplicates).
 async function gravarFalas(talk: number, mensagens: any[]) {
-  const linhas: any[] = [];
+  const comTexto: any[] = [], semTexto: any[] = [];
   for (const m of (mensagens || []).slice(-30)) {
     const id = m && m.id ? String(m.id) : '', t = Number(m?.created_at) || 0;
     if (!id || t <= 0) continue;
     const texto = textoParaCache(m.text || '');
-    const audio = AUDIO_TIPOS.includes(m.message_type);
-    if (!texto && !audio) continue;  // figurinha, foto etc.: não entra
-    linhas.push({ talk_id: talk, msg_id: id, quem: m.type === 'incoming' ? 'paciente' : 'equipe', texto, transcrito: !!m.transcrito, em_msg: t,
-      interna: !!(m.author && m.author.type === 'internal'), tipo: String(m.message_type || 'text').slice(0, 20) });
+    const linha = { talk_id: talk, msg_id: id, quem: m.type === 'incoming' ? 'paciente' : 'equipe', texto, transcrito: !!m.transcrito, em_msg: t,
+      interna: !!(m.author && m.author.type === 'internal'), tipo: String(m.message_type || 'text').slice(0, 20) };
+    (texto ? comTexto : semTexto).push(linha);
   }
-  if (!linhas.length) return;
-  try {
-    const r = await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
-      method: 'POST',
-      headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
-      body: JSON.stringify(linhas),
-    });
-    if (!r.ok) { console.error('kf-tarefas falas gravação', r.status); try { await r.body?.cancel(); } catch { /* */ } }  // só o código HTTP
-  } catch (e) { console.error('kf-tarefas falas gravação', String((e as Error)?.name || 'falha').slice(0, 40)); }
+  const envia = async (linhas: any[], resolucao: string) => {
+    if (!linhas.length) return;
+    try {
+      const r = await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
+        method: 'POST',
+        headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': 'application/json', Prefer: `resolution=${resolucao}` },
+        body: JSON.stringify(linhas),
+      });
+      if (!r.ok) { console.error('kf-tarefas falas gravação', r.status); try { await r.body?.cancel(); } catch { /* */ } }  // só o código HTTP
+    } catch (e) { console.error('kf-tarefas falas gravação', String((e as Error)?.name || 'falha').slice(0, 40)); }
+  };
+  await envia(comTexto, 'merge-duplicates');
+  await envia(semTexto, 'ignore-duplicates');
 }
 // BEGIN falas-espera (28/12)
-// O que a pessoa disse e ainda não teve resposta da equipe, da mais antiga para a mais nova. Só quem está no cache e é mais novo que a última entrada.
-// Sem resposta da equipe interna: uma mensagem do robô não conta como resposta. Áudio sem texto é contado à parte.
-function falasPendentes(linhas, ultimaEntradaSeg) {
-  const ms = [...(linhas || [])].filter(x => x && Number(x.em_msg) > 0).sort((a, b) => a.em_msg - b.em_msg);
-  let ini = 0;
-  ms.forEach((m, i) => { if (m.quem === 'equipe' && m.interna) ini = i + 1; });
-  const pend = ms.slice(ini).filter(m => m.quem === 'paciente');
-  const ultimo = ms.length ? ms[ms.length - 1].em_msg : 0;
-  const atrasado = !!ultimaEntradaSeg && ultimo < ultimaEntradaSeg;  // o cache está atrás da última mensagem: não mostra fala antiga
-  const audiosSemTexto = pend.filter(m => !m.texto && (m.tipo === 'voice' || m.tipo === 'audio')).length;
+// Falas sem resposta da equipe, da mais nova para trás, até 1200 caracteres de texto. Mídia (foto, áudio) conta como item, sem caracteres.
+// Cache atrás da última mensagem: não mostra fala antiga como se fosse a atual.
+const LIMITE_FALAS = 1200;
+function falasPendentes(pendentes, ultima, ultimaEntradaSeg) {
+  const pend = [...(pendentes || [])].filter(x => x && Number(x.quando) > 0).sort((a, b) => a.quando - b.quando);
+  const atrasado = !!ultimaEntradaSeg && Number(ultima) < ultimaEntradaSeg;
   if (atrasado) return { falas: [], deFora: 0, audiosSemTexto: 0, atrasado };
-  // todas as falas sem resposta, da mais nova para trás, até LIMITE_FALAS caracteres; o resto vira um sinal "há mais no Kommo"
-  const comTexto = pend.filter(m => m.texto);
-  const mantidas = []; let total = 0;
-  for (let i = comTexto.length - 1; i >= 0; i--) {
-    const t = String(comTexto[i].texto);
-    if (mantidas.length && total + t.length > LIMITE_FALAS) break;
-    mantidas.unshift({ texto: t.slice(-LIMITE_FALAS), transcrito: !!comTexto[i].transcrito, quando: comTexto[i].em_msg });
+  const audiosSemTexto = pend.filter(m => !m.texto && (m.tipo === 'voice' || m.tipo === 'audio')).length;
+  const mantidas = []; let total = 0, deFora = 0;
+  for (let i = pend.length - 1; i >= 0; i--) {
+    const m = pend[i], t = String(m.texto || '');
+    if (t && mantidas.length && total + t.length > LIMITE_FALAS) { deFora = i + 1; break; }
+    mantidas.unshift({ texto: t.slice(-LIMITE_FALAS), tipo: String(m.tipo || 'text'), transcrito: !!m.transcrito, quando: m.quando });
     total += t.length;
   }
-  return { falas: mantidas, deFora: comTexto.length - mantidas.length, audiosSemTexto, atrasado };
+  return { falas: mantidas, deFora, audiosSemTexto, atrasado };
 }
-const LIMITE_FALAS = 1200;
+// Pendentes a partir de mensagens lidas agora (mesma regra da SQL): depois da última resposta interna da equipe, só a paciente.
+function pendentesDeMensagens(ms) {
+  const ord = [...(ms || [])].filter(m => m && Number(m.created_at) > 0).sort((a, b) => a.created_at - b.created_at);
+  let ini = 0;
+  ord.forEach((m, i) => { if (m.type === 'outgoing' && m.author && m.author.type === 'internal') ini = i + 1; });
+  const pendentes = ord.slice(ini).filter(m => m.type === 'incoming').map(m => ({
+    texto: textoParaCache(m.text || ''), tipo: String(m.message_type || 'text'), transcrito: !!m.transcrito, quando: Number(m.created_at) }));
+  return { pendentes, ultima: ord.length ? Number(ord[ord.length - 1].created_at) : 0 };
+}
 // END falas-espera
-// Lista de espera: junta a cada pessoa as falas que ainda não têm resposta (só do cache; sem cache recente, não mostra fala antiga).
+// Lista de espera: junta a cada pessoa as falas sem resposta (do cache; sem cache recente, não mostra fala antiga).
 async function juntarFalas(itens: any[]) {
   const talks = [...new Set(itens.filter(x => x.talk > 0).map(x => Number(x.talk)))];
   let linhas: any[] = [];
   if (talks.length) {
-    try { linhas = (await rpc('tarefas_srv_falas', { p_talks: talks, p_limite: 5000 })) || []; }
+    try { linhas = (await rpc('tarefas_srv_falas', { p_talks: talks })) || []; }
     catch (e) { console.error('kf-tarefas falas leitura', String((e as Error)?.message || e).slice(0, 60)); }
   }
-  const porTalk = new Map<number, any[]>();
-  for (const l of linhas) { const k = Number(l.talk_id); if (!porTalk.has(k)) porTalk.set(k, []); porTalk.get(k)!.push(l); }
+  const porTalk = new Map<number, any>();
+  for (const l of linhas) porTalk.set(Number(l.talk_id), l);
   for (const x of itens) {
-    const r = falasPendentes(porTalk.get(Number(x.talk)) || [], segundosDe(x.desde));
+    const l = porTalk.get(Number(x.talk));
+    const r = falasPendentes(l ? l.pendentes || [] : [], l ? Number(l.ultima) || 0 : 0, segundosDe(x.desde));
     x.falas = r.falas; x.falasDeFora = r.deFora; x.audiosSemTexto = r.audiosSemTexto; x.falasAtrasadas = r.atrasado;
   }
 }
 
+// Ficha: lê a conversa agora, guarda as falas e devolve as que estão sem resposta (sem esperar a próxima passada).
+async function falasAoVivo(talk: number) {
+  const j: any = await kommo(`/api/v4/talks/${talk}/messages?limit=30`);
+  const msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
+  const ms = await transcreverRecebidos(talk, msgs);
+  await gravarFalas(talk, ms);
+  const { pendentes, ultima } = pendentesDeMensagens(ms);
+  return falasPendentes(pendentes, ultima, null);
+}
 // Aquecer (28/12, Carlos: a conversa já lida quando a equipe abre o app). Rotina do pg_cron a cada 5 minutos, em horário de uso.
 // Só olha conversas com mensagem recebida desde a última passada (eventos do Kommo) e transcreve os áudios para o cache por mensagem.
 // Só guarda texto transcrito (sem áudio, sem link, sem telefone). Uma execução de cada vez (tarefas_srv_trava_pegar).
@@ -1726,6 +1743,11 @@ Deno.serve(async (req: Request) => {
       const talk = Number(q.talk) || 0;
       if (!(talk > 0)) return json({ erro: 'Esta pessoa não tem conversa no Kommo para ler.' }, 400);
       return json(await qualificacao(eu, { talk, lead: Number(q.lead) || 0, nome: String(q.nome || '').slice(0, 120) }));
+    }
+    if (q.acao === 'falas_ao_vivo') {  // ficha com cache atrás da última mensagem: lê a conversa agora (28/12)
+      const t = Number(q.talk) > 0 ? Number(q.talk) : 0;
+      if (!t) return json({ erro: 'conversa' }, 400);
+      return json(await falasAoVivo(t).catch(() => ({ falas: [], deFora: 0, audiosSemTexto: 0, atrasado: true })));
     }
     if (q.acao === 'ia') {
       const p = String(q.pergunta || '').trim();

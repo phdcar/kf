@@ -1,21 +1,30 @@
 -- Falas na lista de espera (28/12, Carlos: ao abrir o app, a equipe já vê o que a pessoa disse).
--- Acrescenta a hora e o lado da mensagem ao cache de texto (cache-conversas-texto.sql) e a leitura das falas.
+-- Acrescenta a hora, o lado e o tipo da mensagem ao cache (cache-conversas-texto.sql) e uma leitura de uma linha por conversa.
 -- Depende de cache-conversas-texto.sql. NÃO aplicar sem OK do Carlos, pelo chat do projeto.
 
 alter table public.tarefas_srv_conversas add column if not exists em_msg bigint;      -- hora da mensagem (segundos desde a época)
 alter table public.tarefas_srv_conversas add column if not exists interna boolean not null default false;  -- resposta de quem da equipe
-alter table public.tarefas_srv_conversas add column if not exists tipo text not null default 'text';      -- tipo do Kommo (text, voice, audio...)
+alter table public.tarefas_srv_conversas add column if not exists tipo text not null default 'text';      -- tipo do Kommo (text, voice, picture...)
 create index if not exists tarefas_srv_conversas_talk_idx on public.tarefas_srv_conversas (talk_id, em_msg);
 
--- Falas das conversas pedidas, dos últimos 7 dias. Só a função (chave de serviço) lê.
-create or replace function public.tarefas_srv_falas(p_talks bigint[], p_limite int default 5000)
-returns table (talk_id bigint, msg_id text, quem text, texto text, transcrito boolean, em_msg bigint, interna boolean, tipo text)
+-- Uma linha por conversa: a última mensagem guardada e as da paciente depois da última resposta interna da equipe.
+-- Uma linha por conversa evita o limite de 1000 linhas do PostgREST. Só a função (chave de serviço) lê.
+create or replace function public.tarefas_srv_falas(p_talks bigint[])
+returns table (talk_id bigint, ultima bigint, pendentes jsonb)
 language sql stable security definer set search_path = '' as $$
-  select c.talk_id, c.msg_id, c.quem, c.texto, c.transcrito, c.em_msg, c.interna, c.tipo
-  from public.tarefas_srv_conversas c
-  where c.talk_id = any(p_talks) and c.criado_em > now() - interval '7 days'
-  order by c.talk_id, c.em_msg
-  limit greatest(p_limite, 1);
+  with base as (
+    select c.* from public.tarefas_srv_conversas c
+    where c.talk_id = any(p_talks) and c.criado_em > now() - interval '7 days' and c.em_msg is not null
+  ),
+  corte as (
+    select b.talk_id, coalesce(max(b.em_msg) filter (where b.quem = 'equipe' and b.interna), 0) as ult_equipe
+    from base b group by b.talk_id
+  )
+  select b.talk_id, max(b.em_msg) as ultima,
+    coalesce(jsonb_agg(jsonb_build_object('texto', b.texto, 'tipo', b.tipo, 'transcrito', b.transcrito, 'quando', b.em_msg)
+      order by b.em_msg) filter (where b.quem = 'paciente' and b.em_msg > k.ult_equipe), '[]'::jsonb) as pendentes
+  from base b join corte k on k.talk_id = b.talk_id
+  group by b.talk_id;
 $$;
-revoke all on function public.tarefas_srv_falas(bigint[], int) from public, anon, authenticated;
-grant execute on function public.tarefas_srv_falas(bigint[], int) to service_role;
+revoke all on function public.tarefas_srv_falas(bigint[]) from public, anon, authenticated;
+grant execute on function public.tarefas_srv_falas(bigint[]) to service_role;

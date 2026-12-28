@@ -113,27 +113,38 @@ console.log('ok: histórico com áudio transcrito');
 assert.ok(/check \(length\(texto\) <= 4000\),/.test(sqlCache), 'vírgula do check do cache fora do lugar');
 console.log('ok: sintaxe do check do cache');
 
-// (28/12, falas na espera) o que a pessoa disse e ainda não teve resposta da equipe
-const { falasPendentes } = new Function(`${src.slice(src.indexOf('// BEGIN falas-espera'), src.indexOf('// END falas-espera'))}; return { falasPendentes };`)();
-const linha = (em_msg, quem, texto, interna = quem === 'equipe', tipo = 'text', transcrito = false) => ({ em_msg, quem, texto, interna, tipo, transcrito });
-let f = falasPendentes([linha(1000, 'paciente', 'quero saber o valor'), linha(1010, 'equipe', 'Olá', true), linha(1020, 'paciente', 'e os horários?'), linha(1030, 'paciente', '', false, 'voice')], 1030);
-assert.deepStrictEqual(f.falas.map(x => x.texto), ['e os horários?'], 'resposta da equipe tira o que veio antes');
+// (28/12, falas na espera) o que a pessoa disse e ainda não teve resposta da equipe (regra da SQL e de pendentesDeMensagens)
+const blocoFalas = src.slice(src.indexOf('// BEGIN falas-espera'), src.indexOf('// END falas-espera'));
+const { falasPendentes, pendentesDeMensagens } = new Function(`${bloco}\n${blocoFalas}; return { falasPendentes, pendentesDeMensagens };`)();
+const p_ = (quando, texto, tipo = "text", transcrito = false) => ({ quando, texto, tipo, transcrito });
+let f = falasPendentes([p_(1020, 'e os horários?'), p_(1030, '', 'voice')], 1030, null);
+assert.deepStrictEqual(f.falas.map(x => x.texto), ['e os horários?', ''], 'mídia entra como item');
 assert.strictEqual(f.audiosSemTexto, 1, 'áudio sem texto é contado à parte');
 assert.strictEqual(f.atrasado, false);
-// mensagem do robô não conta como resposta da equipe
-f = falasPendentes([linha(1000, 'paciente', 'oi'), linha(1010, 'equipe', 'lembrete automático', false)], 1000);
-assert.strictEqual(f.falas.length, 1, 'robô não encerra a espera');
-// cache atrás da última entrada: não mostra fala antiga como se fosse a atual
-f = falasPendentes([linha(1000, 'paciente', 'oi')], 1500);
+// foto como última mensagem: não deixa o cache parecer atrasado
+f = falasPendentes([p_(1020, 'oi'), p_(1030, '', 'picture')], 1030, 1030);
+assert.strictEqual(f.atrasado, false, 'foto como última mensagem não atrasa');
+assert.strictEqual(f.falas[1].tipo, 'picture');
+// cache atrás da última entrada: não mostra fala antiga
+f = falasPendentes([p_(1000, 'oi')], 1000, 1500);
 assert.deepStrictEqual(f.falas, [], 'cache atrasado não mostra falas');
 assert.strictEqual(f.atrasado, true);
-// no máximo 3 falas, as mais novas
-f = falasPendentes([1, 2, 3, 4].map(i => linha(1000 + i, 'paciente', 'fala ' + i)), 1004);
-assert.deepStrictEqual(f.falas.map(x => x.texto), ['fala 1', 'fala 2', 'fala 3', 'fala 4'], 'todas as falas sem resposta, sem o corte de 3');
-assert.strictEqual(f.deFora, 0);
-// muitas falas longas: até 1200 caracteres, o mais novo fica, e o sinal diz que há mais
-f = falasPendentes([1, 2, 3].map(i => linha(1000 + i, 'paciente', String(i).repeat(500))), 1003);
-assert.strictEqual(f.falas.length, 2, 'duas de 500 cabem em 1200; a terceira sai');
+// muitas falas longas: até 1200 caracteres, o mais novo fica, e o sinal diz quantas ficaram de fora
+f = falasPendentes([p_(1001, '1'.repeat(500)), p_(1002, '2'.repeat(500)), p_(1003, '3'.repeat(500))], 1003, null);
+assert.strictEqual(f.falas.length, 2, 'duas de 500 cabem em 1200');
 assert.ok(f.falas[1].texto.startsWith('3'), 'o mais novo fica');
-assert.strictEqual(f.deFora, 1, 'sinal de que há mais no Kommo');
+assert.strictEqual(f.deFora, 1, 'uma ficou de fora');
+// sem corte de três falas: todas as curtas aparecem
+f = falasPendentes([1, 2, 3, 4].map(i => p_(1000 + i, 'fala ' + i)), 1004, null);
+assert.strictEqual(f.falas.length, 4);
+assert.strictEqual(f.deFora, 0);
+// leitura ao vivo: resposta da equipe tira o que veio antes; robô não conta
+let v = pendentesDeMensagens([
+  { id: 'a', created_at: 1000, type: 'incoming', author: { type: 'external' }, text: 'quero saber o valor', message_type: 'text' },
+  { id: 'b', created_at: 1010, type: 'outgoing', author: { type: 'internal' }, text: 'Olá', message_type: 'text' },
+  { id: 'c', created_at: 1020, type: 'incoming', author: { type: 'external' }, text: 'e os horários?', message_type: 'text' },
+  { id: 'd', created_at: 1025, type: 'outgoing', author: { type: 'bot' }, text: 'lembrete', message_type: 'text' },
+]);
+assert.deepStrictEqual(v.pendentes.map(x => x.texto), ['e os horários?'], 'resposta interna encerra a espera; robô não');
+assert.strictEqual(v.ultima, 1025);
 console.log('ok: falas pendentes da espera');
