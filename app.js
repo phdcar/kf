@@ -642,7 +642,7 @@ function desenharGanchos() {
     h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? '<span class="gch-star" aria-hidden="true"> ★</span>' : ''}</button>`).join('')}</div>
       ${gch.r?.comTexto ? `<div class="gch-lido"><span class="gch-ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span><span><b>${gch.r.doKommo ? 'Li no Kommo o que a pessoa escreveu' : 'Li a mensagem que você colou'}</b><i>“${esc(gch.r.trecho || '')}”</i></span></div>` : ''}
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
-      <div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.esp?.lead || null, gch.n))}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a></div>
+      <div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.esp?.lead || null, gch.n))}" target="_blank" rel="noopener" data-cop="gancho" data-ideia="ia">Copiar e abrir no Kommo</a></div>
       <div class="gch-sec"><button class="link lil" data-a="gch-outras">Outras ideias</button>${falado}</div>`;
   } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `Não consegui ler no Kommo o que ${nome} escreveu. Cole a mensagem aqui para a IA ler antes de responder.`}</p><div class="gch-txt"><textarea id="gchtxt" rows="3" maxlength="600" aria-label="Mensagem da pessoa" placeholder="Cole a mensagem da pessoa">${esc(gch.texto || '')}</textarea></div><div class="acoes gch-main"><button class="copy" data-a="gch-criar">Criar respostas</button></div><p class="ia-av">Pedido de curso ou mentoria? É um projeto previsto, a princípio, para 2027. Ofereça a lista de espera, sem prometer data, conteúdo nem preço.</p><div class="gch-sec">${falado}</div>`;
   // 26/12 (diagramação): a nota da IA vai ao pé da resposta, em tom de rodapé, depois de "Falado"
@@ -968,7 +968,7 @@ function tarefa(t, c, p) {
     // 25/12 (Carlos): com conversa no Kommo, um toque copia a mensagem e abre a conversa
     if (t.lead || ehPaciente(t.n)) {
       const href = esc(hrefKommo(t.lead, t.n));
-      qa.push(t.m ? `<a class="q-copy kommo-abrir" href="${href}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a>` : `<a class="kommo-abrir" href="${href}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
+      qa.push(t.m ? `<a class="q-copy kommo-abrir" href="${href}" target="_blank" rel="noopener" data-cop="ficha" data-ideia="ia">Copiar e abrir no Kommo</a>` : `<a class="kommo-abrir" href="${href}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
     } else if (t.m) qa.push('<button class="q-copy" data-a="copiar">Copiar mensagem</button>');
     if (marca) qa.push('<button class="q-feito" data-a="marcar">Feito</button>');
     // transferir paciente fica à vista no cartão, junto de Feito (Carlos, 10/12: "não vejo esse botão")
@@ -1116,7 +1116,7 @@ function proxima(p) {
 }
 function heroi(p) {
   const cf = CONFIRMA.includes(p.id) && !atrasadas(p).length ? aConfirmar() : [];
-  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja">${ehPaciente(a.p) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(null, a.p))}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a>` : `<button class="copy" data-a="copiar-hero">Copiar mensagem</button>`}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
+  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja">${ehPaciente(a.p) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(null, a.p))}" target="_blank" rel="noopener" data-cop="confirmar" data-ideia="modelo">Copiar e abrir no Kommo</a>` : `<button class="copy" data-a="copiar-hero">Copiar mensagem</button>`}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
   const pr = proxima(p);
   // plano feito, mas o Kommo mostra paciente esperando resposta: o dia não acabou (Carlos, 10/12)
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
@@ -1129,7 +1129,7 @@ function heroi(p) {
   const [t, g] = pr, m = t.m || '';
   const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? t.recebida?.quem === 'Kommo' ? 'trocada no Kommo' : `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
   const marca = podeMarcar(p);
-  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? `<div class="bandeja">${t.lead || ehPaciente(t.n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(t.lead, t.n))}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a>` : '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>'}` : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}</div><button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
+  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? `<div class="bandeja">${t.lead || ehPaciente(t.n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(t.lead, t.n))}" target="_blank" rel="noopener" data-cop="proxima" data-ideia="modelo">Copiar e abrir no Kommo</a>` : '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>'}` : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}</div><button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
 }
 
 function frase(p) {
@@ -2168,6 +2168,13 @@ async function mudar(id, estado, mot, semAviso, volta, nota, modo, pend) {
   if (antesAt && !atrasadas(p).length) return toast('Nada mais atrasado. Respira 🌷', true, undo);
   toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'A pessoa'), false, undo);
 }
+// Aprender com o que foi enviado (28/12): guarda só o lead, a tela, o tipo da ideia e quem copiou. O texto não sai daqui.
+// Falha em silêncio: copiar e abrir no Kommo nunca depende deste registro.
+function registrarCopia(a) {
+  const lead = Number((a.getAttribute('href') || '').match(/\/leads\/detail\/(\d+)/)?.[1]);
+  if (!(lead > 0)) return;
+  funcao({ acao: 'registrar_copia', lead, tela: a.dataset.cop, ideia: a.dataset.ideia || 'ia' }).catch(() => {});
+}
 function copiar(btn, alvo) {
   if (!alvo) return;
   const txt = alvo.textContent, rot = btn.textContent;
@@ -2278,7 +2285,7 @@ function ditar(btn) {
 // ---------- cliques ----------
 document.addEventListener('click', e => {
   const ko = e.target.closest('a.kommo-abrir[data-cop]');
-  if (ko) { const alvo = ko.closest('.task, .hero, .gch')?.querySelector('.msg, .hero-m, #gchmsg'); if (alvo) copiar(ko, alvo); return; }
+  if (ko) { const alvo = ko.closest('.task, .hero, .gch')?.querySelector('.msg, .hero-m, #gchmsg'); if (alvo) copiar(ko, alvo); registrarCopia(ko); return; }
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (a === 'pac-abrir') { pacAberto = !pacAberto; renderHistT(); return; }
   if (a === 'mapa-abrir') { mapaAberto = true; pedirMapa(false); return; }
