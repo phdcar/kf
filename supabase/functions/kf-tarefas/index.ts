@@ -936,6 +936,77 @@ function pontoDoAquecer(tempoPorConversa, naoLidas, teto, agora, falhou) {
   return Math.max(p, agora - AQUECER_JANELA);
 }
 // END aquecer-ponto
+// BEGIN arquivo-audios (28/12)
+// Arquivo dos áudios de voz por 1 ano, como vêm, com a transcrição. Trecho sem tipos de propósito: tests/arquivo-audios.test.js lê este bloco.
+// Arquivar é independente da transcrição e nunca lança erro para a passada. Descarte e apagar conversa: primeiro o Storage, depois as linhas.
+const ARQUIVO_BUCKET = 'audios-kf';
+const ARQUIVO_TIPOS = ['voice', 'audio'];
+const ARQUIVO_MAX_POR_PASSADA = 10;
+const ARQUIVO_MAX_DESCARTE = 200;
+function caminhoArquivo(talk, m) {
+  // dia de Brasília, conversa e id da mensagem: sem nome, telefone ou CPF
+  const dia = new Date((Number(m.created_at) - 3 * 3600) * 1000).toISOString().slice(0, 10);
+  return `${dia}/${talk}/${m.id}`;
+}
+async function arquivarAudios(talk, msgs) {
+  try {
+    const alvos = (msgs || []).filter(m => m && ARQUIVO_TIPOS.includes(m.message_type) && m.attachment && m.attachment.link && m.id && Number(m.created_at) > 0).slice(0, ARQUIVO_MAX_POR_PASSADA);
+    if (!alvos.length) return 0;
+    const ids = alvos.map(m => m.id);
+    const ja = new Set((await rpc('tarefas_srv_audios_existentes', { p_ids: ids })) || []);
+    let n = 0;
+    for (const m of alvos) {
+      if (ja.has(m.id)) continue;  // repetir a passada não duplica
+      try {
+        const dl = await baixarAudio(String(m.attachment.link));
+        if (!dl) continue;
+        const caminho = caminhoArquivo(talk, m);
+        const up = await fetch(`${URL_DB}/storage/v1/object/${ARQUIVO_BUCKET}/${caminho}`, {
+          method: 'POST',
+          headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': dl.tipo || 'application/octet-stream', 'x-upsert': 'true' },
+          body: dl.bytes,
+        });
+        if (!up.ok) { console.error('kf-tarefas arquivo', up.status); continue; }
+        const texto = await cacheTranscricao(talk, m.id);  // a transcrição, se já existir; senão entra depois
+        await rpc('tarefas_srv_audios_guardar', { p_msg_id: m.id, p_talk: talk, p_caminho: caminho, p_texto: texto || '', p_criado: Number(m.created_at) });
+        n++;
+      } catch (e) { console.error('kf-tarefas arquivo', String((e && e.message) || e).slice(0, 80)); }  // só o código, nunca o link
+    }
+    return n;
+  } catch (e) { console.error('kf-tarefas arquivo geral', String((e && e.message) || e).slice(0, 80)); return 0; }
+}
+// Apaga os objetos do Storage e só então tira as linhas. Devolve quantos saíram e quantos falharam.
+async function apagarCaminhos(lista) {
+  const saiu = [];
+  let falhou = 0;
+  for (const x of lista) {
+    const r = await fetch(`${URL_DB}/storage/v1/object/${ARQUIVO_BUCKET}/${x.caminho}`, { method: 'DELETE', headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
+    if (r.ok || r.status === 404) saiu.push(x.msg_id); else falhou++;
+  }
+  if (saiu.length) await rpc('tarefas_srv_audios_remover', { p_msg_ids: saiu });
+  return { apagados: saiu.length, falhou };
+}
+async function descartarAudios(dias) {
+  const lista = ((await rpc('tarefas_srv_audios_vencidos', { p_dias: dias || 365 })) || []).slice(0, ARQUIVO_MAX_DESCARTE);
+  return { candidatos: lista.length, ...(await apagarCaminhos(lista)) };
+}
+async function apagarConversa(talk) {
+  const lista = (await rpc('tarefas_srv_audios_da_conversa', { p_talk: talk })) || [];
+  const r = await apagarCaminhos(lista);
+  let cache = 0;
+  if (r.falhou === 0) cache = Number(await rpc('tarefas_srv_conversas_apagar', { p_talk: talk })) || 0;  // o texto só sai quando o áudio saiu
+  return { audios: lista.length, ...r, cache_apagado: cache };
+}
+// END arquivo-audios
+
+// Falhas de leitura (403 e outros): a conversa só sai da fila depois de 3 falhas seguidas (28/12). Sem a tabela, nunca desiste, como antes.
+const AQUECER_FALHAS_MAX = 3;
+async function registrarFalha(talk: number): Promise<number> {
+  try { return Number(await rpc('tarefas_srv_falhas_registrar', { p_talk: talk, p_zerar: false })) || 1; } catch { return 1; }
+}
+async function zerarFalha(talk: number) {
+  await rpc('tarefas_srv_falhas_registrar', { p_talk: talk, p_zerar: true }).catch(() => null);
+}
 async function aquecerConversas(): Promise<{ conversas: number; pendentes?: number; ocupado?: boolean; erro?: string }> {
   if (await rpc('tarefas_srv_trava_pegar', { p_nome: 'aquecer', p_segundos: 240 }) !== true) return { conversas: 0, ocupado: true };
   const agora = Math.floor(Date.now() / 1000);
@@ -963,6 +1034,8 @@ async function aquecerConversas(): Promise<{ conversas: number; pendentes?: numb
     if (!cheio) teto = null;  // leu tudo até agora
     const ordem = Object.keys(tempos).map(Number).sort((x, y) => tempos[x] - tempos[y]);
     const lidas = new Set<number>();  // lidas ou descartadas (conversa que não existe mais)
+    let ok = 0;  // conversas lidas de verdade nesta passada
+    const falhas = new Map<number, number>();  // conversa -> falhas seguidas
     for (const talk of ordem.slice(0, AQUECER_MAX_CONVERSAS)) {
       if (Date.now() - inicio > AQUECER_TEMPO_MS) break;  // o resto fica para a próxima passada, que o ponto já cobre
       try {
@@ -970,11 +1043,14 @@ async function aquecerConversas(): Promise<{ conversas: number; pendentes?: numb
         const msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
         const ms = await transcreverRecebidos(talk, msgs);  // transcreve os áudios (com chave) e guarda o que foi transcrito
         await gravarFalas(talk, ms);  // guarda as falas com a hora, para a lista de espera
-        lidas.add(talk);
+        lidas.add(talk); ok++;
+        await zerarFalha(talk);
+        await arquivarAudios(talk, msgs);  // arquiva os áudios de voz (independe da transcrição)
       } catch (e) {
         const msg = String((e as Error)?.message || e);
         console.error('kf-tarefas aquecer', msg.slice(0, 80));  // só o código do erro
         if (/: 404\b/.test(msg)) lidas.add(talk);  // conversa apagada: não prende o ponto
+        else falhas.set(talk, await registrarFalha(talk));
       }
       await new Promise(r => setTimeout(r, 350));  // ritmo do Kommo
     }
@@ -988,10 +1064,20 @@ async function aquecerConversas(): Promise<{ conversas: number; pendentes?: numb
         const msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
         const ms = await transcreverRecebidos(talk, msgs);
         await gravarFalas(talk, ms);
-        lidas.add(talk);
-      } catch (e) { console.error('kf-tarefas aquecer espera', String((e as Error)?.message || e).slice(0, 80)); }
+        lidas.add(talk); ok++;
+        await zerarFalha(talk);
+        await arquivarAudios(talk, msgs);  // arquiva os áudios de voz (independe da transcrição)
+      } catch (e) {
+        const msg = String((e as Error)?.message || e);
+        console.error('kf-tarefas aquecer espera', msg.slice(0, 80));
+        if (/: 404\b/.test(msg)) lidas.add(talk);
+        else falhas.set(talk, await registrarFalha(talk));
+      }
       await new Promise(r => setTimeout(r, 350));
     }
+    // só desiste de uma conversa com 3 falhas seguidas, e só se outras foram lidas nesta passada; se todas falharam, nada é marcado
+    for (const [t, n] of falhas) if (ok > 0 && n >= AQUECER_FALHAS_MAX) lidas.add(t);
+    if (falhas.size && ok === 0) console.error('kf-tarefas aquecer', 'nenhuma conversa lida nesta passada; falhas registradas');
     const naoLidas = ordem.filter(t => !lidas.has(t));
     const ponto = pontoDoAquecer(tempos, naoLidas, teto, agora, foraDeOrdem);
     await rpc('tarefas_srv_trava_soltar', { p_nome: 'aquecer', p_visto: ponto });
@@ -1651,6 +1737,13 @@ Deno.serve(async (req: Request) => {
     if (q.acao === 'cruzar_copias' && req.headers.get('x-kf-cron')) {  // rotina diária (pg_cron), com o mesmo segredo dos lembretes
       if (await rpc('tarefas_srv_cron_valido', { p_segredo: req.headers.get('x-kf-cron') || '' }) !== true) return json({ erro: 'acesso negado' }, 403);
       return json(await cruzarCopias(30));
+    }
+    if ((q.acao === 'descartar_audios' || q.acao === 'apagar_conversa') && req.headers.get('x-kf-cron')) {  // só pelo segredo das rotinas (28/12)
+      if (await rpc('tarefas_srv_cron_valido', { p_segredo: req.headers.get('x-kf-cron') || '' }) !== true) return json({ erro: 'acesso negado' }, 403);
+      if (q.acao === 'descartar_audios') return json(await descartarAudios(365));
+      const talk = Number(q.talk);
+      if (!(talk > 0)) return json({ erro: 'informe a conversa (talk)' }, 400);
+      return json(await apagarConversa(talk));
     }
     const eu = typeof q.chave === 'string' && q.chave.length >= 12 ? await rpc('tarefas_srv_quem', { p_chave: q.chave }) : null;
     if (!eu) return json({ erro: 'acesso negado' }, 403);
