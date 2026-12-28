@@ -1238,6 +1238,12 @@ function agendouDecidido(a) {
 function cobreJanela(ultimaPagina, menorT, em) {
   return ultimaPagina < 100 || (menorT !== null && menorT <= em);
 }
+// horário do envio: a mensagem da equipe que mais se parece com a sugestão copiada (empate: a primeira)
+function melhorEnvio(copiada, enviadas) {
+  let melhor = null, nota = -1;
+  for (const m of enviadas || []) { const c = cobertura(copiada, m.texto).cov; if (c > nota || (c === nota && melhor !== null && m.t < melhor)) { nota = c; melhor = m.t; } }
+  return melhor;
+}
 // END cruzamento-copias
 // mensagens da conversa do lead (já lidas do Kommo): enviadas pela equipe e recebidas, com o tempo em segundos
 function mensagensDaConversa(j) { return (j && j._embedded && j._embedded.messages) || (j && j.messages) || (Array.isArray(j) ? j : []); }
@@ -1262,62 +1268,78 @@ async function agendaDoPeriodo(de: string, ate: string) {
   }
   return mapa;
 }
-// Leitura da conversa de um lead, só metadados de eventos e mensagens (nunca grava texto):
-// talks do lead vêm dos eventos de mensagem (formato que a leitura de sinais já usa em produção).
-async function eventosDoLead(lead: number, contatos: number[], de: number, ate: number) {
-  const talks = new Set<number>(), etapas: number[] = [];
-  let ultimaPagina = 0, menorT: number | null = null;
-  for (let page = 1; page <= 20; page++) {
-    const j: any = await kommo(`/api/v4/events?filter[type][]=incoming_chat_message&filter[type][]=outgoing_chat_message&filter[type][]=lead_status_changed&filter[created_at][from]=${de}&filter[created_at][to]=${ate}&limit=100&page=${page}`);
+// Limites da rotina (teto de tempo e de páginas). Passando do teto, a rotina para e continua no dia seguinte.
+const TETO_MS = 90_000, MAX_PAG_EVENTOS = 50, PIPELINE_ATENDIMENTO = 12834275;
+// Etapas de agendamento lidas uma vez por rotina (filtro documentado de mudança de etapa). Se cortar, a rotina não grava nada.
+async function etapasDeAgenda(de: number) {
+  const porLead = new Map<number, number[]>();
+  const filtro = ETAPAS_AGENDADAS.map((st, i) => `filter[value_after][leads_statuses][${i}][pipeline_id]=${PIPELINE_ATENDIMENTO}&filter[value_after][leads_statuses][${i}][status_id]=${st}`).join('&');
+  for (let page = 1; ; page++) {
+    if (page > MAX_PAG_EVENTOS) return { porLead, cortada: true };
+    const j: any = await kommo(`/api/v4/events?filter[type][]=lead_status_changed&${filtro}&filter[created_at][from]=${de}&limit=100&page=${page}`);
     const a: any[] = j?._embedded?.events || [];
-    for (const e of a) {
-      const mine = (e.entity_type === 'lead' && Number(e.entity_id) === lead) || (e.entity_type === 'contact' && contatos.includes(Number(e.entity_id)));
-      if (!mine) continue;
-      if (e.type === 'lead_status_changed') { if (JSON.stringify(e.value_after || []).match(new RegExp(`\\b(${ETAPAS_AGENDADAS.join('|')})\\b`))) etapas.push(Number(e.created_at)); }
-      else { const t = talkDoEvento(e); if (t > 0) talks.add(t); }
-    }
-    ultimaPagina = a.length;
-    if (a.length < 100) break;
+    for (const e of a) if (e.entity_type === 'lead') { const l = Number(e.entity_id); porLead.set(l, [...(porLead.get(l) || []), Number(e.created_at)]); }
+    if (a.length < 100) return { porLead, cortada: false };
   }
-  return { talks: [...talks], etapas, ultimaPagina };
+}
+// Conversas (talks) de cada lead, pelos eventos de mensagem (formato de produção: value_after.message.talk_id). Só metadados.
+async function conversasDeLeads(de: number) {
+  const porLead = new Map<number, Set<number>>();
+  for (let page = 1; ; page++) {
+    if (page > MAX_PAG_EVENTOS) return { porLead, cortada: true };
+    const j: any = await kommo(`/api/v4/events?filter[type][]=incoming_chat_message&filter[type][]=outgoing_chat_message&filter[created_at][from]=${de}&limit=100&page=${page}`);
+    const a: any[] = j?._embedded?.events || [];
+    for (const e of a) if (e.entity_type === 'lead') { const t = talkDoEvento(e); if (t > 0) { const l = Number(e.entity_id); porLead.set(l, (porLead.get(l) || new Set<number>()).add(t)); } }
+    if (a.length < 100) return { porLead, cortada: false };
+  }
 }
 async function cruzarCopias(limite: number) {
   const pend: any[] = (await rpc('tarefas_srv_copias_pendentes', { p_limite: limite })) || [];
   if (!pend.length) return { processadas: 0, falhas: 0 };
-  const hoje = Date.now();
+  const inicio = Date.now(), hoje = inicio;
+  const deEm = Math.min(...pend.map(c => Date.parse(c.em) / 1000)) - 3600;
   const agendaFaccia = await agendaDoPeriodo(ymd(hoje - 60 * 86400e3), ymd(hoje + 90 * 86400e3)).catch(() => null);
-  let feitas = 0, falhas = 0;
+  let etapas, conversas;
+  try {
+    etapas = await etapasDeAgenda(Math.floor(deEm));
+    conversas = await conversasDeLeads(Math.floor(deEm));
+  } catch (e) {
+    // leitura dos eventos falhou: nada é gravado; cada cópia conta uma tentativa
+    for (const c of pend) await rpc('tarefas_srv_copia_falhou', { p_id: Number(c.id) }).catch(() => null);
+    console.error('kf-tarefas cruzar copia: eventos', String((e as Error)?.message || e).slice(0, 80));
+    return { processadas: 0, falhas: pend.length, motivo: 'eventos' };
+  }
+  // varredura cortada no teto de páginas: não dá para afirmar nada, então nada é gravado nesta rotina
+  if (etapas.cortada || conversas.cortada) return { processadas: 0, falhas: 0, motivo: 'varredura cortada' };
+  let feitas = 0, falhas = 0, parou = false;
   for (const c of pend) {
+    if (Date.now() - inicio > TETO_MS) { parou = true; break; }
     try {
-      const em = Date.parse(c.em) / 1000;
-      const lead: any = await kommo(`/api/v4/leads/${Number(c.lead)}?with=contacts`);
-      const contatos = ((lead?._embedded?.contacts) || []).map((x: any) => Number(x.id)).filter((x: number) => x > 0);
-      const ev = await eventosDoLead(Number(c.lead), contatos, Math.floor(em) - 3600, Math.floor(em) + (JANELA_RESPOSTA_D * 86400) + 3600).catch(() => null);
-      // mensagens das conversas do lead, paginadas (100 por página, até 5 páginas)
+      const em = Date.parse(c.em) / 1000, leadId = Number(c.lead);
+      // mensagens das conversas do lead: uma página de 100 (paginação não documentada); erro aqui conta tentativa
       let msgs: any[] = [], cobre = true;
-      for (const t of (ev?.talks || [])) {
-        let ultima = 0, menor: number | null = null;
-        for (let page = 1; page <= 5; page++) {
-          const pag: any[] = mensagensDaConversa(await kommo(`/api/v4/talks/${t}/messages?limit=100&page=${page}`));
-          msgs = msgs.concat(pag); ultima = pag.length;
-          for (const m of pag) if (Number(m.created_at) > 0) menor = menor === null ? m.created_at : Math.min(menor, m.created_at);
-          if (pag.length < 100) break;
-        }
-        if (!cobreJanela(ultima, menor, em)) cobre = false;
+      for (const t of conversas.porLead.get(leadId) || []) {
+        const pag: any[] = mensagensDaConversa(await kommo(`/api/v4/talks/${t}/messages?limit=100`));
+        msgs = msgs.concat(pag);
+        let menor: number | null = null;
+        for (const m of pag) if (Number(m.created_at) > 0) menor = menor === null ? m.created_at : Math.min(menor, m.created_at);
+        if (!cobreJanela(pag.length, menor, em)) cobre = false;
       }
-      if (ev === null) cobre = false;
       const enviadas = msgs.filter((m: any) => m.type === 'outgoing' && m.author && m.author.type === 'internal' && m.created_at >= em && m.created_at <= em + JANELA_ENVIO_H * 3600);
       const resultado = resultadoCopia(String(c.texto || ''), enviadas.map((m: any) => String(m.text || '')));
-      const envio = enviadas.length ? Math.min(...enviadas.map((m: any) => m.created_at)) : em;
+      const envio = ENVIADA(resultado) ? (melhorEnvio(String(c.texto || ''), enviadas.map((m: any) => ({ texto: String(m.text || ''), t: m.created_at }))) ?? em) : em;
       const entradas = msgs.filter((m: any) => m.type === 'incoming').map((m: any) => Number(m.created_at));
+      // agenda do Faccia: nome completo, pessoas distintas (id) e consulta depois do envio
+      const lead: any = await kommo(`/api/v4/leads/${leadId}`);
       const nome = String(lead && lead.name || '');
-      const ag = agendaFaccia && nome ? {
-        completo: nome.includes(' ') && nome.trim().split(/\s+/).length >= 2,
-        pacientes: new Set((agendaFaccia.get(chaveNome(nome)) || []).filter(x => !x.cancelado).map(x => x.pid)).size,
-        futura: (agendaFaccia.get(chaveNome(nome)) || []).some(x => !x.cancelado && x.quando >= envio * 1000),
+      const lista = agendaFaccia && nome ? (agendaFaccia.get(chaveNome(nome)) || []) : null;
+      const ag = lista ? {
+        completo: nome.trim().split(/\s+/).length >= 2,
+        pacientes: new Set(lista.filter(x => !x.cancelado).map(x => x.pid)).size,
+        futura: lista.some(x => !x.cancelado && x.quando >= envio * 1000),
       } : null;
       const respondeu = ENVIADA(resultado) ? respondeuDecidido({ entradas, envio, cobre }) : null;
-      const agendou = agendouDecidido({ resultado, envio, etapas: ev ? ev.etapas : null, agenda: ag });
+      const agendou = agendouDecidido({ resultado, envio, etapas: etapas.porLead.get(leadId) || [], agenda: ag });
       await rpc('tarefas_srv_copia_cruzar', {
         p_id: Number(c.id), p_resultado: resultado, p_respondeu: respondeu,
         p_agendou: agendou, p_pagou: null, p_permitido: pesoPermitido(c.texto),  // pagamento: sem dado nesta etapa
@@ -1325,11 +1347,11 @@ async function cruzarCopias(limite: number) {
       feitas++;
     } catch (e) {
       falhas++;
-      await rpc('tarefas_srv_copia_falhou', { p_id: Number(c.id) }).catch(() => null);  // conta a tentativa; depois de 5, a cópia sai da fila
+      await rpc('tarefas_srv_copia_falhou', { p_id: Number(c.id) }).catch(() => null);  // conta a tentativa; depois de 5, sai da fila
       console.error('kf-tarefas cruzar copia', String((e as Error)?.message || e).slice(0, 80));  // só o código, nunca o texto
     }
   }
-  return { processadas: feitas, falhas };
+  return { processadas: feitas, falhas, parou };
 }
 
 // ---------- servidor ----------

@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 144;
+const VERSAO = 145;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1459,7 +1459,7 @@ function copiasCorpo() {
   }).join('');
   const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Copiadas</th><th scope="col">Enviadas</th><th scope="col">Respondeu</th><th scope="col">Agendou</th><th scope="col">Pagou</th><th scope="col">Pode orientar a IA</th></tr></thead>';
   return `<div class="mapa-v">
-    <p class="leg-c"><span>Taxas só com ${minimo} ou mais casos cruzados no grupo. Pagamento: sem dado nesta etapa.</span></p>
+    <p class="leg-c"><span>Taxas só com ${minimo} ou mais sugestões enviadas no grupo. Pagamento: sem dado nesta etapa.</span></p>
     <div class="mapa-tab-w"><table class="mapa-t copias-t">${cab}<tbody>${linhas}</tbody></table></div>
     <p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-atualizar">Atualizar</button></p>
   </div>`;
