@@ -1576,3 +1576,10 @@ html[data-estilo=relevo] .arv-as .arv-as-i.on{box-shadow:var(--h-leito)}
 
 /* títulos de "Responder agora" em coral, a família do destaque (28/12) */
 html[data-estilo=relevo] .emalerta.responder h2 .nv{color:var(--coral-t)}
+
+/* ajustes da revisão do coordenador (28/12): sem faixas atrás do texto; coral no aviso do topo */
+html[data-estilo=relevo] :is(.hist-sub,.hist-fac){background:transparent}
+html[data-estilo=relevo] .avv-r b,html[data-estilo=relevo] .avv-n{color:var(--coral-t)}
+html[data-estilo=relevo] .avv-k{background:var(--coral);color:#2a120b;text-shadow:none}
+html[data-estilo=relevo] .avv-t{stroke:var(--sunk-t,rgb(0 0 0/.12))}
+html[data-estilo=relevo] .avv-p{stroke:var(--coral-d)}
