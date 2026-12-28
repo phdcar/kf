@@ -9,7 +9,7 @@ const tarefas = [it(1, { n: 'Ana Lima', x: 'Lead novo', m: 'Oi, Ana!', lead: '55
 const pessoa = (id, nome, t = []) => ({ id, nome, papel: 'equipe', tarefas: t, plano: { titulo: `Bom dia, ${nome}`, sub: '', dica: '', alertas: globalThis.KF_ALERTAS || [], grupos: [{ id: 'g', l: 'Hoje', c: 'grn', it: t.map(x => ({ ...x.dados, k: x.k })) }] } });
 const daqui = new Date(+agora + 3 * 3600e3);
 const FONTES = { agenda: { hoje: dia, itens: [{ p: 'Carla Dias Nunes', ini: +daqui, dia, h: '15:00', st: 'marcada', tipo: 'Consulta' }] }, pendencias: { itens: [] }, sinais: { aguardando: [], semRetorno: [], semPasso: [], feitos: 0, em: iso(agora) } };
-const plano = eu => ({ hoje: dia, data: dia, agora: iso(agora), eu: { id: eu, nome: eu, papel: 'equipe' }, pessoas: [pessoa('renata', 'Renata', tarefas), pessoa('deise', 'Deise'), pessoa('isis', 'Isis')], dono: 'carlos', avaliar: [], avaliadas: [], mandadas: [], voltam: [] });
+const plano = eu => ({ hoje: dia, data: dia, agora: iso(agora), eu: { id: eu, nome: eu, papel: eu === 'carlos' ? 'dono' : 'equipe' }, pessoas: [pessoa('renata', 'Renata', tarefas), pessoa('deise', 'Deise'), pessoa('isis', 'Isis'), { ...pessoa('carlos', 'Carlos'), papel: 'dono' }], dono: 'carlos', avaliar: [], avaliadas: [], mandadas: [], voltam: [] });
 const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const srv = http.createServer((q, r) => { const f = path.join(RAIZ, q.url.split('?')[0].replace(/^\/$/, '/index.html')); try { r.setHeader('content-type', tipos[path.extname(f)] || 'application/octet-stream'); r.end(fs.readFileSync(f)); } catch (e) { r.statusCode = 404; r.end(); } });
 
@@ -26,7 +26,9 @@ async function pagina(b, porta, op = {}) {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
     const q = JSON.parse(r.request().postData() || '{}'); let o = {};
     if (u.includes('tarefas_abrir')) o = plano(op.eu || 'renata'); else if (q.acao === 'fontes') o = FONTES; else if (u.includes('historico')) o = [];
+    else if (q.acao === 'copias_resumo' && globalThis.KF_COPIAS) o = globalThis.KF_COPIAS;  // painel das cópias (28/12): dados fictícios por caso
     else if (q.acao === 'ia' && globalThis.KF_IA) { await new Promise(s => setTimeout(s, globalThis.KF_IA_ESPERA || 0)); o = globalThis.KF_IA; }
+    else if (q.acao === 'contagem_niveis') o = { vip: 12, queen: 4, da_casa: 180, pacientes: 300, pronta: true };  // legenda do Carlos (dados inventados)
     else if (q.acao === 'kommo') o = { url: `${KOMMO}/leads/detail/900` };
     return r.fulfill({ status: 200, contentType: 'application/json', headers: H, body: JSON.stringify(o) }).catch(() => {});
   });

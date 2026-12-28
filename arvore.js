@@ -38,6 +38,7 @@ function abrirArvore(n, no, esp) {
   if (no && ARV.NOS[no] && arv.tr[arv.tr.length - 1]?.k !== no) arvAnda(no, falaDe(no)); else arvDesenha();
   const el = $('arv'); $('veu').hidden = false; el.hidden = false; el.scrollTop = 0;
   requestAnimationFrame(() => { $('veu').classList.add('on'); el.classList.add('on'); arvMira(false); });
+  app.gotaJanela(el);
 }
 function falaDe(k) { for (const [, its] of ARV.INICIO) for (const i of its) if (i[1] === k) return i[0]; return ARV.NOS[k].f; }
 function fecharArvore() {
@@ -109,7 +110,7 @@ function arvDesenha() {
 }
 // deixa à vista o degrau aceso e, logo acima, o último degrau, para a equipe não perder o fio
 function arvMira(suave = true) {
-  const el = $('arv'), h = $('arvh'); if (!h) return;
+  const el = $('arv'), h = $('arvh'); if (!h || !arv) return;
   const li = h.closest('.arv-d'), alvo = li?.previousElementSibling || li || (arv.tr.length ? h : null), topo = $('arvtopo').offsetHeight;
   const y = alvo ? el.scrollTop + alvo.getBoundingClientRect().top - el.getBoundingClientRect().top - topo - 10 : 0;
   el.scrollTo({ top: Math.max(0, y), behavior: suave && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });

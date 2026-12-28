@@ -231,9 +231,10 @@
 
     foto: { f: 'Dá para avaliar por foto?',
       r: 'Você explicou o que a foto não mostra',
-      m: '{nome}, a foto ajuda a começar, mas não mostra a pele de perto nem o rosto em movimento, e é nisso que a Dra. Kamila se baseia para planejar. O que você gostaria que ela olhasse primeiro?',
-      p: 'Explica o motivo em uma frase, sem parecer regra. A pergunta aproveita a vontade de mostrar o rosto para falar da queixa.',
-      n: ['“Pela foto, parece que você precisa de…”', 'Comentar a foto que a pessoa mandou'],
+      m: '{nome}, a foto ajuda a começar, mas não mostra a pele de perto nem o rosto em movimento, e é nisso que a Dra. Kamila se baseia para planejar. Por isso a consulta é presencial. O que você gostaria de ver diferente?',
+      p: 'Explica o motivo em uma frase, sem parecer regra. A pergunta leva a conversa para o que a pessoa deseja.',
+      al: 'A consulta é sempre presencial. Um caso excepcional se leva à Dra. Kamila, sem prometer nada na mensagem.',
+      n: ['“Pela foto, parece que você precisa de…”', 'Comentar a foto que a pessoa mandou', 'Oferecer consulta por vídeo'],
       o: [['Contou o que incomoda', 'contou'], ['Mora longe', 'longe'], ['Quero marcar', 'marcar'], ['Vou pensar', 'pensar']] },
 
     cirurgia: { f: 'É cirurgia?',
@@ -289,9 +290,10 @@
 
     longe: { f: 'Moro longe',
       r: 'Você perguntou quando a pessoa vem a Salvador',
-      m: '{nome}, então vamos fazer a viagem valer a pena: a gente combina a consulta com um dia em que você já venha a Salvador. Se a Dra. Kamila avaliar que é possível, dá até para começar o tratamento na mesma vinda. Quando você costuma vir?',
-      p: 'Para quem mora longe, a viagem pesa mais do que o valor. A resposta tira esse peso e usa uma vinda que já ia acontecer.',
-      n: ['Encerrar porque é longe', 'Garantir que sai com o tratamento feito'],
+      m: '{nome}, entendo, a viagem pesa. A consulta é presencial porque a Dra. Kamila precisa ver o seu rosto de perto e em movimento para montar o plano com você. Por isso a gente combina com um dia em que você já venha a Salvador. Quando você costuma vir?',
+      p: 'Para quem mora longe, a viagem pesa mais do que o valor. A resposta explica por que vale vir e usa uma vinda que já ia acontecer.',
+      al: 'A consulta é sempre presencial. Um caso excepcional se leva à Dra. Kamila, sem prometer nada na mensagem.',
+      n: ['Encerrar porque é longe', 'Garantir que sai com o tratamento feito', 'Oferecer consulta por vídeo ou avaliação por foto'],
       o: [['Disse quando vem', 'convite'], ['Não sabe quando vem', 'semdata'], ['Dá para avaliar por foto?', 'foto'], ['Parou de responder', 'silencio']] },
 
     tempo: { f: 'Não tenho tempo',

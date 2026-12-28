@@ -628,6 +628,7 @@ button.nk{border:0;background:none;padding:0;font:inherit;text-align:left;color:
 
 .gch .gch-main>.copy{display:flex;width:100%;min-width:0;min-height:48px;padding:0 16px;justify-content:center;align-items:center;text-align:center;white-space:normal}
 .gch .gch-sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:32px;min-height:44px}
+.gch .gch-sec:empty{display:none}
 .gch .gch-sec .link{min-height:44px;padding:0 4px;white-space:nowrap}
 .gch .gch-falado{margin-left:auto;min-height:44px;padding:0 18px;border-radius:999px;white-space:nowrap}
 .gch .ia-av{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--soft)}
@@ -1179,6 +1180,8 @@ html[data-estilo=relevo] .arv-c input{border-color:transparent;box-shadow:var(--
    Cores de situação (vermelho, amarelo, verde, lilás) e o marrom da clínica continuam. Destaque: o salmão do trilho, pedido do Carlos (24/12). */
 html[data-estilo=relevo]{
   --salmao:#EDA084;--salmao-txt:#3B1D12;
+  /* coral e derivados (28/12, Carlos: coral como cor de destaque): claro, base e escuro */
+  --coral-c:#F6C3AF;--coral:#EDA084;--coral-d:#D9775A;--coral-t:light-dark(#9A4128,#F2B49A);
   --bg:light-dark(#E2E9E5,#1A1E1C);
   --card:var(--bg);--elev:var(--bg);--sel:var(--bg);
   --cell2:light-dark(#D6DFDA,#262C29);
@@ -1194,7 +1197,7 @@ html[data-estilo=relevo]{
   --r-sunk-s:inset 4px 4px 8px light-dark(rgb(104 124 114/.45),rgb(0 0 0/.6)),inset -4px -4px 8px light-dark(rgb(255 255 255/.88),rgb(255 255 255/.06));
 }
 /* saltado grande: cartões, folhas e a barra de abas */
-html[data-estilo=relevo] :is(.pano,.pano2,.carta,.emalerta:not(.vivo),.placar,.foco-c,.hist-dia,.conv,.msg,.ia-ctx,.ver,.aviso,.tile.zero,.tq,.rd-g div,.hero:not(.urg):not(.feito),.folha,.gaveta,.abas){box-shadow:var(--r-lift)}
+html[data-estilo=relevo] :is(.pano,.pano2,.carta,.emalerta:not(.vivo),.placar,.foco-c,.hist-dia,.conv,.msg,.ia-ctx,.ver,.aviso,.tile.zero,.tq,.rd-g div,.hero:not(.urg):not(.feito),.abas){box-shadow:var(--r-lift)}
 html[data-estilo=relevo] .chip:not(.zero):not(.sos){box-shadow:var(--r-lift-s)}
 /* botões secundários: saltados pequenos, sem borda */
 html[data-estilo=relevo] :is(.mini,.ghost,.hero-a .ghost,.foco-nav .ghost,.qa>button,.qa>a,.nomes span,.nomes button,.radar .copy,.segurar){box-shadow:var(--r-lift-s);border-color:transparent}
@@ -1209,6 +1212,20 @@ html[data-estilo=relevo] .abas button[aria-selected=true]{background:var(--cell2
 html[data-estilo=relevo] .ganchos button{background:var(--bg);box-shadow:var(--r-lift-s);border-color:transparent}
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{background:var(--lil);color:var(--bg);box-shadow:var(--r-sunk-s)}
 html[data-estilo=relevo] :is(button,input,textarea,a):focus-visible{outline:2px solid var(--salmao);outline-offset:2px}
+/* ficha (28/12): o texto de cima fica por cima da luz do cartão de baixo; o campo de colar é um leito afundado, sem contorno roxo */
+/* a luz branca do cartão de baixo sobe até esta linha: a linha tem fundo próprio, por cima dela (28/12) */
+html[data-estilo=relevo] :is(.hist-sub,.hist-fac){position:relative;z-index:1;background:var(--elev)}
+html[data-estilo=relevo] .gch .gch-txt textarea{border-color:transparent;box-shadow:var(--r-sunk);background:var(--bg)}
+/* quebra de linha equilibrada nos rótulos da ficha (375 px: sem palavra sozinha numa linha) */
+html[data-estilo=relevo] .hist-com .hc-t strong{text-wrap:balance}
+html[data-estilo=relevo] .hist-com :is(span,small,strong){text-wrap:balance}
+/* 28/12: sublinhado do link da IA e da ficha em coral escuro (sem roxo); texto de exemplo legível no escuro; respiro no fim da folha */
+html[data-estilo=relevo] :is(.ia-t,[data-a=hist-ia],.gch .gch-sec .link){text-decoration-color:var(--coral-t)}
+html[data-estilo=relevo] :is(textarea,input)::placeholder{color:light-dark(#5E6A64,#A3AFA9);opacity:1}
+html[data-estilo=relevo] .gaveta{padding-bottom:40px}
+html[data-estilo=relevo] .ia-btn :is(span,small){text-wrap:balance}
+/* texto de destaque da ficha e da IA em coral escuro (4,5:1 sobre o fundo do Relevo); o roxo fica só nos ganchos marcados */
+html[data-estilo=relevo] :is(.gch h3,.ia-btn b,.ia-btn .chev,.ia-r h4,.ia-pr summary,.gch .gch-sec .link,.ia-t,[data-a=hist-ia]){color:var(--coral-t)}
 /* toque: a sombra afunda na hora e o botão encolhe; volta em 0,2 s. Principal .97, secundário .94 */
 html[data-estilo=relevo] :is(.copy:not(.hold):not(.segurar),.mini,.ghost,.qa>button,.nomes button,.nomes span,.seg button,.ganchos button){transition:transform .2s cubic-bezier(.32,.72,0,1),box-shadow .2s cubic-bezier(.32,.72,0,1),background-color .2s,color .2s}
 html[data-estilo=relevo] .copy:not(.hold):not(.segurar):not(.adiar *):not(.radar *):active{transform:scale(.97);box-shadow:var(--r-sunk);transition:transform .12s cubic-bezier(.32,.72,0,1),box-shadow 0s}
@@ -1246,9 +1263,31 @@ html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset 
 .mapa-t th:first-child,.mapa-t td:first-child{width:31%}
 .mapa-t thead th{white-space:nowrap;font-size:.92em}
 .mapa-t td:nth-child(n+2){font-variant-numeric:tabular-nums}
+.mapa-v .leg-c{font-size:.9em;line-height:1.45}
+.copias-t{min-width:460px;table-layout:auto}
+html[data-estilo=relevo] .mapa-t.copias-t thead th:first-child{text-align:left}
+.copias-t th[scope=col]{padding-right:8px}
+@media (max-width:480px){
+  .copias-t{min-width:0;width:100%;table-layout:auto}
+  .copias-t thead{display:none}
+  .copias-t,.copias-t tbody,.copias-t tr,.copias-t th,.copias-t td{display:block;width:100%}
+  .copias-t tr{padding:12px 0;border-bottom:1px solid rgba(127,127,127,.25)}
+  .copias-t th[scope=row]{border-bottom:0}
+  .copias-t tr:last-child{border-bottom:0}
+  html[data-estilo=relevo] .mapa-t.copias-t td{border-bottom:0}
+  .copias-t th[scope=row],.copias-t th:first-child{padding:0 0 6px;white-space:normal;max-width:none;min-width:0;width:100%}
+  .copias-t td{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border:0;text-align:right}
+  .copias-t td::before{content:attr(data-l);text-align:left;color:var(--soft,inherit);opacity:.85}
+  html[data-estilo=relevo] .mapa-t.copias-t{width:100%;min-width:0;max-width:none;table-layout:auto}
+  html[data-estilo=relevo] .mapa-t.copias-t th,html[data-estilo=relevo] .mapa-t.copias-t td{white-space:normal}
+  html[data-estilo=relevo] .mapa-t.copias-t th[scope=row],html[data-estilo=relevo] .mapa-t.copias-t th:first-child{min-width:0;max-width:none;width:100%}
+  html[data-estilo=relevo] .mapa-t.copias-t tr{padding:14px 0}
+  html[data-estilo=relevo] .mapa-t.copias-t th{border-bottom:0}
+}
 /* entrada do Relevo (gotaIntro): conteúdo escondido enquanto a gota entra; depois cartões vazios, só o relevo, e o texto volta */
 html[data-estilo=relevo] #app.gota-entra > *{visibility:hidden}
 html[data-estilo=relevo] #app.gota-vazio{pointer-events:none}
+html[data-estilo=relevo] :is(.folha,.gaveta).gota-ficha{clip-path:inset(50%)}
 html[data-estilo=relevo] #app.gota-vazio > * > *,html[data-estilo=relevo] #app.gota-vazio > :not(:has(> *)){opacity:0}
 
 /* ---------- Relevo completo (24/12, captura do iPhone do Carlos) ----------
@@ -1261,9 +1300,10 @@ html[data-estilo=relevo]{
   --grnbg:color-mix(in srgb,var(--grn) 12%,var(--bg));
   --lilbg:color-mix(in srgb,var(--lil) 8%,var(--bg));
 }
-html[data-estilo=relevo] :is(.hero,.hero.feito,.hero.urg,.sos-box,.sos-box.ok,.radar,.emalerta,.adiar,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.tile,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.folha,.gaveta,.chip,.chip.zero,.pac-t,.pac-n,.nomes span,.nomes button,.ganchos button,.mini,.ghost,.filtro,.ia-ex button,.ia-pr-l button){border-color:transparent}
+html[data-estilo=relevo] :is(.hero,.hero.feito,.hero.urg,.sos-box,.sos-box.ok,.radar,.emalerta,.adiar,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.tile,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.chip,.chip.zero,.pac-t,.pac-n,.nomes span,.nomes button,.ganchos button,.mini,.ghost,.filtro,.ia-ex button,.ia-pr-l button){border-color:transparent}
 html[data-estilo=relevo] :is(.hero,.hero.feito,.tile,.tile.zero,.chip,.chip.zero,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.adiar){box-shadow:var(--r-lift)}
-html[data-estilo=relevo] .hero.urg{box-shadow:inset 4px 0 0 var(--brown),var(--r-lift)}
+html[data-estilo=relevo] .hero.urg{box-shadow:inset 4px 0 0 var(--coral-d),var(--r-lift)}
+html[data-estilo=relevo] .trilho .agora{background:var(--coral-d)}
 html[data-estilo=relevo] .sos-box{box-shadow:inset 4px 0 0 var(--red),var(--r-lift)}
 html[data-estilo=relevo] .sos-box.ok{box-shadow:inset 4px 0 0 var(--grn),var(--r-lift)}
 html[data-estilo=relevo] .radar{box-shadow:inset 4px 0 0 var(--amb),var(--r-lift)}
@@ -1309,7 +1349,7 @@ html[data-estilo=relevo] .hero.feito .hero-k{color:var(--grn)}
 html[data-estilo=relevo] .hero.feito h3::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--grn);margin-right:8px;vertical-align:middle}
 html[data-estilo=relevo] .mapa-btn{background:var(--bg);border:0;box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{border-radius:28px 28px 0 0!important}
-html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px))!important;box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px))!important}
 html[data-estilo=relevo] .task .qa{padding:7px;margin:6px 0 4px 48px;border-radius:24px;background:var(--bg);box-shadow:var(--r-sunk);width:calc(100% - 48px);gap:8px}
 html[data-estilo=relevo] .acoes{display:flex!important;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:0;margin-top:14px;box-shadow:none;background:none}
 html[data-estilo=relevo] .adiar{background:var(--bg);box-shadow:var(--r-lift-s);padding:14px}
@@ -1398,7 +1438,7 @@ html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.bandeja)
 html[data-estilo=relevo] .qn,html[data-estilo=relevo] .q>h3>strong:first-child{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
 /* ficha, respostas geradas (24/12): base na cor do fundo; as abas num leito afundado, com a escolhida saltada e o roxo só no texto */
 html[data-estilo=relevo] .gch{background:var(--bg);box-shadow:var(--r-lift)}
-html[data-estilo=relevo] .gch .ganchos{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:5px;margin:0 0 12px;border-radius:20px;background:var(--bg);box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .gch .ganchos{display:grid;grid-auto-flow:column;grid-auto-columns:auto;gap:4px;padding:5px;margin:0 0 12px;border-radius:20px;background:var(--bg);box-shadow:var(--r-sunk)}
 html[data-estilo=relevo] .gch .ganchos button{position:relative;min-height:48px;padding:6px 4px;border-radius:16px;border:0;background:transparent;box-shadow:none;color:var(--soft);font-size:12.5px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
 html[data-estilo=relevo] .gch .ganchos button[aria-checked=true]{background:var(--bg);box-shadow:var(--r-lift-s);color:var(--lil)}
 html[data-estilo=relevo] .gch .gch-star{position:absolute;top:3px;right:6px;font-size:9px;color:var(--lil)}
@@ -1470,7 +1510,7 @@ html[data-estilo=relevo] .abas button[aria-selected=true],html[data-estilo=relev
 html[data-estilo=relevo]{--bg:light-dark(#D2DAD5,#2B3133)}
 
 /* Relevo, 6ª rodada (24/12): tarefas e grupos das folhas como peças saltadas; parede de verdade (pseudo-elemento) no cartão Próxima e nas abas; nomes sem sublinhado */
-html[data-estilo=relevo] .folha{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .folha{background:var(--bg)}
 html[data-estilo=relevo] .folha .task,html[data-estilo=relevo] .folha .grupo,html[data-estilo=relevo] .ajustes .grupo,html[data-estilo=relevo] #hist .hold{background:var(--bg);border-radius:22px;padding:14px;box-shadow:var(--r-lift-s);margin:12px 0}
 html[data-estilo=relevo] .folha :is(.nm,.n,button b,strong),html[data-estilo=relevo] #hist :is(.nm,strong){text-decoration:none}
 html[data-estilo=relevo] .grupo{position:relative}
@@ -1528,3 +1568,405 @@ html body .cont:empty{display:none!important}
 body.elastico>.wrap,.elastico:not(body)>*{translate:0 var(--el,0px)}
 body.elastico-volta>.wrap,.elastico-volta:not(body)>*{transition:translate .55s cubic-bezier(.2,.9,.25,1.15)}
 @media (prefers-reduced-motion:reduce){body.elastico-volta>.wrap,.elastico-volta:not(body)>*{transition:none}}
+
+/* ---------- Relevo: três alturas, iguais no app inteiro (28/12, pedido do coordenador e do Carlos) ----------
+   folha = base lisa; cartão saltado = quina de luz em cima à esquerda + parede escura embaixo à direita;
+   leito afundado = campos, seletores e a parte de dentro dos botões. Só estas variáveis mandam nas alturas. */
+html[data-estilo=relevo]{
+  --h-cartao:inset 2px 2px 0 light-dark(rgb(255 255 255/.8),rgb(255 255 255/.09)),-12px -12px 22px light-dark(rgb(255 255 255/1),rgb(255 255 255/.12)),14px 16px 26px light-dark(rgb(54 72 63/.5),rgb(0 0 0/.85)),3px 4px 6px light-dark(rgb(54 72 63/.26),rgb(0 0 0/.5));
+  --h-cartao-s:inset 1px 1px 0 light-dark(rgb(255 255 255/.8),rgb(255 255 255/.08)),-6px -6px 12px light-dark(rgb(255 255 255/1),rgb(255 255 255/.1)),7px 8px 13px light-dark(rgb(54 72 63/.45),rgb(0 0 0/.75)),2px 2px 4px light-dark(rgb(54 72 63/.22),rgb(0 0 0/.45));
+  --h-leito:inset 7px 8px 14px light-dark(rgb(44 62 54/.55),rgb(0 0 0/.8)),inset -4px -4px 9px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.07));
+  --r-lift:var(--h-cartao);
+  --r-lift-s:var(--h-cartao-s);
+  --r-sunk:var(--h-leito);
+  --r-sunk-s:inset 3px 3px 6px light-dark(rgb(44 62 54/.45),rgb(0 0 0/.6)),inset -2px -2px 5px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.06));
+  --coral-c:light-dark(#F6C3AF,#5A3428);
+}
+/* coral como família, com papéis fixos: aba e seletor ativos, marcação dos ganchos, títulos de grupo, setas ativas */
+html[data-estilo=relevo] :is(.seg button[aria-checked=true],.ganchos button[aria-checked=true],.gch .ganchos button[aria-checked=true]){background:var(--coral-c);color:var(--coral-t)}
+html[data-estilo=relevo] .gch .gch-star,html[data-estilo=relevo] .gch .lil,html[data-estilo=relevo] .gch-sec .lil{color:var(--coral-t)}
+html[data-estilo=relevo] .gch .gch-sec{margin-top:14px}
+html[data-estilo=relevo] .ganchos button{font-size:13px;text-wrap:balance}
+/* a luz de uma peça nunca passa por cima de texto: textos de leitura ficam numa camada acima das sombras */
+html[data-estilo=relevo] :is(p,h1,h2,h3,h4,label,small){position:relative}
+html[data-estilo=relevo] .gch-sec button.link.lil{color:var(--coral-t);text-decoration-color:var(--coral-t)}
+/* Caminho até a consulta (28/12): o grupo fica num leito; cada opção é uma peça saltada com espaço entre elas; a aberta afunda */
+html[data-estilo=relevo] .arv-as{padding:10px;border-radius:26px;background:var(--bg);box-shadow:var(--h-leito);gap:14px}
+html[data-estilo=relevo] .arv-as .arv-as-i{box-shadow:var(--h-cartao);border-radius:20px;background:var(--bg)}
+html[data-estilo=relevo] .arv-as .arv-as-i.on{box-shadow:var(--h-leito)}
+
+/* títulos de "Responder agora" em coral, a família do destaque (28/12) */
+html[data-estilo=relevo] .emalerta.responder h2 .nv{color:var(--coral-t)}
+
+/* ajustes da revisão do coordenador (28/12): sem faixas atrás do texto; coral no aviso do topo */
+html[data-estilo=relevo] :is(.hist-sub,.hist-fac){background:transparent}
+html[data-estilo=relevo] .avv-r b,html[data-estilo=relevo] .avv-n{color:var(--coral-t)}
+html[data-estilo=relevo] .avv-k{background:var(--coral);color:#2a120b;text-shadow:none}
+html[data-estilo=relevo] .avv-t{stroke:var(--sunk-t,rgb(0 0 0/.12))}
+html[data-estilo=relevo] .avv-p{stroke:var(--coral-d)}
+
+/* revisão do coordenador (28/12, 2): cada pessoa da espera é peça saltada, toque de 44 px; coral no aviso */
+html[data-estilo=relevo] .emalerta.responder .pz{background:var(--bg);box-shadow:var(--r-lift-s);border:0;border-radius:18px;padding:12px 14px;margin:10px 0;min-height:44px}
+html[data-estilo=relevo] .emalerta.responder .pz-sep{border:0}
+html[data-estilo=relevo] .avv-n{background:var(--bg);color:var(--coral-t);box-shadow:var(--r-sunk-s)}
+html[data-estilo=relevo] .arv-as-b,html[data-estilo=relevo] .arv-l button{color:var(--coral-t)}
+html[data-estilo=relevo] .arv-l button{box-shadow:var(--h-cartao)}
+html[data-estilo=relevo] .arv-l button svg{color:var(--coral-t)}
+
+/* entrega 1 (28/12): sombra própria da folha (sem luz externa); estrela e rótulo das abas com respiro; contraste do coral claro */
+html[data-estilo=relevo] :is(.folha,.gaveta){box-shadow:inset 0 1px 0 light-dark(rgb(255 255 255/.9),rgb(255 255 255/.08)),0 -10px 24px light-dark(rgb(40 56 49/.16),rgb(0 0 0/.5))}
+html[data-estilo=relevo] .ganchos button[aria-checked=true]{color:light-dark(#6E2C16,var(--coral-t))}
+
+/* entrega 1 (28/12, revisão): a ficha é .gaveta, não .folha; mesma sombra própria. Abas das respostas em colunas pelo texto */
+/* sombra única das janelas que se abrem: ver a regra :is(.folha,.gaveta) acima */
+
+/* revisão 2 (28/12): abas das respostas em 12 px com a estrela fora do texto; sombra única de janela no Caminho */
+/* revisão A (28/12): "Perguntar à IA" alinhada ao texto e com forma de botão secundário */
+html[data-estilo=relevo] button.ia-t{align-self:flex-start;background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 20px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;color:var(--coral-t)}
+
+/* rodada B (28/12): tempo de espera à direita nas pessoas; "Consulta como caminho" em duas linhas; "Perguntar à IA" como botão; regra por último para vencer a cascata */
+html[data-estilo=relevo] .emalerta.responder .pz-r{display:flex;align-items:center;gap:12px}
+html[data-estilo=relevo] .emalerta.responder .pz-r>div{flex:1 1 auto;min-width:0}
+html[data-estilo=relevo] .emalerta.responder .pz-r .idade{order:2;margin-left:auto;flex:none}
+html[data-estilo=relevo] .ia-av{text-wrap:pretty}
+
+/* ---------- Relevo: diagramação de todas as abas e janelas (28/12, auditoria completa) ----------
+   Três alturas (peça saltada, leito afundado, base lisa), margens iguais dos dois lados e coral no que está ativo.
+   Uma medida só: peça grande 24 px de canto, peça de lista 18 px, botão em pílula com 44 px de toque. */
+html[data-estilo=relevo]{--peca:24px;--item:18px;--coral-ativo:light-dark(#6E2C16,#F6C3AF);--coral-face:linear-gradient(145deg,light-dark(#F9D0BF,#6B4032),light-dark(#F1B59E,#4E2C22))}
+
+/* topo, abas e seletores: a peça ativa é coral, com o canto acompanhando o trilho */
+html[data-estilo=relevo] .hd .d .vapp{display:block;margin-top:2px}
+html[data-estilo=relevo] .hd .d .vapp i{display:none}
+html[data-estilo=relevo] .abas{padding:6px;gap:6px;margin-bottom:16px}
+html[data-estilo=relevo] .abas button{min-height:44px;border-radius:999px}
+html[data-estilo=relevo] .abas.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-estilo=relevo] :is(.abas button[aria-selected=true],.seg button[aria-selected=true],.seg button[aria-checked=true]){background:var(--coral-face);color:var(--coral-ativo);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .abas button[aria-selected=true] .nb{background:var(--bg)}
+html[data-estilo=relevo] .seg{padding:6px;gap:6px}
+html[data-estilo=relevo] .seg button{min-height:44px;border-radius:999px}
+html[data-estilo=relevo] .seg.pv button{font-size:13.5px;padding:0 2px;white-space:nowrap}
+html[data-estilo=relevo] .seg.desenho{border-radius:26px}
+html[data-estilo=relevo] .seg.desenho button{border-radius:20px}
+html[data-estilo=relevo] .ia-mini{min-height:44px}
+html[data-estilo=relevo] .leg-tipo{margin:4px 0 16px}
+
+/* linha do dia: a marca de agora é uma conta de coral centrada no trilho; as horas ficam alinhadas às pontas dele */
+html[data-estilo=relevo] .dline{margin-top:12px;padding:0 6px}
+html[data-estilo=relevo] .trilho .agora{top:50%;bottom:auto;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--coral-d);box-shadow:0 0 0 2px var(--bg),2px 3px 5px light-dark(rgb(54 72 63/.45),rgb(0 0 0/.7))}
+html[data-estilo=relevo] .dline .hs{margin:8px -6px 0;font-size:11px}
+
+/* Próxima: texto, mensagem, botões e "Uma por vez" na mesma largura */
+html[data-estilo=relevo] .pdia+.hero,html[data-estilo=relevo] .hero{margin-block:18px 0;padding:18px;border-radius:28px}
+html[data-estilo=relevo] .pdia+.hero .hero-m{border:0;margin-top:14px;padding:14px 16px!important}
+html[data-estilo=relevo] .hero .hero-a{display:grid;gap:10px;margin-top:14px;justify-items:stretch}
+html[data-estilo=relevo] .hero .hero-a:empty{display:none}
+html[data-estilo=relevo] .hero-a .bandeja{display:flex;width:100%;gap:8px;padding:7px;margin:0}
+html[data-estilo=relevo] .hero-a :is(.copy,.ghost){min-height:48px;justify-content:center;text-align:center;border-radius:999px}
+html[data-estilo=relevo] .hero-a .bandeja>.copy{flex:1.7 1 0;min-width:0;padding:0 10px;font-size:14.5px;overflow:visible}
+html[data-estilo=relevo] .hero-a .bandeja>.ghost{flex:1 1 0;min-width:max-content;padding:0 10px;font-size:14.5px}
+html[data-estilo=relevo] .hero-a>:is(.copy,.ghost){width:100%}
+html[data-estilo=relevo] .hero-a>.link{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin:0;color:var(--coral-t);text-decoration:none}
+/* no cartão de confirmar, "Ver todas" e "Uma por vez" dividem a linha de baixo */
+html[data-estilo=relevo] .hero .hero-a:has(>.link+.link){grid-template-columns:1fr 1fr}
+html[data-estilo=relevo] .hero .hero-a:has(>.link+.link)>.bandeja{grid-column:1/-1}
+/* cartão que só informa ("Nada atrasado"): fica do tamanho do que diz */
+html[data-estilo=relevo] .hero:not(:has(.hero-a>*)){padding-block:16px}
+
+/* caixas de Hoje: em pares, com o mesmo vão para os lados e para baixo */
+html[data-estilo=relevo] .quad{gap:20px 18px;margin-top:22px}
+html[data-estilo=relevo] .quad .q{margin:0;padding:12px 12px 10px;min-height:138px;border-radius:var(--peca)}
+html[data-estilo=relevo] .quad .q li .n{-webkit-line-clamp:unset}
+html[data-estilo=relevo] .q li:not(.long)>button{min-height:34px}
+html[data-estilo=relevo] .q li.long>button{align-items:flex-start}
+html[data-estilo=relevo] .q li.long .d{margin-top:7px}
+/* a área de toque de cada linha vai até a linha vizinha: 44 px sem aumentar a caixa */
+html[data-estilo=relevo] .quad .q :is(.qh,li>button){position:relative}
+html[data-estilo=relevo] .quad .q li>button::after{content:"";position:absolute;inset:-5px -12px}
+html[data-estilo=relevo] .quad .q .qh::after{content:"";position:absolute;inset:-12px -12px 0}
+
+/* listas de pessoas: cada uma é uma peça, como em "Responder agora"; o nome abre ao toque em qualquer ponto da peça */
+html[data-estilo=relevo] :is(.emalerta,#panorama,#qdc section) .pz{position:relative;margin:12px 0 0;padding:12px 14px;border:0;border-radius:var(--item);background:var(--bg);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .emalerta .pz{margin:12px 0}
+html[data-estilo=relevo] .pz .pz-r{display:flex;align-items:center;gap:12px;padding:0}
+html[data-estilo=relevo] .pz .pz-r>div{flex:1 1 auto;min-width:0}
+html[data-estilo=relevo] .pz .pz-r>:is(.idade,time){order:2;flex:none;margin:0}
+html[data-estilo=relevo] .pz .pz-r>.link{order:3}
+html[data-estilo=relevo] .pz :is(.nk,.lead){text-decoration:none}
+html[data-estilo=relevo] :is(.pz-n b,.ag b,.sp-n)>.nk::after{content:"";position:absolute;inset:0;border-radius:inherit}
+html[data-estilo=relevo] .pz :is(.lead,.link){position:relative;z-index:1}
+html[data-estilo=relevo] .pz .lead::after{content:"";position:absolute;inset:-14px -8px}
+html[data-estilo=relevo] .pz .link{flex:none;display:inline-grid;place-items:center;width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--bg);box-shadow:var(--h-cartao-s);color:var(--coral-t);text-decoration:none}
+html[data-estilo=relevo] .pz .ctx{font-size:13.5px;line-height:1.4}
+html[data-estilo=relevo] .pz .ctx .nw{font:inherit;font-weight:650}
+html[data-estilo=relevo] .idade.nova{background:var(--coral-c);color:var(--coral-ativo)}
+html[data-estilo=relevo] .pz .idade{border-radius:999px;padding:6px 10px}
+html[data-estilo=relevo] .emalerta{padding:16px 14px 6px}
+html[data-estilo=relevo] :is(.emalerta,.fim) .pulso{margin-left:5px}
+html[data-estilo=relevo] .emalerta h2 .nv{display:inline-flex;align-items:center;gap:10px}
+
+/* agenda e leads sem próximo passo: mesmas peças */
+html[data-estilo=relevo] .agenda{display:grid;gap:12px;margin:12px 0}
+html[data-estilo=relevo] .ag{position:relative;padding:11px 14px;border:0;border-radius:var(--item);background:var(--bg);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .ag .nk,html[data-estilo=relevo] .sp-n .nk{text-decoration:none}
+html[data-estilo=relevo] .ag .st{border-radius:999px;padding:4px 10px;box-shadow:var(--r-sunk-s)}
+html[data-estilo=relevo] .sp-row{position:relative;grid-template-columns:minmax(0,1fr);gap:2px;margin:12px 0;padding:11px 14px;border:0;border-radius:var(--item);background:var(--bg);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] :is(.sp-n,.sp-e){max-width:none;white-space:normal;overflow:visible}
+html[data-estilo=relevo] h4.dia{margin:18px 0 0}
+html[data-estilo=relevo] .nota-f{font-size:13px;line-height:1.45}
+
+/* assuntos que abrem (Mais, Sem próximo passo, Combinadas, Resumo): peça saltada; aberta, o conteúdo fica dentro dela */
+html[data-estilo=relevo] details.mais{margin:14px 0;padding:2px 14px;border:0;border-radius:var(--peca);background:var(--bg);box-shadow:var(--h-cartao)}
+html[data-estilo=relevo] .consultar{display:grid;gap:16px;margin-top:18px}
+html[data-estilo=relevo] .consultar details.mais{margin:0}
+html[data-estilo=relevo] details.mais>summary{min-height:64px}
+html[data-estilo=relevo] details.mais>summary b{color:var(--coral-t)}
+html[data-estilo=relevo] details.mais>.mais-c{padding-bottom:14px}
+html[data-estilo=relevo] :is(h5.rt,.ia-pr h5){margin:16px 0 10px;font-size:13px}
+html[data-estilo=relevo] .ia-pr-l{gap:12px 10px;margin-bottom:6px}
+html[data-estilo=relevo] .ia-pr-l button{flex:1 1 auto;min-height:44px;padding:0 14px;font-size:14px}
+html[data-estilo=relevo] :is(.consultar,.folha) .ia-pr-l button:hover{color:var(--coral-t)}
+
+/* cartões de tarefa: marcar, nome e botões alinhados à mesma margem; botões em grade cheia, sem vão sobrando */
+html[data-estilo=relevo] .task .row{gap:12px;padding:0}
+html[data-estilo=relevo] .folha .task{padding:14px;border-radius:var(--peca)}
+html[data-estilo=relevo] .task .ck{border-radius:14px}
+html[data-estilo=relevo] .task .ck.vazio{display:none}
+html[data-estilo=relevo] .task .row:has(.ck.vazio){grid-template-columns:minmax(0,1fr)}
+html[data-estilo=relevo] .task .nm :is(.prazo,.hora,.atr){margin-left:6px}
+html[data-estilo=relevo] .task :is(.nk,.lead){position:relative;text-decoration:none}
+html[data-estilo=relevo] .task .nk::after{content:"";position:absolute;inset:-12px 0 -3px}
+html[data-estilo=relevo] .task .lead::after{content:"";position:absolute;inset:-3px -8px -14px}
+html[data-estilo=relevo] .task .qa{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);width:100%;margin:12px 0 0;padding:7px}
+html[data-estilo=relevo] .task .qa>:is(button,a){min-height:44px;border-radius:999px;line-height:1.15;font-size:13.5px;text-overflow:clip}
+/* com três botões, o de copiar ocupa a primeira linha e os outros dois dividem a de baixo */
+html[data-estilo=relevo] .task .qa:has(>:nth-child(3):last-child){grid-template-columns:1fr 1fr}
+html[data-estilo=relevo] .task .qa:has(>:nth-child(3):last-child)>:first-child{grid-column:1/-1}
+html[data-estilo=relevo] .task .qa:has(>:nth-child(2):last-child){grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)}
+html[data-estilo=relevo] .task .qa>:only-child{grid-column:1/-1}
+html[data-estilo=relevo] .task>.body{padding:14px 0 2px}
+html[data-estilo=relevo] .task .acoes{gap:10px;margin-top:14px}
+html[data-estilo=relevo] .task .acoes>:is(.link,.copy){flex:1 1 auto;justify-content:center;min-height:44px;padding:0 14px;border-radius:999px;text-decoration:none;white-space:nowrap}
+html[data-estilo=relevo] .task .acoes>.copy{flex:1 1 40%}
+html[data-estilo=relevo] .foco-c{padding:16px;border-radius:28px}
+html[data-estilo=relevo] .foco-nav{display:grid!important;grid-template-columns:1fr 1.6fr;gap:8px;padding:7px!important;border-radius:999px;background:var(--bg);box-shadow:var(--h-leito)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-estilo=relevo] .foco-nav :is(.copy,.ghost){width:100%;min-height:48px;border-radius:999px}
+html[data-estilo=relevo] .obj{background:var(--bg);box-shadow:var(--h-leito);border-radius:20px;padding:14px;margin-top:16px}
+html[data-estilo=relevo] :is(.obj .obj-t,.obj .obj-t b){color:var(--coral-t)}
+html[data-estilo=relevo] .arv-ob{width:100%;min-height:48px;justify-content:center;border-radius:999px;box-shadow:var(--h-cartao-s)}
+
+/* "Antes de encerrar" e "Confirmar consulta": mesma base das outras; a cor fica no título e na faixa */
+html[data-estilo=relevo] .fim{padding:16px 14px 8px;border-radius:28px;background:var(--bg);box-shadow:inset 4px 0 0 var(--coral-d),var(--h-cartao)}
+html[data-estilo=relevo] .fim.vivo{box-shadow:inset 4px 0 0 var(--red),var(--h-cartao)}
+html[data-estilo=relevo] .fim.ok{box-shadow:inset 4px 0 0 var(--grn),var(--h-cartao)}
+html[data-estilo=relevo] .fim>p{color:var(--soft);opacity:1}
+html[data-estilo=relevo] .fim:not(.vivo):not(.ok) :is(h2,.pill){color:var(--coral-t)}
+html[data-estilo=relevo] .fim:not(.vivo):not(.ok) .pulso{background:var(--coral-d)}
+html[data-estilo=relevo] .fim .nv{display:inline-flex;align-items:center;gap:10px}
+html[data-estilo=relevo] .fim .pill{padding:7px 12px;background:var(--bg);box-shadow:var(--r-sunk-s)}
+
+/* Como conduzir: cada parte é uma peça; o botão Copiar fica sempre à direita */
+html[data-estilo=relevo] .cad{padding:16px;border-radius:var(--peca);background:var(--bg);box-shadow:var(--h-cartao)}
+html[data-estilo=relevo] .cad h2,html[data-estilo=relevo] .cad-r b{color:var(--coral-t)}
+html[data-estilo=relevo] .cad .if>li{display:flex;align-items:center;justify-content:space-between;gap:12px}
+html[data-estilo=relevo] .cad .if>li .mini{flex:none}
+html[data-estilo=relevo] .mini{min-height:44px;padding:0 16px}
+
+/* Avaliar: cada pedido é uma peça, com os dois botões lado a lado */
+html[data-estilo=relevo] .avaliar .av{margin:14px 0;padding:14px;border:0;border-radius:var(--item);background:var(--bg);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .avaliar .av .tp{color:var(--coral-t)!important}
+html[data-estilo=relevo] .avaliar .av .nk{text-decoration:none}
+html[data-estilo=relevo] .av .ajs>summary{display:flex;align-items:center;min-height:44px;color:var(--coral-t)}
+html[data-estilo=relevo] .av .ajs p{margin:8px 0 6px}
+html[data-estilo=relevo] .av>.acoes{display:grid!important;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+html[data-estilo=relevo] .av>.acoes .link{min-height:44px;border-radius:999px;background:var(--bg);box-shadow:var(--h-cartao-s);text-decoration:none}
+
+/* formulários das janelas (Adiar, Reagendar, Nota, Mudar, Transferir, Desfazer, Não concordo) */
+html[data-estilo=relevo] :is(.gv .adiar,.gv .mudarf,.task .adiar,.task .mudarf,.hero.feito,.adiar,.mudarf):is(.adiar,.mudarf){padding:0;background:none;box-shadow:none}
+html[data-estilo=relevo] :is(.adiar,.mudarf) label{color:var(--coral-t)}
+html[data-estilo=relevo] :is(.adiar label.sub-lb,.mudarf label.pedir){color:var(--ink)}
+html[data-estilo=relevo] .mudarf label.pedir{display:flex;align-items:center;gap:12px;min-height:44px}
+html[data-estilo=relevo] .mudarf label.pedir input{appearance:none;-webkit-appearance:none;flex:none;width:28px;height:28px;min-height:0;margin:0;border:0;border-radius:9px;background:var(--bg);box-shadow:var(--r-sunk-s)}
+html[data-estilo=relevo] .mudarf label.pedir input:checked{background:var(--coral-d) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233B1D12' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/22px no-repeat;box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .rapidos{display:flex;flex-wrap:wrap;gap:8px;padding:8px;border-radius:26px;background:var(--bg);box-shadow:var(--h-leito)}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .rapidos .mq{flex:1 1 auto;min-height:44px;padding:0 12px;border:0;border-radius:999px;background:var(--bg);box-shadow:var(--h-cartao-s);color:var(--ink);font-size:14px}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .rapidos .mq.on{background:var(--coral-face);color:var(--coral-ativo);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .rapidos .mq:disabled{opacity:1;box-shadow:none;color:var(--soft)}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .campo :is(input,textarea){width:100%;min-height:48px;margin:0;border:0;border-radius:16px;background:var(--bg);box-shadow:var(--r-sunk);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .campo :is(input:not([type=date]),textarea){padding:11px 50px 11px 14px}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .campo textarea{display:block;resize:none}
+html[data-estilo=relevo] .mic{width:44px;height:44px;right:4px}
+html[data-estilo=relevo] #iaq{resize:none}
+html[data-estilo=relevo] .gv .fh .link{min-height:44px;padding:0 2px;background:none;box-shadow:none;font-size:16px}
+html[data-estilo=relevo] .gv>.fh{max-width:none}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .acoes{display:grid!important;grid-template-columns:1.6fr 1fr;gap:12px;background:var(--bg)!important}
+html[data-estilo=relevo] .gv .acoes{position:sticky;bottom:-24px;z-index:3;max-width:none;margin:18px -20px 0;padding:14px 20px calc(24px + env(safe-area-inset-bottom,0px))!important;border-top:1px solid var(--line);border-radius:0!important}
+html[data-estilo=relevo] .naof .acoes{padding:0!important}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .acoes>:is(.copy,.link){width:100%;min-height:48px;margin:0;padding:0 12px;border-radius:999px;justify-content:center;text-align:center;text-decoration:none;white-space:normal}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .acoes>.link{background:var(--bg);box-shadow:var(--h-cartao-s)}
+/* o botão principal que ainda espera o motivo: coral apagado, com o texto legível */
+html[data-estilo=relevo] :is(.adiar,.mudarf) .acoes>.copy{background:var(--coral-face)!important;color:var(--coral-ativo)!important;box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .acoes>.copy:not(:disabled){background:linear-gradient(100deg,#F0AE94,#E9977A)!important;color:var(--salmao-txt)!important}
+html[data-estilo=relevo] :is(.adiar,.mudarf) .acoes>.copy:disabled{opacity:1;background:var(--bg)!important;color:var(--soft)!important;box-shadow:var(--h-leito)!important}
+
+/* ficha: cabeçalho, responsável e respostas na mesma margem */
+html[data-estilo=relevo] #hh .tipo-ic{margin:0 0 0 8px;font-size:18px;vertical-align:-2px}
+html[data-estilo=relevo] .hist-esp{align-items:flex-start}
+html[data-estilo=relevo] .hist-esp i{margin-top:6px}
+html[data-estilo=relevo] .hist-sub .lead{margin:0 2px 0 0}
+html[data-estilo=relevo] :is(.hist-com,.arv-ac){border-radius:var(--peca)}
+html[data-estilo=relevo] .arv-ac{padding:12px 16px 12px 12px;box-shadow:var(--h-cartao)}
+html[data-estilo=relevo] .arv-ac small{text-wrap:balance}
+html[data-estilo=relevo] .gch{padding:16px;border-radius:var(--peca)}
+html[data-estilo=relevo] :is(.gch,.gch .qual) h3{font-size:14px;margin-bottom:10px}
+/* respostas da IA: a largura de cada uma segue o tamanho do nome, em até duas linhas; a estrela fica no canto, fora do texto */
+html[data-estilo=relevo] .gch .ganchos{display:flex;flex-wrap:nowrap;gap:4px;padding:6px;border-radius:22px}
+html[data-estilo=relevo] .gch .ganchos button{flex:1 1 auto;min-width:0;min-height:52px;padding:8px 9px;border-radius:16px;font-size:12.5px;letter-spacing:-.01em;overflow-wrap:break-word;text-wrap:balance}
+html[data-estilo=relevo] .gch .ganchos button[aria-checked=true]{background:var(--coral-face);color:var(--coral-ativo);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .gch .ganchos .gch-star{top:3px;right:6px;font-size:8px;line-height:1;color:inherit}
+html[data-estilo=relevo] .gch .gch-sec{margin-top:16px}
+html[data-estilo=relevo] .gch .gch-sec:not(:has(*)){display:none}
+html[data-estilo=relevo] .gch .gch-sec .link{padding:0 2px;color:var(--coral-t);text-decoration:none}
+html[data-estilo=relevo] .gch .gch-falado:not(.segurando){color:var(--coral-t)}
+html[data-estilo=relevo] .gch .qual{margin-top:18px}
+html[data-estilo=relevo] .gch .modelo-n{padding:0!important;border-radius:0!important;box-shadow:none!important}
+html[data-estilo=relevo] .gch .qual-l{gap:12px;padding:14px 16px;border-radius:20px;background:var(--bg);box-shadow:var(--h-leito)}
+html[data-estilo=relevo] .hist-a{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;margin:14px 0 18px}
+html[data-estilo=relevo] .hist-a>:is(.copy,.link){width:100%;min-height:48px;padding:0 10px;justify-content:center;align-self:stretch;text-align:center}
+html[data-estilo=relevo] .hist-a:not(:has(>:not([hidden]))){margin:0 0 14px}
+html[data-estilo=relevo] .hist-a>[hidden]{display:none!important}
+html[data-estilo=relevo] .hist-a [data-a=hist-ia]{background:var(--bg);box-shadow:var(--h-cartao-s);border-radius:999px;color:var(--coral-t);text-decoration:none}
+
+/* Caminho até a consulta: toda opção é a mesma peça, também dentro do assunto aberto e em "O que pode vir agora" */
+html[data-estilo=relevo] .arv-as{padding:12px;gap:12px;border-radius:28px}
+html[data-estilo=relevo] .arv-as .arv-as-i{overflow:visible;border-radius:var(--item);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .arv-as .arv-as-i.on{padding:0 10px 10px;border-radius:22px;box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .arv-as-i.on .arv-as-b{padding-inline:4px 6px}
+html[data-estilo=relevo] .arv-l{display:grid;gap:12px;overflow:visible;border:0;border-radius:0;background:none;box-shadow:none}
+html[data-estilo=relevo] .arv-l li+li{border:0}
+html[data-estilo=relevo] .arv-l button,html[data-estilo=relevo] .arv-l button:last-child{min-height:54px;border-radius:var(--item);background:var(--bg);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .arv-as>li>.arv-l button{min-height:64px;padding:11px 16px 11px 14px}
+html[data-estilo=relevo] .arv-as>li>.arv-l b{font-size:16px}
+html[data-estilo=relevo] .arv-l button:active{background:var(--bg);box-shadow:var(--r-sunk-s)}
+html[data-estilo=relevo] .arv-as-i.on .arv-l{border:0;padding:10px;border-radius:20px;box-shadow:var(--h-leito)}
+html[data-estilo=relevo] .arv-as-i.on .arv-as-b b{color:var(--coral-t)}
+html[data-estilo=relevo] .arv-d.agora{padding:16px;border-radius:var(--peca);background:var(--bg);box-shadow:var(--h-cartao)}
+html[data-estilo=relevo] .agora .arv-k{color:var(--coral-t)}
+html[data-estilo=relevo] .arv-p{border-radius:var(--item);background:var(--bg);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .arv-d{margin-bottom:14px}
+html[data-estilo=relevo] .arv-d+.arv-d::before{top:-14px;border-color:var(--coral-d)}
+html[data-estilo=relevo] .arv-m .acoes>.copy{flex:1 1 auto;width:100%;justify-content:center}
+html[data-estilo=relevo] .arv-q{box-shadow:var(--r-sunk-s)}
+html[data-estilo=relevo] .arv-q.lil b{color:var(--coral-t)}
+html[data-estilo=relevo] .arv-cp:not(.ok){background:var(--coral-c);color:var(--coral-ativo)}
+html[data-estilo=relevo] .arv-cp.ok{text-decoration-color:var(--coral-d)}
+html[data-estilo=relevo] .arv-topo{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-estilo=relevo] #arv .link.lil{color:var(--coral-t);text-decoration:none}
+
+/* Pergunte à IA */
+html[data-estilo=relevo] #iaex{display:grid;gap:14px;margin-top:14px}
+html[data-estilo=relevo] #iaex>*{margin:0}
+html[data-estilo=relevo] #iaex .ia-pr{padding:0 16px;border-radius:var(--peca);box-shadow:var(--h-cartao)}
+html[data-estilo=relevo] #iaex .ia-pr summary{min-height:56px;font-size:16px}
+html[data-estilo=relevo] #iaex .ia-pr[open]{padding-bottom:14px}
+html[data-estilo=relevo] .ia-go{margin-top:18px}
+html[data-estilo=relevo] .ia-ctx{margin:8px 0 14px;padding:6px 14px;border-radius:var(--item);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .ia-ctx .link{min-width:44px;min-height:44px;color:var(--coral-t);text-decoration:none}
+html[data-estilo=relevo] .ia-r .arv-ob{margin:14px 0}
+html[data-estilo=relevo] .ia-r .ganchos button{min-height:44px}
+html[data-estilo=relevo] .ia-av .link{color:var(--coral-t)}
+
+/* Ajustes: o botão de lembretes ocupa a peça, como os seletores */
+html[data-estilo=relevo] .folha div.grupo.grupo.grupo>.copy{display:flex;width:100%;justify-content:center}
+
+/* Mapa de valores e sugestões copiadas (só o Carlos): botões da mesma largura; no celular, o nome em cima e os números em colunas iguais */
+html[data-estilo=relevo] .leg-c:has(>.mapa-btn:only-child){margin:12px 0}
+html[data-estilo=relevo] .leg-c>.mapa-btn:only-child{width:100%;justify-content:center;text-align:center;font-size:14px;font-weight:600;color:var(--coral-t);text-wrap:balance}
+html[data-estilo=relevo] .mapa-h{margin:18px 0 8px;font-size:15px;color:var(--coral-t)}
+html[data-estilo=relevo] .mapa-v .mapa-btn{min-height:44px;font-size:14px;font-weight:600;color:var(--coral-t)}
+html[data-estilo=relevo] .mapa-v .leg-c:has(>.mapa-btn+span){display:flex;align-items:center;gap:14px;margin-top:14px}
+html[data-estilo=relevo] .leg-c+.leg-tipo,html[data-estilo=relevo] .mapa-v+.leg-tipo{margin-top:16px}
+html[data-estilo=relevo] .mapa-v{border-radius:var(--peca)}
+html[data-estilo=relevo] .mapa-v .leg-c{font-size:13px;color:var(--soft)}
+@media (max-width:600px){
+  html[data-estilo=relevo] .mapa-tab-w{padding:8px 14px}
+  html[data-estilo=relevo] .mapa-t:not(.copias-t),html[data-estilo=relevo] .mapa-t:not(.copias-t) :is(thead,tbody){display:block;width:100%;min-width:0}
+  html[data-estilo=relevo] .mapa-t:not(.copias-t) tr{display:grid;grid-template-columns:34px 54px minmax(0,1fr) minmax(0,1.1fr);gap:3px 6px;padding:10px 0;border-bottom:1px solid var(--line)}
+  html[data-estilo=relevo] .mapa-t:not(.copias-t) tbody tr:last-child{border-bottom:0}
+  html[data-estilo=relevo] .mapa-t:not(.copias-t) :is(th,td){padding:0;border:0;min-width:0;max-width:none;font-size:12px}
+  html[data-estilo=relevo] .mapa-t:not(.copias-t) th[scope=row]{grid-column:1/-1;font-size:13.5px}
+  html[data-estilo=relevo] .mapa-t:not(.copias-t) thead th:first-child{display:none}
+  html[data-estilo=relevo] .mapa-t:not(.copias-t) :is(td,thead th):nth-child(2){text-align:left}
+  html[data-estilo=relevo] .mapa-t.copias-t td{padding:5px 0;font-size:13px}
+  html[data-estilo=relevo] .mapa-t.copias-t th[scope=row]{padding:0 0 6px!important;font-size:13.5px}
+}
+
+/* aviso flutuante, desfazer e faixa do topo */
+html[data-estilo=relevo] .pacb-in{padding:9px 8px 9px 12px;border-radius:var(--peca);background:var(--bg);box-shadow:var(--h-cartao)}
+html[data-estilo=relevo] .pacb-t{-webkit-line-clamp:unset}
+html[data-estilo=relevo] .pacb-f{background:var(--coral-c)}
+html[data-estilo=relevo] .pacb-x{min-height:44px;color:var(--coral-t);font-weight:600}
+html[data-estilo=relevo] .avv-k{min-height:44px}
+html[data-estilo=relevo] .toast{border-radius:999px;padding:4px 20px;min-height:48px}
+html[data-estilo=relevo] .toast #tdes{min-height:44px}
+html[data-estilo=relevo] details.espera{margin:14px 0;padding:4px 14px 10px;border:0;border-radius:var(--peca);background:var(--bg);box-shadow:var(--h-cartao)}
+html[data-estilo=relevo] .gch .gch-falado:only-child{width:100%;justify-content:center}
+html[data-estilo=relevo] .quad .q ul{margin-top:8px}
+html[data-estilo=relevo] .folha div.grupo.grupo .seg.seg.seg button[aria-checked=true]{background:var(--coral-face);color:var(--coral-ativo);box-shadow:var(--h-cartao-s)}
+html[data-estilo=relevo] .folha div.grupo.grupo.grupo.grupo>h3{color:var(--coral-t)}
+
+/* cores de aviso no fundo do Relevo: mesma família, um tom mais fundo no claro e mais claro no escuro, para ler em letra pequena */
+html[data-estilo=relevo]{--red:light-dark(#A5151D,#ff8487);--amb:light-dark(#6B4300,#ffb340);--grn:light-dark(#0B5A2B,#3ddc84);--lil:light-dark(#5140B8,#b3a5ff);--onred:light-dark(#fff,#2E0A0B)}
+html[data-estilo=relevo] .task .qa.qa>.q-feito.q-feito{background:linear-gradient(100deg,#F0AE94,#E9977A);color:var(--salmao-txt);box-shadow:var(--h-cartao-s)}
+
+/* áreas de toque dos nomes e códigos */
+html[data-estilo=relevo] .task .nk::after{inset:-18px 0 -5px}
+html[data-estilo=relevo] .task .lead::after{inset:-3px -8px -24px}
+html[data-estilo=relevo] :is(.hist-sub .lead,.av .nk){position:relative}
+html[data-estilo=relevo] :is(.hist-sub .lead,.av .nk)::after{content:"";position:absolute;inset:-13px -7px}
+html[data-estilo=relevo] #arv .link{min-height:44px}
+/* as bolinhas seguem vivas: só a letra pequena precisa do tom mais fundo */
+html[data-estilo=relevo] :is(.q li .d.a,.dot.d-amb){background:light-dark(#C98200,#ffb547)}
+/* telas estreitas: o nome quebra em duas linhas, nunca é cortado */
+html[data-estilo=relevo] .quad>.q[data-q=esp] li .n{white-space:normal;overflow:visible;text-overflow:clip}
+html[data-estilo=relevo] .fim .pill{white-space:nowrap;flex:none;font-size:12.5px}
+html[data-estilo=relevo] .arv-topo .fh .link{position:relative;z-index:1}
+@media (max-width:385px){html[data-estilo=relevo] .avv-nm{font-size:14px;letter-spacing:-.02em}}
+/* a bolinha fica na margem e o selo, quando desce, alinha com o nome */
+html[data-estilo=relevo] .task .nm{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px;padding-left:14px}
+html[data-estilo=relevo] .task .nm>.dot{position:absolute;left:0;top:.5em;margin:0}
+html[data-estilo=relevo] .task .nm :is(.prazo,.hora,.atr){margin-left:0}
+html[data-estilo=relevo] .pz-n .tag{margin-left:0}
+html[data-estilo=relevo] .pz-n:has(>.tag){display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px}
+html[data-estilo=relevo] .emalerta .pz-n b:has(>.nk){display:inline-flex;align-items:baseline;min-width:0}
+html[data-estilo=relevo] .mapa-t thead th:first-child{text-align:left}
+@media (max-width:385px){
+  html[data-estilo=relevo] .abas button{white-space:nowrap;padding-inline:4px;gap:5px}
+  html[data-estilo=relevo] .abas button .nb{margin-left:0;flex:none}
+  html[data-estilo=relevo] .gch{padding:16px 12px}
+  html[data-estilo=relevo] .gch .ganchos{padding:5px;gap:2px}
+  html[data-estilo=relevo] .gch .ganchos button{padding:8px 6px;font-size:12px}
+}
+html[data-estilo=relevo] .emalerta .pz-n b>.tipo-ic{position:relative;top:2px}
+html[data-estilo=relevo] .nk:hover{color:var(--coral-t)}
+/* letra grande nos Ajustes: a caixa fica estreita para o texto; o horário desce para baixo do nome e nada sai da peça */
+html[data-estilo=relevo] :is(.quad,#panorama,.mapa-v){container-type:inline-size}
+@container (max-width:330px){
+  html[data-estilo=relevo] .quad .q{padding-inline:9px}
+  html[data-estilo=relevo] .quad .qh{gap:4px}
+  html[data-estilo=relevo] .quad .ql{font-size:11.5px;letter-spacing:-.02em;overflow:visible;overflow-wrap:normal}
+  html[data-estilo=relevo] .quad .q:not([data-q=esp]) li>button{flex-wrap:wrap;gap:2px 6px}
+  html[data-estilo=relevo] .quad .q:not([data-q=esp]) li .n{flex:1 1 calc(100% - 14px);overflow-wrap:break-word}
+  html[data-estilo=relevo] .quad .q li .h{max-width:none;margin-left:12px;font-size:10.5px}
+  html[data-estilo=relevo] .quad .q[data-q=esp] li .h{margin-left:0;letter-spacing:-.03em}
+  html[data-estilo=relevo] .quad .q[data-q=esp] li>button{column-gap:4px}
+  html[data-estilo=relevo] .quad .q[data-q=esp] li .h{grid-row:3;grid-column:2/4;justify-self:start}
+  html[data-estilo=relevo] .quad .qh .pulsa{display:none}
+}
+@container (max-width:285px){
+  html[data-estilo=relevo] .seg.pv{gap:2px;padding:5px}
+  html[data-estilo=relevo] .seg.pv button{font-size:11.5px;letter-spacing:-.02em;padding:0}
+  html[data-estilo=relevo] .mapa-t.mapa-t:not(.copias-t) :is(td,thead th){font-size:10px;letter-spacing:-.03em}
+  html[data-estilo=relevo] .mapa-t.mapa-t:not(.copias-t) tr{grid-template-columns:22px 40px minmax(0,1fr) minmax(0,1.15fr);gap:3px 4px}
+}
+html[data-estilo=relevo] .rs-n{text-align:left}

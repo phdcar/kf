@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 141;
+const VERSAO = 161;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -156,6 +156,10 @@ const PARTICULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
 // cartão de paciente do plano: marcado com pac, ligado a um lead ou no formato "Nome S."
 const NOME_INICIAL = /^[\p{L}'’-]+( [\p{L}'’-]+)* \p{L}\.$/u;
 const ehNome = d => !!(d && d.n && (d.pac || d.lead || NOME_INICIAL.test(String(d.n).trim())));
+// nome curto para o aviso do topo: primeiro e último nome (28/12)
+const nomeCurto = n => { const p = nomeBonito(n).split(' ').filter(Boolean); return p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : p.join(' '); };
+// nas caixas pequenas de Hoje o nome de pessoa também fica curto, para caber na linha com a hora; tarefa sem paciente fica inteira
+const nomeCaixa = (n, gente = true) => gente && n && !/ e |\(/.test(n) ? nomeCurto(n) : n;
 function nomeBonito(n) {
   const s = String(n || '').trim().replace(/\s+/g, ' ');
   if (!s) return s;
@@ -484,6 +488,7 @@ function abrirHist(lead, n, auto, esp) {
   renderHistT(); renderAcesso();
   $('veu').hidden = false; $('hist').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('hist').classList.add('on'); });
+  gotaJanela($('hist'));
   abrirGanchos(n, auto, esp, lead);
   const eu = ++histCtl;
   rpc('tarefas_historico', { p_chave: chave, p_lead: lead || null, p_nome: n || null })
@@ -1410,7 +1415,7 @@ function linhaT(t, k) {
   const feita = t.estado === 'feita', adiada = t.estado === 'adiada';
   const h = feita ? `✓ ${hora(t.raw.marcado_em)}` : adiada ? 'adiada' : t.atraso ? quando(t.atraso) : t.obrig ? 'ao fechar' : t.h || (t.nivel === 'agora' ? 'agora' : t.nivel === 'semana' ? 'semana' : 'hoje');
   const c = feita ? 'g' : adiada ? 'a' : t.atraso || t.obrig || t.nivel === 'agora' ? 'r' : t.nivel === 'semana' ? 'g' : 'a';
-  return { n: t.n, h, c, hc: feita ? 'g' : t.atraso ? 'r' : '', at: `data-qa="${k}" data-qid="${t.id}"`, cls: feita ? 'feito' : '' };
+  return { n: nomeCaixa(t.n, ehNome(t)), h, c, hc: feita ? 'g' : t.atraso ? 'r' : '', at: `data-qa="${k}" data-qid="${t.id}"`, cls: feita ? 'feito' : '' };
 }
 // ícones de tipo e nível (22/12) antes do nome: 🏠 da casa, 📣 tráfego, 🌿 bio; ⭐ VIP, 👑 Queen
 // ícone de tipo e nível (22/12): SVG no traço da página, com nome para leitor de tela e no título
@@ -1429,6 +1434,46 @@ function pedirMapa(forcar) {
   funcao({ acao: 'mapa_valores' }).then(m => { mapaV = m && !m.erro ? m : { erro: true, msg: m?.erro || '' }; render(); })
     .catch(() => { mapaV = { erro: true, msg: '' }; render(); });
 }
+// ---------- resultado das sugestões copiadas (28/12, só você vê): agregados do servidor, grupo pequeno não mostra taxa ----------
+// Trecho sem tipos de propósito: tests/copias-painel.test.js lê este bloco.
+// BEGIN copias-painel (28/12)
+let copiasV = null, copiasAberto = false, copiasEm = 0;
+function pedirCopias(forcar) {
+  if (copiasV && copiasV.carregando) return;
+  if (!forcar && copiasV && !copiasV.erro && Date.now() - copiasEm < 600e3) return;
+  copiasEm = Date.now(); copiasV = { carregando: true }; render();
+  funcao({ acao: 'copias_resumo' }).then(m => { copiasV = m && !m.erro ? m : { erro: true }; render(); })
+    .catch(() => { copiasV = { erro: true }; render(); });
+}
+const COPIAS_TELA = { gancho: 'Gancho da ficha', ficha: 'Resposta da ficha', proxima: 'Próxima', confirmar: 'Confirmar consulta', pergunta: 'Pergunte à IA', caminho: 'Caminho até a consulta', tarefa: 'Tarefa', lista: 'Lista', copia: 'Outra cópia' };
+const COPIAS_SIT = { espera_janela_aberta: 'Espera, janela aberta', espera_janela_fechada: 'Espera, janela fechada', espera: 'Espera', ficha: 'Ficha', proxima: 'Próxima', confirmar: 'Confirmar', tarefa: 'Tarefa', lista: 'Lista', pergunta: 'Pergunta', caminho: 'Caminho' };
+const COPIAS_ORIGEM = { casa: 'da casa', trafego: 'tráfego pago', bio: 'bio', '': 'origem sem dado' };
+function copiasHtml() {
+  if (!copiasAberto) return '<p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-abrir">Resultado das sugestões copiadas (só você vê)</button></p>';
+  return '<h3 class="mapa-h">Resultado das sugestões copiadas</h3>' + copiasCorpo();
+}
+function copiasCorpo() {
+  if (!copiasV || copiasV.carregando) return '<div class="mapa-v" role="status"><p class="leg-c">Lendo as sugestões copiadas…</p></div>';
+  if (copiasV.erro) return '<div class="mapa-v" role="alert"><p class="leg-c">Não consegui ler agora.</p><p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-atualizar">Tentar de novo</button></p></div>';
+  const grupos = copiasV.grupos || [], minimo = copiasV.minimo || 30;
+  if (!grupos.length) return '<div class="mapa-v"><p class="leg-c">Ainda estamos começando: nenhuma sugestão copiada foi cruzada. Os resultados aparecem sete dias depois de cada cópia.</p></div>';
+  const pct = v => (v === null || v === undefined) ? 'sem dado' : v + '%';
+  const linhas = grupos.map(g => {
+    const tela = COPIAS_TELA[g.tela] || esc(g.tela), sit = COPIAS_SIT[g.situacao] || esc(g.situacao);
+    const rot = [tela, sit && sit !== tela ? sit : '', COPIAS_ORIGEM[g.origem] || esc(g.origem || 'origem sem dado')].filter(Boolean).join(' · ');
+    const orienta = g.orienta === 'sim' ? 'sim' : 'ainda não';
+    return g.visivel
+      ? `<tr><th scope="row">${rot}</th><td data-l="Copiadas">${g.n}</td><td data-l="Enviadas">${g.enviadas}</td><td data-l="Respondeu">${pct(g.resposta)}</td><td data-l="Agendou">${pct(g.agendamento)}</td><td data-l="Pagou">sem dado</td><td data-l="Pode orientar a IA">${orienta}</td></tr>`
+      : `<tr><th scope="row">${rot}<br><small>poucos casos (mínimo ${minimo})</small></th><td data-l="Copiadas">${g.n}</td><td data-l="Enviadas">${g.enviadas}</td><td data-l="Respondeu">—</td><td data-l="Agendou">—</td><td data-l="Pagou">—</td><td data-l="Pode orientar a IA">—</td></tr>`;
+  }).join('');
+  const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Copiadas</th><th scope="col">Enviadas</th><th scope="col">Respondeu</th><th scope="col">Agendou</th><th scope="col">Pagou</th><th scope="col">Pode orientar a IA</th></tr></thead>';
+  return `<div class="mapa-v">
+    <p class="leg-c"><span>Taxas só com ${minimo} ou mais sugestões enviadas no grupo. Pagamento: sem dado nesta etapa.</span></p>
+    <div class="mapa-tab-w"><table class="mapa-t copias-t">${cab}<tbody>${linhas}</tbody></table></div>
+    <p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-atualizar">Atualizar</button></p>
+  </div>`;
+}
+// END copias-painel
 function mapaHtml() {
   if (!mapaAberto) return '<p class="leg-c"><button type="button" class="mapa-btn" data-a="mapa-abrir">Mapa de valores (só você vê)</button></p>';
   if (!mapaV || mapaV.carregando) return '<div class="mapa-v" role="status"><p class="leg-c">Montando o mapa com o Faccia. Na primeira vez pode levar alguns minutos; depois fica guardado por 24 h.</p></div>';
@@ -1464,9 +1509,9 @@ function legendaTipo(dono) {
 function linhaEsp(x, comDono) {
   const m = minDesde(x);
   const jn = x.situacao?.janela;  // o que explica a ordem: quem tem janela aberta mostra quanto resta; o resto, que usa modelo
-  return { n: x.nome, ico: iconesTipo(x.tp), h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'Modelo Meta') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
+  return { n: nomeCaixa(x.nome), ico: iconesTipo(x.tp), h: jn ? (jn.aberta ? `resta ${fmtRestam(jn.restaMin)}` : 'Modelo Meta') : idadeEsp({ ...x, minutos: m, horas: Math.floor(m / 60) }), c: corIdade(m), hc: m >= 120 ? 'r' : m >= AVISO_MIN ? 'a' : '', at: `data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}"`, cls: x.novo ? 'forte' : '' };
 }
-const linhaPendQ = t => ({ n: t.lead?.nome || t.texto, ico: iconesTipo(t.tp), h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
+const linhaPendQ = t => ({ n: t.lead?.nome ? nomeCaixa(t.lead.nome) : t.texto, ico: iconesTipo(t.tp), h: t.atraso > 0 ? `${t.atraso} dia${t.atraso > 1 ? 's' : ''}` : t.prazo ? hora(t.prazo) : t.dia ? `${diaSemana(t.dia)} ${dataCurta(t.dia)}` : 'Kommo', c: t.atraso > 0 ? 'r' : 'l', at: `data-qa="${t.atraso < 0 ? 'vem' : 'hoje'}"` });
 // procura a paciente que espera, para a ficha saber desde quando e em que etapa ela está
 const acharEsp = k => (F?.sinais ? [...(F.sinais.aguardando || []), ...(F.sinais.semRetorno || [])] : []).find(x => chaveEsp(x) === k) || null;
 
@@ -1511,11 +1556,11 @@ function quadrosEquipe(p) {
       vazio: F ? 'Nada fora do lugar' : 'Lendo o Kommo e o Faccia…',
       html: () => (blocoAlertas(p) || '') + blocoSemPasso(p) || vazioQ('Nada fora do lugar agora. Eu sigo de olho no Kommo e no Faccia.') },
     { k: 'agenda', l: CONFIRMA.includes(p.id) && cf.length ? 'Confirmar' : 'Agenda', t: 'Agenda de hoje', n: cf.length || (F?.agenda ? ag.length : '…'), st: cf.length ? 'red' : 'azul',
-      rows: [...cf.map(a => ({ n: a.p, h: quandoAg(a).replace(' às ', ' '), c: 'r', hc: 'r', at: 'data-qa="agenda"' })), ...ag.filter(a => !cf.includes(a)).map(a => ({ n: a.p || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="agenda"', cls: a.st === 'atendida' ? 'feito' : '' }))],
+      rows: [...cf.map(a => ({ n: nomeCaixa(a.p), h: quandoAg(a).replace(' às ', ' '), c: 'r', hc: 'r', at: 'data-qa="agenda"' })), ...ag.filter(a => !cf.includes(a)).map(a => ({ n: nomeCaixa(a.p) || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="agenda"', cls: a.st === 'atendida' ? 'feito' : '' }))],
       vazio: F?.agenda ? 'Nada marcado hoje' : F?.agendaErro ? 'Faccia fora do ar' : 'Lendo o Faccia…',
       html: () => blocoConfirmar(p) + `<section id="agenda-viva"><h2>Agenda de hoje<span class="cont">ao vivo do Faccia</span></h2>${agendaHoje()}</section>` },
     { k: 'vem', l: 'Vem por aí', t: 'Vem por aí', n: vt.length + sem.length + fut.length, st: 'azul',
-      rows: [...vt.map(x => ({ n: x.n || '—', h: `volta ${diaSemana(x.volta)}`, c: 'l', at: 'data-qa="vem"' })), ...sem.map(t => linhaT(t, 'vem')), ...fut.map(linhaPendQ)],
+      rows: [...vt.map(x => ({ n: nomeCaixa(x.n, !!x.lead) || '—', h: `volta ${diaSemana(x.volta)}`, c: 'l', at: 'data-qa="vem"' })), ...sem.map(t => linhaT(t, 'vem')), ...fut.map(linhaPendQ)],
       vazio: 'Nada combinado para os próximos dias',
       html: () => blocoVoltam(vt, comDono) + secao(p, gSem, ts) + blocoKommo(fut, 'No Kommo, próximos 7 dias', 'Tarefas com prazo marcado no Kommo.', comDono) + (agFut.length ? `<section><h2>Agenda dos próximos dias<span class="cont">Faccia</span></h2>${[...new Set(agFut.map(a => a.dia))].slice(0, 5).map(d => `<h4 class="dia">${diaSemana(d)}, ${dataCurta(d)}</h4><div class="agenda">${agFut.filter(a => a.dia === d).map(linhaAg).join('')}</div>`).join('')}</section>` : '') || vazioQ('Nada combinado para os próximos dias.') },
     ...(LEADS.includes(p.id) && CAD ? [quadroCad()] : [])
@@ -1545,7 +1590,7 @@ function quadrosCarlos(p) {
   const ag = F?.agenda ? F.agenda.itens.filter(a => a.dia === F.agenda.hoje) : [];
   return [
     { k: 'aval', l: 'Avaliar', t: 'Para você avaliar', n: av.length, st: av.length ? 'amb' : 'ok',
-      rows: av.map(a => ({ n: a.n || TIPO_FILA(a), h: a.quem || '', c: 'l', at: 'data-qa="aval"', cls: 'forte' })), vazio: 'Nada esperando você',
+      rows: av.map(a => ({ n: nomeCaixa(a.n, !!a.lead) || TIPO_FILA(a), h: a.quem || '', c: 'l', at: 'data-qa="aval"', cls: 'forte' })), vazio: 'Nada esperando você',
       html: () => filaCarlos() },
     { k: 'radar', l: 'Radar', t: 'Radar', n: al.length + (sp.length ? 1 : 0), st: alRed ? 'red' : al.length || sp.length ? 'amb' : 'ok',
       rows: [...al.map(a => ({ n: a.n, h: '', c: { red: 'r', amb: 'a', lil: 'l', grn: 'g' }[a.c || 'red'] || 'a', at: 'data-qa="radar"', cls: 'long' })), ...(sp.length ? [{ n: pl(sp.length, 'lead sem próximo passo', 'leads sem próximo passo'), h: 'Kommo', c: 'a', at: 'data-qa="radar"' }] : [])],
@@ -1562,7 +1607,7 @@ function quadrosCarlos(p) {
       rows: [...ts.filter(aberta), ...ts.filter(t => !aberta(t))].map(t => linhaT(t, 'meu')), vazio: 'Nada para você hoje',
       html: () => resumoTopo(p) + `<p class="sub meu">${esc(p.plano?.sub || '')}</p>` + listaDoDia(p) },
     { k: 'clinica', l: 'Na clínica', t: 'Na clínica hoje', n: F?.agenda ? ag.length : '…', st: 'azul',
-      rows: ag.map(a => ({ n: a.p || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="clinica"', cls: a.st === 'atendida' ? 'feito' : '' })),
+      rows: ag.map(a => ({ n: nomeCaixa(a.p) || '—', h: a.h, c: a.st === 'atendida' ? 'g' : a.st === 'faltou' ? 'r' : a.st === 'confirmada' ? 'l' : '', at: 'data-qa="clinica"', cls: a.st === 'atendida' ? 'feito' : '' })),
       vazio: F?.agenda ? 'Nada marcado hoje' : 'Lendo o Faccia…',
       html: () => `<section><h2>Agenda de hoje<span class="cont">Faccia, só leitura</span></h2>${agendaHoje()}</section><section><h2>Feito hoje pela equipe</h2>${feitoHoje()}</section>` }
   ];
@@ -1691,7 +1736,7 @@ function desenharQuadro() {
   $('qdh').innerHTML = `${esc(q.t)}${q.vivo && F?.sinais?.em && hora(F.sinais.em) ? ` <span class="qd-em">Kommo às ${hora(F.sinais.em)}</span>` : ''}`;
   $('qdc').dataset.k = q.k;
   $('qdc').innerHTML = q.html();
-  if (el.hidden) { el.hidden = false; $('veu').hidden = false; el.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); el.classList.add('on'); }); }
+  if (el.hidden) { el.hidden = false; $('veu').hidden = false; el.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); el.classList.add('on'); }); gotaJanela(el); }
   else { el.scrollTop = y; el.classList.add('on'); $('veu').classList.add('on'); }
 }
 function abrirQuadro(k, alvo) {
@@ -1761,7 +1806,7 @@ function telaCarlos(p) {
   const nav = (D.avaliar || []).length;
   let h = `<div class="topo"><h1>Equipe hoje</h1>${IA_MINI}</div>`;
   h += abasHTML(vistaC, [['hoje', `Hoje${nav ? ` <span class="nb">${nav}</span>` : ''}`], ['panorama', 'Panorama']], 'vista-c');
-  if (vistaC === 'panorama') return h + mapaHtml() + panorama(p);
+  if (vistaC === 'panorama') return h + mapaHtml() + copiasHtml() + panorama(p);
   const txt = `<p class="rtopo">${al.length ? `${al.length} ${al.length > 1 ? 'coisas atrasadas' : 'coisa atrasada'} na equipe.` : (kv || nav ? '' : 'A equipe está em dia.')}${nav ? ` <button type="button" class="rs-n" data-qa="aval">${nav} ${nav > 1 ? 'itens' : 'item'} para você avaliar</button>.` : ''}${kv ? ` <button type="button" class="rs-n r" data-qa="radar">${kv} pendência${kv > 1 ? 's' : ''} parada${kv > 1 ? 's' : ''} no Kommo</button>.` : ''}</p>`;
   h += pulso(p, txt);
   h += `<article class="hero ${al.length || kv ? 'urg' : 'feito'}"><span class="hero-k">${al.length || kv ? 'Em alerta' : 'Em dia'}</span><h3>${primeiro ? `${esc(primeiro[0].n)}, da ${esc(primeiro[1].nome)}` : kv ? 'Pendências paradas no Kommo' : 'Nada atrasado'}</h3><p class="hero-x">${primeiro ? esc(primeiro[0].x) + ' · ' + quando(primeiro[0].atraso) : kv ? 'Veja quem está esperando no Panorama.' : 'Quando algo atrasar, aparece aqui.'}</p><div class="hero-a">${primeiro ? `<a class="copy" href="#${primeiro[1].id}">Ver a lista da ${esc(primeiro[1].nome)}</a>` : kv ? `<button class="copy" data-vista-c="panorama">Ver no Panorama</button>` : ''}</div></article>`;
@@ -1833,7 +1878,7 @@ function desenharAviso() {
   const mais = a.n > 1 ? ` <i class="avv-n" aria-label="e mais ${a.n - 1} esperando">+${a.n - 1}</i>` : '';
   const kommo = a.x.id ? `<a class="avv-k" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(a.x.id)}" target="_blank" rel="noopener">Responder</a>` : '';
   el.className = `avv${atras ? ' atras' : ''}`;
-  el.innerHTML = `<button type="button" class="avv-c" data-a="aviso-ver" aria-label="${esc(a.x.nome)} escreveu ${a.m < 1 ? 'agora' : `há ${a.m} min`}. Ver quem espera resposta"><span class="avv-r" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="avv-t"/><circle cx="18" cy="18" r="15" class="avv-p" stroke-dasharray="${(fr * C).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${a.m}<small>min</small></b></span><span class="avv-x"><b><span class="avv-nm">${esc(a.x.nome)}</span>${mais}</b><span>${sub}</span></span></button>${kommo}`;
+  el.innerHTML = `<button type="button" class="avv-c" data-a="aviso-ver" aria-label="${esc(a.x.nome)} escreveu ${a.m < 1 ? 'agora' : `há ${a.m} min`}. Ver quem espera resposta"><span class="avv-r" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="avv-t"/><circle cx="18" cy="18" r="15" class="avv-p" stroke-dasharray="${(fr * C).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${a.m}<small>min</small></b></span><span class="avv-x"><b><span class="avv-nm">${esc(nomeCurto(a.x.nome))}</span>${mais}</b><span>${sub}</span></span></button>${kommo}`;
   if (el.hidden) { el.hidden = false; requestAnimationFrame(() => el.classList.add('on')); } else el.classList.add('on');
 }
 setInterval(() => { if (document.visibilityState === 'visible') desenharAviso(); }, 20 * 1000);
@@ -1893,7 +1938,7 @@ function render() {
   const p = pessoa(aba);
   if (!p) return;
   $('app').innerHTML = ehDono(p) ? telaCarlos(p) : telaEquipe(p);
-  $('dia').innerHTML = `${esc(dataLonga(D.data))}${souDono() ? ` <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>` : ''}`;
+  $('dia').innerHTML = `${esc(dataLonga(D.data))}${souDono() ? ` <span class="vapp" title="Versão do aplicativo"><i>· </i>v${VERSAO}</span>` : ''}`;
   tituloBase = document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {
     $('nav').hidden = false;
@@ -1938,7 +1983,7 @@ function renderGaveta() {
   const g = $('gav'), h = gavetaHTML();
   if (h) {
     g.innerHTML = h;
-    if (g.hidden) { g.hidden = false; $('veu').hidden = false; g.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); g.classList.add('on'); }); }
+    if (g.hidden) { g.hidden = false; $('veu').hidden = false; g.scrollTop = 0; requestAnimationFrame(() => { $('veu').classList.add('on'); g.classList.add('on'); }); gotaJanela(g); }
     else { g.classList.add('on'); $('veu').classList.add('on'); }
   } else if (!g.hidden) {
     g.classList.remove('on');
@@ -1954,7 +1999,7 @@ function fecharGaveta() {
 function telaSemChave(msg, colar) {
   // App da Tela de Início sem a chave: colar o link pessoal uma vez e ele fica guardado neste aparelho
   $('app').innerHTML = `<h1>Plano do dia</h1><p class="sub">${esc(msg)}</p>${colar ? `<form class="colar" id="colar"><label for="lk">Cole aqui o seu link pessoal</label><input id="lk" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://phdcar.github.io/kf/?k=…"><button class="copy" type="submit">Entrar</button><p class="d" id="lk-e" hidden>Esse não parece o link pessoal. Confira e cole de novo.</p></form>` : ''}`;
-  $('dia').innerHTML = `Clínica KF <span class="vapp" title="Versão do aplicativo">· v${VERSAO}</span>`;
+  $('dia').innerHTML = `Clínica KF <span class="vapp" title="Versão do aplicativo"><i>· </i>v${VERSAO}</span>`;
 }
 
 document.addEventListener('submit', e => {
@@ -2295,7 +2340,7 @@ function copiar(btn, alvo) {
 }
 
 // ---------- Ajustes (aparência e tamanho do texto) ----------
-function abrirFolha() { $('veu').hidden = false; $('folha').hidden = false; aplicarPrefs(); requestAnimationFrame(() => { $('veu').classList.add('on'); $('folha').classList.add('on'); }); $('folha').querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); }
+function abrirFolha() { $('veu').hidden = false; $('folha').hidden = false; aplicarPrefs(); requestAnimationFrame(() => { $('veu').classList.add('on'); $('folha').classList.add('on'); }); $('folha').querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); gotaJanela($('folha')); }
 function fecharFolha() { veuFora(); $('folha').classList.remove('on'); setTimeout(() => { $('folha').hidden = true; if (!algumaFolha()) $('veu').hidden = true; }, 250); document.querySelector('.ajb')?.focus({ preventScroll: true }); }
 
 // ---------- Pergunte à IA ----------
@@ -2321,6 +2366,7 @@ function abrirIA(ctx) {
   $('iares').innerHTML = '';
   $('veu').hidden = false; $('iaf').hidden = false;
   requestAnimationFrame(() => { $('veu').classList.add('on'); $('iaf').classList.add('on'); $('iaq').focus({ preventScroll: true }); });
+  gotaJanela($('iaf'));
 }
 function fecharIA() {
   pararVoz(); iaCtl?.abort();
@@ -2400,6 +2446,8 @@ document.addEventListener('click', e => {
   if (a === 'pac-abrir') { pacAberto = !pacAberto; renderHistT(); return; }
   if (a === 'mapa-abrir') { mapaAberto = true; pedirMapa(false); return; }
   if (a === 'mapa-atualizar') { pedirMapa(true); return; }
+  if (a === 'copias-abrir') { copiasAberto = true; pedirCopias(false); return; }
+  if (a === 'copias-atualizar') { pedirCopias(true); return; }
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn, !!hb.dataset.esp, hb.dataset.esp ? acharEsp(hb.dataset.esp) : null); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
   if (a === 'ficha-transf') { // Transferir a partir da ficha: a troca abre na gaveta, por cima da lista (Carlos, 23/12)
@@ -2600,7 +2648,7 @@ document.addEventListener('click', async e => {
 
 // Caminho até a consulta (arvore.js): recebe daqui o que usa da página; o que muda com o tempo é lido na hora
 const { ICONE_ARVORE, ARV_SETA, renderAcesso, fecharArvore } = window.criarArvore({
-  $, esc, toast, copiar, nomeBonito, chaveG, ehPaciente, tarefaDe, itemDaFicha, algumaFolha, veuFora, fecharIA,
+  $, esc, toast, copiar, nomeBonito, chaveG, ehPaciente, tarefaDe, itemDaFicha, algumaFolha, veuFora, fecharIA, gotaJanela,
   get D() { return D; }, get histAtual() { return histAtual; }, get gch() { return gch; }, get iaCtx() { return iaCtx; },
 });
 
@@ -2617,12 +2665,17 @@ carregar();
 // placa de vídeo (WebGL) com luz pela inclinação da borda; sem WebGL, o mesmo campo em grade grossa no processador.
 // A gota não recebe toque (pointer-events:none). Troca de aba (gota): versão curta, sem pausa nem pingos.
 let gotaAtiva = false, gotaSegura = false, gotaEntrou = false;
-addEventListener('pointerdown', () => { gotaSegura = true; }, true);
-addEventListener('pointerup', () => { gotaSegura = false; }, true);
-addEventListener('pointercancel', () => { gotaSegura = false; }, true);
+let gotaPonto = null;  // onde o dedo tocou por último: a gota nasce ali (28/12)
+let gotaSolto = 0;  // quando o dedo saiu da tela: toque antigo não conta como origem de uma janela
+addEventListener('pointerdown', e => { gotaSegura = true; gotaPonto = { x: e.clientX, y: e.clientY }; }, true);
+addEventListener('pointerup', () => { gotaSegura = false; gotaSolto = performance.now(); }, true);
+addEventListener('pointercancel', () => { gotaSegura = false; gotaSolto = performance.now(); }, true);
+addEventListener('keydown', () => { gotaPonto = null; }, true);
 const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gotaEscuro = () => { const ap = document.documentElement.dataset.aparencia; return ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches); };
 const gotaApp = () => document.getElementById('app');
+// relógio da gota: o tempo real, ou o do teste (KF_TESTE.relogio) para fotografar cada passo
+const gotaAgora = () => (window.KF_TESTE && window.KF_TESTE.relogio ? window.KF_TESTE.relogio() : performance.now());
 const gotaLimite = v => Math.max(0, Math.min(1, v));
 const gotaE = (t, a, b) => { const x = gotaLimite((t - a) / (b - a)); return x * x * (3 - 2 * x); };
 function gotaRets(els) {
@@ -2632,7 +2685,9 @@ function gotaRets(els) {
 const GOTA_N = 16;
 // a cor da massa é a do fundo do Relevo (--bg), lida da página, para a gota não mudar de tom ao entregar a tela
 function gotaCores(esc) {
-  const c = esc ? { F: [40, 46, 48], SB: [4, 6, 5], SA: .8, LA: .2, luz: 2.6 } : { F: [211, 219, 214], SB: [112, 132, 122], SA: .62, LA: 1, luz: .55 };
+  // mercúrio: MD = chão escuro refletido, MH = céu claro refletido, CO = coral do Relevo refletido no horizonte
+  const c = esc ? { F: [40, 46, 48], SB: [4, 6, 5], SA: .8, LA: .2, luz: 2.6, MD: [12, 14, 16], MH: [206, 212, 216], CO: [237, 160, 132] }
+    : { F: [211, 219, 214], SB: [112, 132, 122], SA: .62, LA: 1, luz: .55, MD: [70, 76, 80], MH: [246, 248, 249], CO: [237, 160, 132] };
   try {
     const e = document.createElement('i'); e.style.cssText = 'position:fixed;visibility:hidden;background:var(--bg)'; document.body.append(e);
     const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); e.remove();
@@ -2641,66 +2696,28 @@ function gotaCores(esc) {
   return c;
 }
 // pintor na placa de vídeo: devolve pinta(formas, k) ou null. formas: [x, y, meia largura, meia altura, raio] em px de tela
-function gotaGL(W, H, cor) {
-  const s = Math.min(devicePixelRatio || 1, 2), cv = document.createElement('canvas');
-  cv.width = Math.round(W * s); cv.height = Math.round(H * s);
-  let gl = null;
-  try { gl = cv.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' }); } catch (e) {}
-  if (!gl) return null;
-  const fonte = `#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
-precision mediump float;
-#endif
-uniform vec4 uB[${GOTA_N}]; uniform float uR[${GOTA_N}]; uniform int uN; uniform float uK, uS, uH, uSA, uLA, uLuz; uniform vec3 uF, uSB;
-float sd(vec2 p, vec4 b, float r){ vec2 q = abs(p - b.xy) - b.zw + vec2(r); return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
-float campo(vec2 p){ float d = 1e4; for (int i = 0; i < ${GOTA_N}; i++){ if (i >= uN) break; float e = sd(p, uB[i], uR[i]); float h = max(uK - abs(d - e), 0.0) / uK; d = min(d, e) - h * h * uK * 0.25; } return d; }
-void main(){
-  vec2 p = vec2(gl_FragCoord.x, uH - gl_FragCoord.y) / uS;
-  float d = campo(p), m = smoothstep(0.8, -0.8, d);
-  vec3 c = uF;
-  if (m < 1.0) {
-    float sh = smoothstep(30.0, -10.0, campo(p - vec2(14.0, 16.0)));
-    c = mix(c, uSB, sh * sh * uSA);
-    float hl = smoothstep(24.0, -8.0, campo(p + vec2(11.0, 11.0)));
-    c = mix(c, vec3(1.0), hl * hl * uLA);
+// mercúrio (28/12, mercurio.js, do coordenador): uma só placa WebGL, reaproveitada em todas as gotas; sem WebGL ou com o
+// contexto perdido, fica a reserva no processador (gotaCPU)
+let gotaM = null;
+function gotaGL() {
+  if (gotaM === false || !window.Mercurio) return null;
+  if (!gotaM) {
+    const cv = document.createElement('canvas'), m = window.Mercurio(cv);
+    if (!m) { gotaM = false; return null; }
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gotaM = false; });
+    gotaM = { cv, m };
   }
-  vec3 lit = uF;
-  if (d > -24.0 && m > 0.0) {
-    vec2 g = vec2(campo(p + vec2(1.0, 0.0)) - d, campo(p + vec2(0.0, 1.0)) - d);
-    float inc = 1.0 - smoothstep(0.0, 1.0, clamp(-d / 22.0, 0.0, 1.0));
-    vec3 n = normalize(vec3(g * 1.1 * inc, 1.0)), L = normalize(vec3(-0.45, -0.55, 0.75));
-    lit = uF * (1.0 + uLuz * (dot(n, L) - L.z));
-  }
-  gl_FragColor = vec4(mix(c, lit, m), 1.0);
-}`;
-  const faz = (tipo, src) => { const o = gl.createShader(tipo); gl.shaderSource(o, src); gl.compileShader(o); return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null; };
-  const v = faz(gl.VERTEX_SHADER, 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }'), f = faz(gl.FRAGMENT_SHADER, fonte);
-  if (!v || !f) return null;
-  const pr = gl.createProgram(); gl.attachShader(pr, v); gl.attachShader(pr, f); gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
-  gl.useProgram(pr);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-  const u = n => gl.getUniformLocation(pr, n);
-  gl.viewport(0, 0, cv.width, cv.height);
-  gl.uniform1f(u('uS'), s); gl.uniform1f(u('uH'), cv.height); gl.uniform1f(u('uSA'), cor.SA); gl.uniform1f(u('uLA'), cor.LA); gl.uniform1f(u('uLuz'), cor.luz);
-  gl.uniform3f(u('uF'), cor.F[0] / 255, cor.F[1] / 255, cor.F[2] / 255); gl.uniform3f(u('uSB'), cor.SB[0] / 255, cor.SB[1] / 255, cor.SB[2] / 255);
-  const uB = u('uB'), uR = u('uR'), uN = u('uN'), uK = u('uK'), fb = new Float32Array(GOTA_N * 4), fr = new Float32Array(GOTA_N);
-  let perdido = false; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); perdido = true; });
-  return { cv, pinta(L, k) {
-    if (perdido) return;
-    const n = Math.min(L.length, GOTA_N);
-    for (let i = 0; i < n; i++) { fb.set(L[i].slice(0, 4), i * 4); fr[i] = L[i][4]; }
-    gl.uniform4fv(uB, fb); gl.uniform1fv(uR, fr); gl.uniform1i(uN, n); gl.uniform1f(uK, Math.max(k, .01));
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  const { cv, m } = gotaM;
+  return { cv, pinta(L, k, t, escuro) {
+    // f[5] é o tipo da peça: 2 gota, 5 cartão; a peça vai virando cartão ao assentar
+    m.quadro({ pecas: L.map(f => ({ x: f[0], y: f[1], w: f[2], h: f[3], q: f[5] || 2 })), escuro, t, alfa: 1, dpr: Math.min(devicePixelRatio || 1, 1.5) });
   } };
 }
 // reserva sem WebGL: o mesmo campo em grade grossa (1/3 ou 1/4 da tela), no processador
 function gotaCPU(W, H, cor) {
   const P = W > 900 ? 4 : 3, w = Math.ceil(W / P), hh = Math.ceil(H / P), cv = document.createElement('canvas');
   cv.width = w; cv.height = hh;
-  const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh), { F, SB, SA, LA } = cor;
+  const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh), { F, SB, SA, LA, MD, MH } = cor;
   for (let i = 3; i < px.length; i += 4) px[i] = 255;
   return { cv, pinta(L0, k) {
     const L = L0.map(f => f.map(v => v / P)), km = Math.max(.01, k / P);
@@ -2716,6 +2733,11 @@ function gotaCPU(W, H, cor) {
     }
     for (let y = 0, i = 0, c4 = 0; y < hh; y++) for (let x = 0; x < w; x++, i++, c4 += 4) {
       const c = D[i]; let r = F[0], gg = F[1], b = F[2];
+      if (c < .5) {
+        // mercúrio na reserva: o tom segue a inclinação da borda, como na placa (mais claro embaixo)
+        const dn = D[(y < hh - 1 ? y + 1 : y) * w + x] - D[(y > 0 ? y - 1 : y) * w + x], t = Math.min(1, Math.max(0, .5 + dn * .35));
+        r = MD[0] + (MH[0] - MD[0]) * t; gg = MD[1] + (MH[1] - MD[1]) * t; b = MD[2] + (MH[2] - MD[2]) * t;
+      }
       if (c > -.5) {
         const m = c < .5 ? c + .5 : 1, s = D[(y > 2 ? y - 3 : 0) * w + (x > 1 ? x - 2 : 0)], l = D[(y < hh - 2 ? y + 2 : hh - 1) * w + (x < w - 2 ? x + 2 : w - 1)];
         let a = 1 - (s + 2) / 7; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * (a > 1 ? 1 : a) * SA * m; r += (SB[0] - r) * a; gg += (SB[1] - gg) * a; b += (SB[2] - b) * a;
@@ -2727,25 +2749,32 @@ function gotaCPU(W, H, cor) {
   } };
 }
 // A: formas de partida; B(): formas de chegada (medidas quando a gota começa a reabrir)
-// o: { IN, pausa, OUT, pingos, direto }. Resolve com a tela pronta ainda coberta; só então o canvas some.
+// o: { IN, pausa, OUT, pingos, direto, toque, vivo }. vivo(): quando devolve false, a gota acaba ali mesmo. Resolve com a tela pronta ainda coberta; só então o canvas some.
+let gotaLarga = null;  // a placa é uma só: gota nova encerra na hora a anterior, inclusive a que ainda está sumindo
 function gotaCampo(A, B, o) {
   return new Promise(resolve => {
-    const W = innerWidth, H = innerHeight, cor = gotaCores(gotaEscuro());
-    const pintor = (window.KF_TESTE && window.KF_TESTE.semGL ? null : gotaGL(W, H, cor)) || gotaCPU(W, H, cor), cv = pintor.cv;
+    gotaLarga?.();
+    const W = innerWidth, H = innerHeight, esc = gotaEscuro(), cor = gotaCores(esc);
+    const pintor = (window.KF_TESTE && window.KF_TESTE.semGL ? null : gotaGL()) || gotaCPU(W, H, cor), cv = pintor.cv;
     cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:30;pointer-events:none;opacity:${o.direto ? 1 : 0};transition:opacity .09s linear`;
     document.body.append(cv);
-    const sc = Math.max(.55, Math.min(1, W / 720)), CX = W / 2, CY = H * .4, RG = 100 * sc, RP = 45 * sc, KM = 30 * sc;
+    const sc = Math.max(.55, Math.min(1, W / 720)), RG = 100 * sc, RP = 45 * sc, KM = 30 * sc;
+    // um só foco: a gota nasce no ponto tocado (se houver) e se reparte daí; sem toque, no centro
+    const pt = o.toque && gotaPonto ? gotaPonto : null; gotaPonto = null;
+    const CX = pt ? Math.max(RG, Math.min(W - RG, pt.x)) : W / 2, CY = pt ? Math.max(RG, Math.min(H - RG, pt.y)) : H * .4;
     const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa, ep = o.pausa / 900;
     // de cima para baixo, com a peça maior na frente: é ela que vira a gota grande e reabre primeiro
     const ordem = fs => { const l = [...fs].sort((a, b) => a.y - b.y); let m = 0; l.forEach((f, i) => { if (f.w * f.h > l[m].w * l[m].h) m = i; }); l.unshift(l.splice(m, 1)[0]); return l; };
-    const AO = ordem(A), t0 = performance.now();
-    let raf = 0, Bx = null, feito = false;
-    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); resolve(); requestAnimationFrame(() => { cv.style.transition = 'opacity .18s linear'; cv.style.opacity = '0'; setTimeout(() => cv.remove(), 220); }); };
+    const AO = ordem(A), t0 = gotaAgora();
+    let raf = 0, tira = 0, Bx = null, feito = false;
+    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); resolve(); raf = requestAnimationFrame(() => { cv.style.transition = 'opacity .18s linear'; cv.style.opacity = '0'; }); tira = setTimeout(() => cv.remove(), 240); };
+    gotaLarga = () => { feito = true; cancelAnimationFrame(raf); clearTimeout(tira); cv.remove(); resolve(); };
     setTimeout(fim, 6000);
-    const quadro = now => {
+    const quadro = () => {
       if (feito) return;
-      const t = now - t0, h = t - IN;
+      if (o.vivo && !o.vivo()) return fim();
+      const now = gotaAgora(), t = now - t0, h = t - IN;
       let forms, k;
       if (t < solta) {
         forms = AO;
@@ -2760,25 +2789,42 @@ function gotaCampo(A, B, o) {
       const bal = h > 0 ? Math.sin(h / 500 * Math.PI * 2) * .1 * Math.exp(-h / 1100) * (1 - gotaE(t, solta, solta + OUT * .4)) : 0;
       const L = forms.map((f, i) => {
         const p = k(i), q = 1 - p, gw = i ? RP : RG * (1 + bal), gh = i ? RP : RG * (1 - bal * .8), gy = i ? CY - 25 * sc : CY;
-        const w = f.w * q + gw * p, hh = f.h * q + gh * p;
-        return [f.x * q + CX * p, f.y * q + gy * p, w, hh, Math.min(f.r * q + Math.min(gw, gh) * p, w, hh)];
+        const w = f.w * q + gw * p; let hh = f.h * q + gh * p;
+        if (p > .15 && p < .95) hh = Math.min(hh, 100 * sc);  // no movimento, nada de placa: a altura fica até ~100 px
+        return [f.x * q + CX * p, f.y * q + gy * p, w, hh, Math.min(f.r * q + Math.min(gw, gh) * p, w, hh), 2 + 1.2 * (1 - p)];
       });
       if (o.pingos && h > 0) {
         // dois pingos que nascem embaixo e sobem para a massa; um pingo que pende sob a gota
         [[-60, 170, 70, 400, 1100], [60, 182, 58, 500, 1200]].forEach(([dx, dy, s, a, b]) => {
           a *= ep; b *= ep;
           const g = gotaE(h, a, a + 300 * ep) - gotaE(h, b - 200 * ep, b), p = gotaE(h, a + 100 * ep, b), r = s * sc / 2 * gotaLimite(g);
-          if (r > .5) L.push([CX + dx * sc * (1 - p), CY + (dy * (1 - p) - 70 * p) * sc, r, r, r]);
+          if (r > .5) L.push([CX + dx * sc * (1 - p), CY + (dy * (1 - p) - 70 * p) * sc, r, r, r, 2]);
         });
         const tl = Math.sin(gotaLimite((h - 300 * ep) / (700 * ep)) * Math.PI) * (1 - gotaE(h, 900 * ep, 1300 * ep));
-        if (tl > .02) L.push([CX, CY + 62 * sc, 26 * sc * tl, 40 * sc * tl, 26 * sc * tl]);
+        if (tl > .02) L.push([CX, CY + 62 * sc, 26 * sc * tl, 40 * sc * tl, 26 * sc * tl, 2]);
       }
-      pintor.pinta(L, .5 + (KM - .5) * gotaLimite(gotaE(t, 0, IN * .3) - gotaE(t, solta + OUT * .62, solta + OUT)));
+      pintor.pinta(L, .5 + (KM - .5) * gotaLimite(gotaE(t, 0, IN * .3) - gotaE(t, solta + OUT * .62, solta + OUT)), t0 ? (now - t0) / 1000 : 0, esc);
       raf = requestAnimationFrame(quadro);
     };
-    quadro(t0);
+    quadro();
     if (!o.direto) requestAnimationFrame(() => { cv.style.opacity = '1'; });
   });
+}
+// Relevo: a janela nasce de uma gota no ponto tocado (ficha, listas, Ajustes, IA, gaveta e Caminho; 28/12). Chamar logo depois
+// de abrir: a folha sobe recortada (clip-path: aceita foco e rolagem, não recebe toque) até a gota reabrir. Sem toque
+// recente (teclado, código), no Clássico ou com menos movimento, fica só o deslize de sempre.
+function gotaJanela(el) {
+  el.classList.remove('gota-ficha');
+  if (!gotaOn() || !gotaEntrou || !gotaPonto || !(gotaSegura || performance.now() - gotaSolto < 1000)) return;
+  // sem WebGL a reserva cobre a tela com uma chapa: fica só na ficha, como já era; as outras janelas deslizam
+  if (el.id !== 'hist' && (window.KF_TESTE?.semGL || !gotaGL())) return;
+  const P = gotaPonto, aberta = () => el.classList.contains('on');
+  let abriu = false;
+  el.classList.add('gota-ficha');
+  // fechada no meio: continua recortada até sumir de vez, ou aparece se for reaberta
+  const mostra = () => { if (el.hidden || aberta()) el.classList.remove('gota-ficha'); else requestAnimationFrame(mostra); };
+  gotaCampo([{ x: P.x, y: P.y, w: 22, h: 11, r: 11 }], () => { const r = gotaRets([el]); return r.length ? r : [{ x: innerWidth / 2, y: innerHeight / 2, w: 150, h: 300, r: 24 }]; },
+    { IN: 300, pausa: 0, OUT: 360, toque: true, vivo: () => { if (aberta()) abriu = true; return !el.hidden && (aberta() || !abriu); } }).then(mostra);
 }
 // o conteúdo volta do borrão, dentro das peças já no lugar
 function gotaConteudo(app, espera) {
@@ -2807,7 +2853,7 @@ async function gota(fn, rapido = false) {
   gotaAtiva = true;
   app.classList.add('gota-on');
   fn();
-  await gotaCampo(A, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: rapido ? 200 : 280, pausa: 0, OUT: rapido ? 280 : 340 });
+  await gotaCampo(A, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: rapido ? 200 : 280, pausa: 0, OUT: rapido ? 280 : 340, toque: true });
   gotaConteudo(app, 60);
   gotaAtiva = false;
 }
