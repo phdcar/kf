@@ -702,6 +702,13 @@ function contatoUnicoKommo(cs: any[], nome: string): any {
   if (iguais.length > 1) return 'varios';
   return cs.length === 1 ? cs[0] : cs.length ? 'varios' : null;
 }
+// A busca pede a página inteira (250). Página cheia pode esconder outra pessoa de mesmo nome: não escolhe ninguém.
+const LIMITE_BUSCA_NOME = 250;
+async function contatoPorNomeKommo(nome: string, pedir: (path: string) => Promise<any>): Promise<any> {
+  const j = await pedir(`/api/v4/contacts?query=${encodeURIComponent(nome)}&with=leads&limit=${LIMITE_BUSCA_NOME}`);
+  const cs = j?._embedded?.contacts || [];
+  return cs.length >= LIMITE_BUSCA_NOME ? 'varios' : contatoUnicoKommo(cs, nome);
+}
 // END contato-unico
 // BEGIN leitura-recebido (27/12)
 function talkDoEvento(e) {
@@ -1261,8 +1268,7 @@ Deno.serve(async (req: Request) => {
       // acha o lead pelo nome (só leitura) para abrir a conversa no Kommo
       const nome = String(q.q || '').trim().slice(0, 80);
       if (nome.length < 2) return json({ erro: 'nome curto' }, 400);
-      const j: any = await kommo(`/api/v4/contacts?query=${encodeURIComponent(nome)}&with=leads&limit=10`);
-      const c = contatoUnicoKommo(j?._embedded?.contacts || [], nome);
+      const c = await contatoPorNomeKommo(nome, kommo);
       // mais de uma pessoa com o mesmo nome (28/12): não escolhe ninguém, abre a busca do Kommo com o nome
       if (c === 'varios') return json({ url: `${KOMMO}/leads/list/?term=${encodeURIComponent(nome)}`, varios: true });
       const ids: number[] = (c?._embedded?.leads || []).map((l: any) => l.id).sort((a: number, b: number) => b - a);
