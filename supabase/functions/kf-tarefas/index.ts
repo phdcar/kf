@@ -1204,13 +1204,16 @@ function pesoPermitido(texto) { return !PROIBIDO_PESO.test(String(texto || ''));
 // taxas só sobre as cópias já cruzadas; grupo pequeno mostra o tamanho e não mostra taxa nem peso
 function resumoGrupos(rows) {
   return (rows || []).map(r => {
-    const cruz = Number(r.cruzadas) || 0, visivel = cruz >= MIN_GRUPO;
-    const taxa = (k) => visivel && cruz ? Math.round((Number(r[k]) || 0) / cruz * 100) : null;
+    const cruz = Number(r.cruzadas) || 0, perm = Number(r.permitidas) || 0;
+    const visivel = cruz >= MIN_GRUPO;
+    // taxa só com o próprio denominador (cruzadas em que o dado existe), sem contar nulo como "não"
+    const taxa = (num, den) => { const d = Number(den) || 0; return d >= MIN_GRUPO ? Math.round((Number(num) || 0) / d * 100) : null; };
     return {
       tela: r.tela, ideia: r.ideia, situacao: r.situacao, origem: r.origem, abordagem: r.abordagem,
       n: Number(r.n) || 0, cruzadas: cruz, visivel,
-      resposta: taxa('respondeu'), agendamento: taxa('agendou'), pagamento: taxa('pagou'),
-      peso: visivel && r.permitido ? 'pode ganhar peso' : (r.permitido ? 'sem peso ainda' : 'fora da regra de texto'),
+      resposta: taxa(r.respondeu, r.resp_den), agendamento: taxa(r.agendou, r.agen_den), pagamento: null,
+      // só vale orientar a IA se todas as cruzadas do grupo passaram na regra de texto
+      orienta: visivel && cruz > 0 && perm === cruz ? 'sim' : 'ainda não',
     };
   });
 }

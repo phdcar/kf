@@ -22,21 +22,29 @@ test('sem cópia cruzada ainda: aviso de que está começando', () => {
   assert.match(ctx.copiasHtml(), /Ainda estamos começando/);
 });
 test('grupo pequeno mostra o tamanho e não mostra taxa', () => {
-  ctx.setV({ minimo: 30, grupos: [{ tela: 'gancho', ideia: 'ia', situacao: 'espera', origem: 'trafego', abordagem: 'x', n: 12, cruzadas: 10, visivel: false, resposta: null, agendamento: null, peso: 'sem peso ainda' }] }, true);
+  ctx.setV({ minimo: 30, grupos: [{ tela: 'gancho', ideia: 'ia', situacao: 'espera', origem: 'trafego', abordagem: 'x', n: 12, cruzadas: 10, visivel: false, resposta: null, agendamento: null, orienta: 'ainda não' }] }, true);
   const h = ctx.copiasHtml();
   assert.match(h, /poucos casos \(mínimo 30\)/);
   assert.doesNotMatch(h, /%/);
 });
-test('grupo com 30 ou mais mostra taxas e "sem dado" no pagamento', () => {
-  ctx.setV({ minimo: 30, grupos: [{ tela: 'gancho', ideia: 'ia', situacao: 'espera_janela_aberta', origem: 'bio', abordagem: 'x', n: 40, cruzadas: 35, visivel: true, resposta: 50, agendamento: null, peso: 'pode ganhar peso' }] }, true);
+test('grupos com a mesma tela e situação não repetem a palavra no nome', () => {
+  ctx.setV({ minimo: 30, grupos: [{ tela: 'proxima', ideia: 'modelo', situacao: 'proxima', origem: 'trafego', abordagem: '', n: 22, cruzadas: 12, visivel: false, resposta: null, agendamento: null, orienta: 'ainda não' }] }, true);
   const h = ctx.copiasHtml();
-  assert.match(h, /<td>35<\/td>/);
+  assert.match(h, /<th scope="row">Próxima · tráfego pago<\/th>/);
+  assert.doesNotMatch(h, /trafego|Peso|peso/);
+});
+test('grupo com 30 ou mais mostra taxas e "sem dado" no pagamento', () => {
+  ctx.setV({ minimo: 30, grupos: [{ tela: 'gancho', ideia: 'ia', situacao: 'espera_janela_aberta', origem: 'bio', abordagem: 'x', n: 40, cruzadas: 35, visivel: true, resposta: 50, agendamento: null, orienta: 'sim' }] }, true);
+  const h = ctx.copiasHtml();
+  assert.match(h, /<td data-l="Cruzadas">35<\/td>/);
   assert.match(h, /50%/);
   assert.match(h, /sem dado/);
-  assert.match(h, /pode ganhar peso/);
+  assert.match(h, /Pode orientar a IA/);
+  assert.match(h, /data-l="Pode orientar a IA">sim</);
+  assert.match(h, /Resultado das sugestões copiadas/);
 });
 test('nenhum texto, lead ou nome aparece no painel', () => {
-  ctx.setV({ minimo: 30, grupos: [{ tela: 'gancho', ideia: 'ia', situacao: 'espera', origem: '', abordagem: 'Curiosidade', n: 40, cruzadas: 40, visivel: true, resposta: 10, agendamento: 5, peso: 'sem peso ainda' }] }, true);
+  ctx.setV({ minimo: 30, grupos: [{ tela: 'gancho', ideia: 'ia', situacao: 'espera', origem: '', abordagem: 'Curiosidade', n: 40, cruzadas: 40, visivel: true, resposta: 10, agendamento: 5, orienta: 'ainda não' }] }, true);
   const h = ctx.copiasHtml();
   assert.doesNotMatch(h, /Oi, |leads\/detail|Ana/);
 });

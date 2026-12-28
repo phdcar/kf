@@ -31,13 +31,16 @@ $$;
 create or replace function public.tarefas_srv_copias_resumo()
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(g), '[]'::jsonb) from (
-    select tela, ideia, situacao, origem, abordagem, coalesce(permitido, false) as permitido,
-           count(*) as n, count(verificado_em) as cruzadas,
+    select tela, ideia, situacao, origem, abordagem,
+           count(*) as n,
+           count(verificado_em) as cruzadas,
+           count(*) filter (where verificado_em is not null and permitido) as permitidas,
+           count(*) filter (where verificado_em is not null and respondeu is not null) as resp_den,
            count(*) filter (where respondeu) as respondeu,
-           count(*) filter (where agendou) as agendou,
-           count(*) filter (where pagou) as pagou
+           count(*) filter (where verificado_em is not null and agendou is not null) as agen_den,
+           count(*) filter (where agendou) as agendou
     from tarefas.copias
-    group by tela, ideia, situacao, origem, abordagem, coalesce(permitido, false)) g;
+    group by tela, ideia, situacao, origem, abordagem) g;
 $$;
 
 revoke all on function public.tarefas_srv_copias_pendentes(int) from public, anon, authenticated;

@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 142;
+const VERSAO = 143;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1438,24 +1438,29 @@ function pedirCopias(forcar) {
 }
 const COPIAS_TELA = { gancho: 'Gancho da ficha', ficha: 'Resposta da ficha', proxima: 'Próxima', confirmar: 'Confirmar consulta', pergunta: 'Pergunte à IA', caminho: 'Caminho até a consulta', tarefa: 'Tarefa', lista: 'Lista', copia: 'Outra cópia' };
 const COPIAS_SIT = { espera_janela_aberta: 'Espera, janela aberta', espera_janela_fechada: 'Espera, janela fechada', espera: 'Espera', ficha: 'Ficha', proxima: 'Próxima', confirmar: 'Confirmar', tarefa: 'Tarefa', lista: 'Lista', pergunta: 'Pergunta', caminho: 'Caminho' };
+const COPIAS_ORIGEM = { casa: 'da casa', trafego: 'tráfego pago', bio: 'bio', '': 'origem sem dado' };
 function copiasHtml() {
   if (!copiasAberto) return '<p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-abrir">Resultado das sugestões copiadas (só você vê)</button></p>';
+  return '<h3 class="mapa-h">Resultado das sugestões copiadas</h3>' + copiasCorpo();
+}
+function copiasCorpo() {
   if (!copiasV || copiasV.carregando) return '<div class="mapa-v" role="status"><p class="leg-c">Lendo as sugestões copiadas…</p></div>';
   if (copiasV.erro) return '<div class="mapa-v" role="alert"><p class="leg-c">Não consegui ler agora.</p><p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-atualizar">Tentar de novo</button></p></div>';
   const grupos = copiasV.grupos || [], minimo = copiasV.minimo || 30;
   if (!grupos.length) return '<div class="mapa-v"><p class="leg-c">Ainda estamos começando: nenhuma sugestão copiada foi cruzada. Os resultados aparecem sete dias depois de cada cópia.</p></div>';
   const pct = v => (v === null || v === undefined) ? 'sem dado' : v + '%';
   const linhas = grupos.map(g => {
-    const rot = `${COPIAS_TELA[g.tela] || esc(g.tela)} · ${COPIAS_SIT[g.situacao] || esc(g.situacao)} · ${g.origem ? esc(g.origem) : 'origem sem dado'}`;
-    const peso = g.peso === 'pode ganhar peso' ? 'pode ganhar peso' : (g.peso === 'sem peso ainda' ? 'sem peso ainda' : 'fora da regra de texto');
+    const tela = COPIAS_TELA[g.tela] || esc(g.tela), sit = COPIAS_SIT[g.situacao] || esc(g.situacao);
+    const rot = [tela, sit && sit !== tela ? sit : '', COPIAS_ORIGEM[g.origem] || esc(g.origem || 'origem sem dado')].filter(Boolean).join(' · ');
+    const orienta = g.orienta === 'sim' ? 'sim' : 'ainda não';
     return g.visivel
-      ? `<tr><th scope="row">${rot}</th><td>${g.n}</td><td>${g.cruzadas}</td><td>${pct(g.resposta)}</td><td>${pct(g.agendamento)}</td><td>sem dado</td><td>${peso}</td></tr>`
-      : `<tr><th scope="row">${rot}</th><td>${g.n}</td><td>${g.cruzadas}</td><td colspan="4">poucos casos (mínimo ${minimo})</td></tr>`;
+      ? `<tr><th scope="row">${rot}</th><td data-l="Copiadas">${g.n}</td><td data-l="Cruzadas">${g.cruzadas}</td><td data-l="Respondeu">${pct(g.resposta)}</td><td data-l="Agendou">${pct(g.agendamento)}</td><td data-l="Pagou">sem dado</td><td data-l="Pode orientar a IA">${orienta}</td></tr>`
+      : `<tr><th scope="row">${rot}</th><td data-l="Copiadas">${g.n}</td><td data-l="Cruzadas">${g.cruzadas}</td><td colspan="4" data-l="">poucos casos (mínimo ${minimo})</td></tr>`;
   }).join('');
-  const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Copiadas</th><th scope="col">Cruzadas</th><th scope="col">Respondeu</th><th scope="col">Agendou</th><th scope="col">Pagou</th><th scope="col">Peso</th></tr></thead>';
+  const cab = '<thead><tr><th scope="col">Grupo</th><th scope="col">Copiadas</th><th scope="col">Cruzadas</th><th scope="col">Respondeu</th><th scope="col">Agendou</th><th scope="col">Pagou</th><th scope="col">Pode orientar a IA</th></tr></thead>';
   return `<div class="mapa-v">
-    <p class="leg-c"><span>Taxas só com ${minimo} ou mais casos cruzados no grupo. Pagamento: sem dado nesta etapa. Associação não é causa.</span></p>
-    <div class="mapa-tab-w"><table class="mapa-t">${cab}<tbody>${linhas}</tbody></table></div>
+    <p class="leg-c"><span>Taxas só com ${minimo} ou mais casos cruzados no grupo. Pagamento: sem dado nesta etapa.</span></p>
+    <div class="mapa-tab-w"><table class="mapa-t copias-t">${cab}<tbody>${linhas}</tbody></table></div>
     <p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-atualizar">Atualizar</button></p>
   </div>`;
 }

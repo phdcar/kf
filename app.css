@@ -1246,6 +1246,26 @@ html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset 
 .mapa-t th:first-child,.mapa-t td:first-child{width:31%}
 .mapa-t thead th{white-space:nowrap;font-size:.92em}
 .mapa-t td:nth-child(n+2){font-variant-numeric:tabular-nums}
+.mapa-v .leg-c{font-size:.9em;line-height:1.45}
+.copias-t{min-width:460px;table-layout:auto}
+.copias-t th[scope=col]{padding-right:8px}
+@media (max-width:480px){
+  .copias-t{min-width:0;width:100%;table-layout:auto}
+  .copias-t thead{display:none}
+  .copias-t,.copias-t tbody,.copias-t tr,.copias-t th,.copias-t td{display:block;width:100%}
+  .copias-t tr{padding:12px 0;border-bottom:1px solid rgba(127,127,127,.25)}
+  .copias-t th[scope=row]{border-bottom:0}
+  .copias-t tr:last-child{border-bottom:0}
+  .copias-t th[scope=row],.copias-t th:first-child{padding:0 0 6px;white-space:normal;max-width:none;min-width:0;width:100%}
+  .copias-t td{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border:0;text-align:right}
+  .copias-t td::before{content:attr(data-l);text-align:left;color:var(--soft,inherit);opacity:.85}
+  html[data-estilo=relevo] .mapa-t.copias-t{width:100%;min-width:0;max-width:none;table-layout:auto}
+  html[data-estilo=relevo] .mapa-t.copias-t th,html[data-estilo=relevo] .mapa-t.copias-t td{white-space:normal}
+  html[data-estilo=relevo] .mapa-t.copias-t th[scope=row],html[data-estilo=relevo] .mapa-t.copias-t th:first-child{min-width:0;max-width:none;width:100%}
+  html[data-estilo=relevo] .mapa-t.copias-t tr{padding:14px 0}
+  html[data-estilo=relevo] .mapa-t.copias-t th{border-bottom:0}
+}
+}
 /* entrada do Relevo (gotaIntro): conteúdo escondido enquanto a gota entra; depois cartões vazios, só o relevo, e o texto volta */
 html[data-estilo=relevo] #app.gota-entra > *{visibility:hidden}
 html[data-estilo=relevo] #app.gota-vazio{pointer-events:none}

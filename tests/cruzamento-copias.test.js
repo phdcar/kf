@@ -45,22 +45,36 @@ test('valor da consulta, R$ 300, e conversa sem valor podem ganhar peso', () => 
   assert.strictEqual(pesoPermitido('A consulta tem planejamento da Dra. Kamila e custa R$ 300.'), true);
   assert.strictEqual(pesoPermitido(copiada), true);
 });
-test('grupo pequeno não mostra taxa nem ganha peso', () => {
-  const g = resumoGrupos([{ tela: 'gancho', ideia: 'ia', situacao: 'espera', origem: 'trafego', abordagem: 'x', permitido: true, n: 12, cruzadas: 10, respondeu: 6, agendou: 0, pagou: 0 }])[0];
+test('grupo pequeno não mostra taxa e não orienta a IA', () => {
+  const g = resumoGrupos([{ tela: 'gancho', ideia: 'ia', situacao: 'espera', origem: 'trafego', abordagem: 'x', n: 12, cruzadas: 10, permitidas: 10, respondeu: 6, resp_den: 10, agendou: 0, agen_den: 10 }])[0];
   assert.strictEqual(MIN_GRUPO, 30);
   assert.strictEqual(g.visivel, false);
   assert.strictEqual(g.resposta, null);
-  assert.strictEqual(g.peso, 'sem peso ainda');
-  assert.notStrictEqual(g.peso, 'pode ganhar peso');
+  assert.strictEqual(g.orienta, 'ainda não');
 });
-test('grupo com 30 cruzadas mostra taxa e pode ganhar peso se a regra de texto passar', () => {
-  const g = resumoGrupos([{ tela: 'gancho', ideia: 'ia', situacao: 'espera', origem: 'bio', abordagem: 'x', permitido: true, n: 40, cruzadas: 30, respondeu: 15, agendou: 6, pagou: 0 }])[0];
+test('grupo com 30 cruzadas mostra taxa e orienta a IA se todas passaram na regra', () => {
+  const g = resumoGrupos([{ tela: 'gancho', ideia: 'ia', situacao: 'espera', origem: 'bio', abordagem: 'x', n: 40, cruzadas: 30, permitidas: 30, respondeu: 15, resp_den: 30, agendou: 6, agen_den: 30 }])[0];
   assert.strictEqual(g.visivel, true);
   assert.strictEqual(g.resposta, 50);
   assert.strictEqual(g.agendamento, 20);
-  assert.strictEqual(g.peso, 'pode ganhar peso');
+  assert.strictEqual(g.pagamento, null);
+  assert.strictEqual(g.orienta, 'sim');
 });
-test('texto que viola a regra nunca ganha peso, mesmo com grupo grande e bom resultado', () => {
-  const g = resumoGrupos([{ tela: 'gancho', ideia: 'ia', situacao: 'espera', origem: 'bio', abordagem: 'x', permitido: false, n: 40, cruzadas: 40, respondeu: 40, agendou: 40, pagou: 40 }])[0];
-  assert.strictEqual(g.peso, 'fora da regra de texto');
+test('texto que viola a regra nunca orienta a IA, mesmo com grupo grande e bom resultado', () => {
+  const g = resumoGrupos([{ tela: 'gancho', ideia: 'ia', situacao: 'espera', origem: 'bio', abordagem: 'x', n: 40, cruzadas: 40, permitidas: 0, respondeu: 40, resp_den: 40, agendou: 40, agen_den: 40 }])[0];
+  assert.strictEqual(g.orienta, 'ainda não');
+});
+test('dados mistos: taxa usa só o denominador com dado; regra mista não orienta', () => {
+  // 40 cruzadas, 30 com dado de resposta (20 responderam), 25 com dado de agendamento (5 agendaram); 12 de 40 passaram na regra
+  const g = resumoGrupos([{ tela: 'proxima', ideia: 'modelo', situacao: 'proxima', origem: 'casa', abordagem: '', n: 55, cruzadas: 40, permitidas: 12, respondeu: 20, resp_den: 30, agendou: 5, agen_den: 25 }])[0];
+  assert.strictEqual(g.visivel, true);
+  assert.strictEqual(g.resposta, 67);
+  assert.strictEqual(g.agendamento, null); // 25 com dado: abaixo do mínimo de 30, então não mostra
+  assert.strictEqual(g.orienta, 'ainda não');
+});
+test('dados mistos: denominador abaixo de 30 esconde só aquela taxa', () => {
+  const g = resumoGrupos([{ tela: 'proxima', ideia: 'modelo', situacao: 'proxima', origem: 'casa', abordagem: '', n: 50, cruzadas: 35, permitidas: 35, respondeu: 10, resp_den: 35, agendou: 4, agen_den: 12 }])[0];
+  assert.strictEqual(g.visivel, true);
+  assert.strictEqual(g.resposta, 29);
+  assert.strictEqual(g.agendamento, null);
 });
