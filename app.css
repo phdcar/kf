@@ -1439,7 +1439,7 @@ html[data-estilo=relevo] div:has(> .copy:not(.hold):not(.segurar)):not(.bandeja)
 html[data-estilo=relevo] .qn,html[data-estilo=relevo] .q>h3>strong:first-child{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:999px;box-shadow:var(--r-sunk-s)}
 /* ficha, respostas geradas (24/12): base na cor do fundo; as abas num leito afundado, com a escolhida saltada e o roxo só no texto */
 html[data-estilo=relevo] .gch{background:var(--bg);box-shadow:var(--r-lift)}
-html[data-estilo=relevo] .gch .ganchos{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:5px;margin:0 0 12px;border-radius:20px;background:var(--bg);box-shadow:var(--r-sunk)}
+html[data-estilo=relevo] .gch .ganchos{display:grid;grid-auto-flow:column;grid-auto-columns:auto;gap:4px;padding:5px;margin:0 0 12px;border-radius:20px;background:var(--bg);box-shadow:var(--r-sunk)}
 html[data-estilo=relevo] .gch .ganchos button{position:relative;min-height:48px;padding:6px 4px;border-radius:16px;border:0;background:transparent;box-shadow:none;color:var(--soft);font-size:12.5px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
 html[data-estilo=relevo] .gch .ganchos button[aria-checked=true]{background:var(--bg);box-shadow:var(--r-lift-s);color:var(--lil)}
 html[data-estilo=relevo] .gch .gch-star{position:absolute;top:3px;right:6px;font-size:9px;color:var(--lil)}
@@ -1616,17 +1616,13 @@ html[data-estilo=relevo] .arv-l button svg{color:var(--coral-t)}
 
 /* entrega 1 (28/12): sombra própria da folha (sem luz externa); estrela e rótulo das abas com respiro; contraste do coral claro */
 html[data-estilo=relevo] :is(.folha,.gaveta){box-shadow:inset 0 1px 0 light-dark(rgb(255 255 255/.9),rgb(255 255 255/.08)),0 -10px 24px light-dark(rgb(40 56 49/.16),rgb(0 0 0/.5))}
-html[data-estilo=relevo] .ganchos button{font-size:12.5px;line-height:1.25;hyphens:auto;padding-right:14px}
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{color:light-dark(#6E2C16,var(--coral-t))}
 html[data-estilo=relevo] .ganchos button[aria-checked=true] .gch-star,html[data-estilo=relevo] .ganchos button .gch-star{right:6px;top:4px}
 
 /* entrega 1 (28/12, revisão): a ficha é .gaveta, não .folha; mesma sombra própria. Abas das respostas em colunas pelo texto */
 /* sombra única das janelas que se abrem: ver a regra :is(.folha,.gaveta) acima */
-html[data-estilo=relevo] .ganchos{display:flex}
-html[data-estilo=relevo] .ganchos button{flex:1 1 auto;padding:0 4px;text-wrap:balance;min-width:0}
 
 /* revisão 2 (28/12): abas das respostas em 12 px com a estrela fora do texto; sombra única de janela no Caminho */
-html[data-estilo=relevo] .ganchos button{font-size:12px;position:relative}
 html[data-estilo=relevo] .ganchos button .gch-star{position:absolute;top:4px;right:4px}
 html[data-estilo=relevo] .arv-l button:last-child,html[data-estilo=relevo] .arv-l>*:last-child{box-shadow:var(--h-cartao)}
 /* revisão A (28/12): "Perguntar à IA" alinhada ao texto e com forma de botão secundário */
@@ -1636,6 +1632,7 @@ html[data-estilo=relevo] button.ia-t{align-self:flex-start;background:var(--bg);
 html[data-estilo=relevo] .emalerta.responder .pz-r{display:flex;align-items:center;gap:12px}
 html[data-estilo=relevo] .emalerta.responder .pz-r>div{flex:1 1 auto;min-width:0}
 html[data-estilo=relevo] .emalerta.responder .pz-r .idade{order:2;margin-left:auto;flex:none}
-html[data-estilo=relevo] .gch .ganchos button{font-size:12px!important;line-height:1.25;text-wrap:balance;hyphens:none;padding:6px 4px;min-height:48px}
-html[data-estilo=relevo] #hist button.link.ia-t{background:var(--bg)!important;box-shadow:var(--r-lift-s)!important;border-radius:999px!important;padding:0 20px!important;min-height:44px;display:inline-flex;align-items:center;align-self:flex-start;text-decoration:none!important;color:var(--coral-t)!important}
 html[data-estilo=relevo] .ia-av{text-wrap:pretty}
+/* rodada C (28/12): "Perguntar à IA" da ficha pelo seletor real; aba ativa em coral */
+html[data-estilo=relevo] .hist-a [data-a=hist-ia]{background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 20px;min-height:44px;display:inline-flex;align-items:center;align-self:flex-start;color:var(--coral-t);text-decoration:none}
+html[data-estilo=relevo] .abas button[aria-selected=true]{color:var(--coral-t)}
