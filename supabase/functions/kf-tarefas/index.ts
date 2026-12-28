@@ -700,7 +700,8 @@ function talkDoEvento(e) {
 }
 const ROTULO_MIDIA = { voice: '[áudio]', audio: '[áudio]', picture: '[imagem]', video: '[vídeo]', file: '[arquivo]', sticker: '[figurinha]', location: '[localização]', contact: '[contato]' };
 // telefone, CPF e outros números longos não seguem para a IA
-function semNumeros(t) { return String(t || '').replace(/\d[\d .()\/-]{6,}\d/g, '[número]'); }
+// caracteres invisíveis (marca de anúncio no começo da mensagem) saem antes
+function semNumeros(t) { return String(t || '').replace(/[\u200b-\u200f\u2060-\u2064\ufeff]/g, '').replace(/\d[\d .()\/-]{6,}\d/g, '[número]'); }
 // mensagens recebidas depois da última resposta de alguém da equipe, da mais antiga para a mais nova
 function recebidoDe(mensagens) {
   const ms = [...(mensagens || [])].filter(m => m && Number(m.created_at) > 0).sort((a, b) => a.created_at - b.created_at);

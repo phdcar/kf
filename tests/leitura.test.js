@@ -38,3 +38,14 @@ assert.ok(recebidoDe([m(10, 'incoming', 'a'.repeat(2000))]).texto.length <= 800)
 assert.ok(!/console\.(log|error)\([^)]*lido\.texto/.test(src));
 assert.ok(!/tarefas_srv_cache[^\n]*(lido\.texto|recebidoDe|lerRecebido)/.test(src));
 console.log('leitura: ok');
+
+// conversa real (28/12): mensagem de anúncio com caracteres invisíveis, robô no meio, depois a pergunta
+{
+  const r = recebidoDe([
+    { created_at: 1, type: 'incoming', author: { type: 'external' }, text: 'O\ufeff\u200c\u200c\ufefflá, gostaria de saber mais sobre a consulta.' },
+    { created_at: 2, type: 'outgoing', author: { type: 'bot' }, text: 'Mensagem automática' },
+    { created_at: 3, type: 'incoming', author: { type: 'external' }, text: 'Gostaria de saber sobre cursos, mentoria, etc…' },
+  ]);
+  if (r.n !== 2 || !r.texto.startsWith('Olá, gostaria') || !r.texto.includes('cursos, mentoria') || /[\u200b-\u200f\ufeff]/.test(r.texto) || r.texto.includes('automática')) { console.error('FALHA: conversa real', r); process.exit(1); }
+  console.log('ok: invisíveis removidos e robô não corta a leitura');
+}
