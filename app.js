@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 135;
+const VERSAO = 136;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2133,15 +2133,30 @@ async function mudar(id, estado, mot, semAviso, volta, nota, modo, pend) {
   if (antesAt && !atrasadas(p).length) return toast('Nada mais atrasado. Respira 🌷', true, undo);
   toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'A pessoa'), false, undo);
 }
-// Aprender com o que foi enviado (28/12): guarda só o lead, a tela, o tipo da ideia e quem copiou. O texto não sai daqui.
-// Falha em silêncio: copiar e abrir no Kommo nunca depende deste registro.
-function registrarCopia(a) {
-  const lead = Number((a.getAttribute('href') || '').match(/\/leads\/detail\/(\d+)/)?.[1]);
+// Aprender com o que foi enviado (28/12): cada cópia, de qualquer botão, vai à função com o texto (sem nomes),
+// a situação, a origem e a versão do app. Sem lead conhecido não há o que cruzar depois, então não grava.
+const TELA_ACAO = { 'gch-copiar': ['gancho', 'ia'], 'ia-copiar': ['pergunta', 'ia'], 'cad-copiar': ['caminho', 'modelo'], 'copiar-hero': ['proxima', 'modelo'], 'copiar': ['tarefa', 'modelo'], 'copiar-se': ['lista', 'modelo'] };
+function limpaNomes(txt, nome) {
+  let s = String(txt);
+  for (const p of [String(nome || '').trim(), ...String(nome || '').trim().split(/\s+/)]) if (p.length >= 3) s = s.split(p).join('[nome]');
+  return s;
+}
+function registrarCopia(btn, alvo) {
+  const b = btn.closest('a, button') || btn;
+  let tela = b.dataset.cop, ideia = b.dataset.ideia;
+  if (!tela) [tela, ideia] = TELA_ACAO[b.dataset.a] || ['copia', 'modelo'];
+  const cont = b.closest('[data-id], [data-hero]');
+  const tid = cont ? Number(cont.dataset.id ?? cont.dataset.hero) : NaN;
+  const vista = Number.isFinite(tid) && tid > 0 ? acharV(tid)[0] : null;
+  const lead = Number((b.getAttribute('href') || '').match(/\/leads\/detail\/(\d+)/)?.[1]) || Number(vista?.lead) || (tela === 'gancho' ? Number(gch?.esp?.lead) : 0);
   if (!(lead > 0)) return;
-  funcao({ acao: 'registrar_copia', lead, tela: a.dataset.cop, ideia: a.dataset.ideia || 'ia' }).catch(() => {});
+  const nome = vista?.n || gch?.n || '';
+  const situacao = vista?.x || (tela === 'gancho' ? (gch?.esp ? 'esperando_resposta' : 'ficha') : '');
+  funcao({ acao: 'registrar_copia', lead, tela, ideia: ideia || 'ia', situacao: String(situacao).slice(0, 80), origem: vista?.tp?.tipo || '', texto: limpaNomes(alvo?.textContent || '', nome).slice(0, 2000), regras: VERSAO }).catch(() => {});
 }
 function copiar(btn, alvo) {
   if (!alvo) return;
+  registrarCopia(btn, alvo);
   const txt = alvo.textContent, rot = btn.textContent;
   Promise.resolve().then(() => navigator.clipboard.writeText(txt)).then(() => {
     btn.textContent = 'Copiado ✓'; btn.classList.add('ok');
@@ -2250,7 +2265,7 @@ function ditar(btn) {
 // ---------- cliques ----------
 document.addEventListener('click', e => {
   const ko = e.target.closest('a.kommo-abrir[data-cop]');
-  if (ko) { const alvo = ko.closest('.task, .hero, .gch')?.querySelector('.msg, .hero-m, #gchmsg'); if (alvo) copiar(ko, alvo); registrarCopia(ko); return; }
+  if (ko) { const alvo = ko.closest('.task, .hero, .gch')?.querySelector('.msg, .hero-m, #gchmsg'); if (alvo) copiar(ko, alvo); return; }
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (a === 'pac-abrir') { pacAberto = !pacAberto; renderHistT(); return; }
   if (a === 'mapa-abrir') { mapaAberto = true; pedirMapa(false); return; }
