@@ -1619,3 +1619,8 @@ html[data-estilo=relevo] .folha{box-shadow:inset 0 1px 0 light-dark(rgb(255 255 
 html[data-estilo=relevo] .ganchos button{font-size:12.5px;line-height:1.25;hyphens:auto;padding-right:14px}
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{color:light-dark(#6E2C16,var(--coral-t))}
 html[data-estilo=relevo] .ganchos button[aria-checked=true] .gch-star,html[data-estilo=relevo] .ganchos button .gch-star{right:6px;top:4px}
+
+/* entrega 1 (28/12, revisão): a ficha é .gaveta, não .folha; mesma sombra própria. Abas das respostas em colunas pelo texto */
+html[data-estilo=relevo] .gaveta,html[data-estilo=relevo] .gaveta.on,html[data-estilo=relevo] aside#hist.gaveta.on{box-shadow:inset 0 1px 0 light-dark(rgb(255 255 255/.9),rgb(255 255 255/.08)),0 -10px 24px light-dark(rgb(40 56 49/.16),rgb(0 0 0/.5))}
+html[data-estilo=relevo] .ganchos{display:flex}
+html[data-estilo=relevo] .ganchos button{flex:1 1 auto;padding:0 4px;text-wrap:balance;min-width:0}
