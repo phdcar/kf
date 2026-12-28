@@ -1605,3 +1605,11 @@ html[data-estilo=relevo] .avv-r b,html[data-estilo=relevo] .avv-n{color:var(--co
 html[data-estilo=relevo] .avv-k{background:var(--coral);color:#2a120b;text-shadow:none}
 html[data-estilo=relevo] .avv-t{stroke:var(--sunk-t,rgb(0 0 0/.12))}
 html[data-estilo=relevo] .avv-p{stroke:var(--coral-d)}
+
+/* revisão do coordenador (28/12, 2): cada pessoa da espera é peça saltada, toque de 44 px; coral no aviso */
+html[data-estilo=relevo] .emalerta.responder .pz{background:var(--bg);box-shadow:var(--r-lift-s);border:0;border-radius:18px;padding:12px 14px;margin:10px 0;min-height:44px}
+html[data-estilo=relevo] .emalerta.responder .pz-sep{border:0}
+html[data-estilo=relevo] .avv-n{background:var(--bg);color:var(--coral-t);box-shadow:var(--r-sunk-s)}
+html[data-estilo=relevo] .arv-as-b,html[data-estilo=relevo] .arv-l button{color:var(--coral-t)}
+html[data-estilo=relevo] .arv-l button{box-shadow:var(--h-cartao)}
+html[data-estilo=relevo] .arv-l button svg{color:var(--coral-t)}
