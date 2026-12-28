@@ -1,94 +1,181 @@
-// Arquivo dos áudios (28/12): Kommo, Storage e banco simulados. Uso: node tests/arquivo-audios.test.js
+// Arquivo dos áudios (28/12): Kommo, Storage, OpenAI e banco simulados. Uso: node tests/arquivo-audios.test.js
 const assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/kf-tarefas/index.ts'), 'utf8');
 const bloco = src.slice(src.indexOf('// BEGIN arquivo-audios'), src.indexOf('// END arquivo-audios'));
+const LINK = 'https://drive-c.kommo.com/secreto-123';
 
-function montar({ falhaUpload = false, falhaApagar = [], baixa = true, transcricao = null } = {}) {
-  const banco = { audios: new Map(), cache: 0, chamadas: [] };
-  const storage = new Map();   // caminho -> bytes
-  const rpc = async (fn, corpo) => {
-    banco.chamadas.push(fn);
-    if (fn === 'tarefas_srv_audios_existentes') return [...corpo.p_ids].filter(id => banco.audios.has(id));
-    if (fn === 'tarefas_srv_audios_guardar') { if (!banco.audios.has(corpo.p_msg_id)) banco.audios.set(corpo.p_msg_id, { talk: corpo.p_talk, caminho: corpo.p_caminho, texto: corpo.p_texto }); return null; }
-    if (fn === 'tarefas_srv_audios_vencidos') return [...banco.audios].filter(([, v]) => v.vencido).map(([id, v]) => ({ msg_id: id, caminho: v.caminho }));
-    if (fn === 'tarefas_srv_audios_da_conversa') return [...banco.audios].filter(([, v]) => v.talk === corpo.p_talk).map(([id, v]) => ({ msg_id: id, caminho: v.caminho }));
-    if (fn === 'tarefas_srv_audios_remover') { for (const id of corpo.p_msg_ids) banco.audios.delete(id); return corpo.p_msg_ids.length; }
-    if (fn === 'tarefas_srv_conversas_apagar') { banco.cache++; return 1; }
-    throw new Error('rpc desconhecida ' + fn);
+function montar(o = {}) {
+  const log = { rpc: [], storage: [], kommo: [] };
+  const fila = new Map(), audios = new Map(), excluidas = new Set();
+  const msgs = o.msgs || {};                  // talk -> [mensagens]
+  const eventos = o.eventos || [];
+  const rpc = async (fn, c) => {
+    log.rpc.push([fn, c]);
+    switch (fn) {
+      case 'tarefas_srv_arquivo_enfileirar': for (const i of c.p_itens) if (!audios.has(i.msg_id) && !excluidas.has(i.talk_id) && !fila.has(i.msg_id)) fila.set(i.msg_id, { ...i, tentativas: 0, motivo: null }); return null;
+      case 'tarefas_srv_arquivo_proximos': return [...fila.values()].filter(x => !x.motivo).sort((a, b) => a.criado - b.criado).slice(0, c.p_limite).map(x => ({ msg_id: x.msg_id, talk_id: x.talk_id, criado: x.criado, tentativas: x.tentativas }));
+      case 'tarefas_srv_arquivo_falhou': { const x = fila.get(c.p_msg_id); x.tentativas++; if (x.tentativas >= 5) x.motivo = c.p_motivo; return x.tentativas; }
+      case 'tarefas_srv_arquivo_desistir': fila.get(c.p_msg_id).motivo = c.p_motivo; return null;
+      case 'tarefas_srv_arquivo_concluir': fila.delete(c.p_msg_id); audios.set(c.p_msg_id, { talk: c.p_talk, caminho: c.p_caminho, texto: c.p_texto || null, tentativas_texto: 0 }); return null;
+      case 'tarefas_srv_audios_completar_texto': return 0;
+      case 'tarefas_srv_audios_sem_texto': return [...audios].filter(([, v]) => !v.texto && v.tentativas_texto < 5).map(([id, v]) => ({ msg_id: id, talk_id: v.talk, caminho: v.caminho }));
+      case 'tarefas_srv_audios_texto': { const v = audios.get(c.p_msg_id); if (c.p_texto) v.texto = c.p_texto; else v.tentativas_texto++; return v.tentativas_texto; }
+      case 'tarefas_srv_audios_remover': for (const id of c.p_msg_ids) audios.delete(id); return c.p_msg_ids.length;
+      case 'tarefas_srv_audios_da_conversa': return [...audios].filter(([, v]) => v.talk === c.p_talk).map(([id, v]) => ({ msg_id: id, caminho: v.caminho }));
+      case 'tarefas_srv_audios_vencidos': return [...audios].filter(([, v]) => v.vencido).map(([id, v]) => ({ msg_id: id, caminho: v.caminho }));
+      case 'tarefas_srv_conversa_excluir': excluidas.add(c.p_talk); for (const [id, x] of fila) if (x.talk_id === c.p_talk) fila.delete(id); return 1;
+      case 'tarefas_srv_conversas_excluidas_lista': return [...excluidas];
+      case 'tarefas_srv_cron_valido': return true;
+      default: throw new Error('rpc desconhecida ' + fn);
+    }
   };
+  const storage = o.storage || new Map();
   const fetch = async (url, op = {}) => {
     const caminho = url.split('/audios-kf/')[1];
-    if (op.method === 'POST') {
-      if (falhaUpload) return { ok: false, status: 500 };
-      storage.set(caminho, op.body); return { ok: true, status: 200 };
+    if (url.includes('drive-c.kommo.com') || url.includes('storage.googleapis.com')) {
+      log.storage.push(['baixou']);
+      if (o.baixa === 'erro') return { ok: false, status: 500, body: { cancel() {} } };
+      if (o.baixa === 'grande') return { ok: true, status: 200, headers: new Map([['content-length', '9000000']]), body: { cancel() {} } };
+      return { ok: true, status: 200, headers: new Map([['content-length', '3'], ['content-type', 'audio/ogg']]), body: { cancel() {} }, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
     }
+    if (op.method === 'POST') { if (o.upload === 'erro') return { ok: false, status: 500 }; storage.set(caminho, op.body); log.storage.push(['subiu']); return { ok: true, status: 200 }; }
     if (op.method === 'DELETE') {
-      if (falhaApagar.includes(caminho)) return { ok: false, status: 500 };
-      storage.delete(caminho); return { ok: true, status: 200 };
+      if ((o.apagar || {})[caminho]) { const r = (o.apagar || {})[caminho]; return { ok: false, status: r.status, text: async () => r.corpo || '' }; }
+      storage.delete(caminho); log.storage.push(['apagou']); return { ok: true, status: 200, text: async () => '' };
     }
-    throw new Error('fetch inesperado');
+    // GET do objeto (texto)
+    if (storage.has(caminho)) return { ok: true, status: 200, headers: new Map([['content-type', 'audio/ogg']]), arrayBuffer: async () => storage.get(caminho).buffer };
+    return { ok: false, status: 404 };
   };
-  const baixarAudio = async () => (baixa ? { bytes: new Uint8Array([1, 2, 3]), tipo: 'audio/ogg', grande: false } : null);
-  const cacheTranscricao = async () => transcricao;
-  const { arquivarAudios, descartarAudios, apagarConversa } = new Function(
-    'rpc', 'fetch', 'URL_DB', 'SRK', 'baixarAudio', 'cacheTranscricao', 'console',
-    `${bloco}; return { arquivarAudios, descartarAudios, apagarConversa };`
-  )(rpc, fetch, 'https://x.supabase.co', 'chave', baixarAudio, cacheTranscricao, { error() {} });
-  return { banco, storage, arquivarAudios, descartarAudios, apagarConversa };
+  const kommo = async (p) => {
+    log.kommo.push(p);
+    if (p.startsWith('/api/v4/events')) { const pg = Number(new URL('http://x' + p).searchParams.get('page')); const pedaco = eventos.slice((pg - 1) * 100, pg * 100); return { _embedded: { events: pedaco } }; }
+    const t = Number(p.match(/talks\/(\d+)/)[1]);
+    return { _embedded: { messages: msgs[t] || [] } };
+  };
+  const cacheTranscricao = async () => null;
+  const transcrever = o.transcrever === undefined ? (async () => 'olá, quero saber o valor') : o.transcrever;
+  const talkDoEvento = (e) => e.talk;
+  const env = (k) => (k === 'OPENAI_API_KEY' ? (o.semOpenAI ? '' : 'chave') : '');
+  const f = new Function('rpc', 'fetch', 'kommo', 'URL_DB', 'SRK', 'KOMMO', 'AUDIO_HOSTS', 'AUDIO_TIMEOUT_MS', 'cacheTranscricao', 'transcrever', 'talkDoEvento', 'env', 'console',
+    `${bloco}; return { enfileirarAudios, arquivarFila, apagarCaminhos, descartarAudios, apagarConversa, cargaAudios, ARQUIVO_POR_PASSADA };`);
+  const api = f(rpc, fetch, kommo, 'https://x.supabase.co', 'chave', 'https://kfclnc979.kommo.com', ['drive-c.kommo.com', 'storage.googleapis.com'], 12000, cacheTranscricao, transcrever, talkDoEvento, env, { error() {} });
+  return { ...api, log, fila, audios, excluidas, storage };
 }
 
-const T = 1767000000;  // segundos (dezembro de 2025, em UTC)
-const voz = (id, extra = {}) => ({ id, message_type: 'voice', created_at: T, attachment: { link: 'https://drive-c.kommo.com/x' }, type: 'incoming', ...extra });
-const texto = (id) => ({ id, message_type: 'text', created_at: T, type: 'incoming' });
+const voz = (id, t = 1767000000, extra = {}) => ({ id, message_type: 'voice', created_at: t, type: 'incoming', author: { type: 'external' }, attachment: { link: LINK + '/' + id }, ...extra });
+const texto = (id, t = 1767000000) => ({ id, message_type: 'text', created_at: t, type: 'incoming', author: { type: 'external' } });
 
 (async () => {
-  // arquiva só voz, com o caminho sem dado pessoal, e guarda a transcrição quando existe
-  let s = montar({ transcricao: 'oi, quero saber o valor' });
-  let n = await s.arquivarAudios(42, [voz('m1'), texto('t1')]);
-  assert.strictEqual(n, 1);
-  assert.ok(s.banco.audios.has('m1') && !s.banco.audios.has('t1'));
-  const caminho = s.banco.audios.get('m1').caminho;
-  assert.ok(/^\d{4}-\d{2}-\d{2}\/42\/m1$/.test(caminho), caminho);
-  assert.strictEqual(s.banco.audios.get('m1').texto, 'oi, quero saber o valor');
+  // 1. na leitura, só a voz entra na fila, sem link
+  let s = montar();
+  await s.enfileirarAudios(42, [voz('v1'), texto('t1')]);
+  assert.strictEqual(s.fila.size, 1);
+  assert.ok(!JSON.stringify(s.log.rpc).includes('https'), 'nenhum link em registro');
 
-  // repetir a passada não duplica nem envia de novo
-  n = await s.arquivarAudios(42, [voz('m1')]);
-  assert.strictEqual(n, 0);
+  // 2. arquiva com caminho sem dado pessoal e com a transcrição
+  s = montar({ msgs: { 42: [voz('v1')] } });
+  await s.enfileirarAudios(42, [voz('v1')]);
+  let r = await s.arquivarFila(40000);
+  assert.strictEqual(r.arquivados, 1);
+  assert.ok(/^\d{4}-\d{2}-\d{2}\/42\/v1$/.test(s.audios.get('v1').caminho), s.audios.get('v1').caminho);
+  assert.strictEqual(s.audios.get('v1').texto, 'olá, quero saber o valor');
+  assert.strictEqual(s.fila.size, 0, 'concluído sai da fila');
 
-  // falha de upload: não lança, não grava linha
-  s = montar({ falhaUpload: true });
-  n = await s.arquivarAudios(7, [voz('m2')]);
-  assert.strictEqual(n, 0);
-  assert.strictEqual(s.banco.audios.size, 0);
+  // 3. falha de download: conta tentativa, não some e não para a passada
+  s = montar({ baixa: 'erro', msgs: { 7: [voz('v2', 1767000000)] } });
+  await s.enfileirarAudios(7, [voz('v2')]);
+  r = await s.arquivarFila(40000);
+  assert.strictEqual(r.falharam, 1);
+  assert.strictEqual(s.fila.get('v2').tentativas, 1, 'com tentativa contada');
+  assert.strictEqual(s.audios.size, 0);
 
-  // download recusado (host fora da lista): não grava, não lança
-  s = montar({ baixa: false });
-  assert.strictEqual(await s.arquivarAudios(7, [voz('m3')]), 0);
+  // 4. cinco falhas: desiste com motivo, sem link
+  for (let i = 0; i < 4; i++) await s.arquivarFila(40000);
+  assert.strictEqual(s.fila.get('v2').motivo, 'download 500');
+  assert.ok(!String(s.fila.get('v2').motivo).includes('http'));
 
-  // descarte: apaga no Storage e só então tira a linha; falha no Storage mantém a linha
-  s = montar({ falhaApagar: ['2025-01-01/9/antigo2'] });
-  s.banco.audios.set('antigo1', { talk: 9, caminho: '2025-01-01/9/antigo1', vencido: true });
-  s.banco.audios.set('antigo2', { talk: 9, caminho: '2025-01-01/9/antigo2', vencido: true });
-  s.banco.audios.set('novo', { talk: 9, caminho: '2026-12-20/9/novo', vencido: false });
-  const d = await s.descartarAudios(365);
-  assert.deepStrictEqual({ candidatos: d.candidatos, apagados: d.apagados, falhou: d.falhou }, { candidatos: 2, apagados: 1, falhou: 1 });
-  assert.ok(!s.banco.audios.has('antigo1') && s.banco.audios.has('antigo2') && s.banco.audios.has('novo'));
+  // 5. acima do limite: desiste na hora, com motivo
+  s = montar({ baixa: 'grande', msgs: { 8: [voz('v3')] } });
+  await s.enfileirarAudios(8, [voz('v3')]);
+  r = await s.arquivarFila(40000);
+  assert.strictEqual(r.desistiram, 1);
+  assert.strictEqual(s.fila.get('v3').motivo, 'acima de 5 MB');
 
-  // apagar conversa: se algum áudio falhar, o texto do cache fica
-  s = montar({ falhaApagar: ['2026-12-01/5/b'] });
-  s.banco.audios.set('a', { talk: 5, caminho: '2026-12-01/5/a' });
-  s.banco.audios.set('b', { talk: 5, caminho: '2026-12-01/5/b' });
-  let r = await s.apagarConversa(5);
-  assert.strictEqual(r.falhou, 1);
-  assert.strictEqual(r.cache_apagado, 0);
-  assert.strictEqual(s.banco.cache, 0);
-  // tudo certo: apaga o cache também
-  s = montar();
-  s.banco.audios.set('a', { talk: 5, caminho: '2026-12-01/5/a' });
-  r = await s.apagarConversa(5);
-  assert.strictEqual(r.apagados, 1);
-  assert.strictEqual(r.cache_apagado, 1);
-  assert.strictEqual(s.banco.audios.size, 0);
+  // 6. upload falhou: tentativa, sem linha
+  s = montar({ upload: 'erro', msgs: { 9: [voz('v4')] } });
+  await s.enfileirarAudios(9, [voz('v4')]);
+  r = await s.arquivarFila(40000);
+  assert.strictEqual(r.falharam, 1);
+  assert.strictEqual(s.audios.size, 0);
+
+  // 7. orçamento de tempo: zero não baixa nada e não lança
+  s = montar({ msgs: { 10: [voz('v5')] } });
+  await s.enfileirarAudios(10, [voz('v5')]);
+  r = await s.arquivarFila(-1);  // sem tempo nenhum
+  assert.strictEqual(r.arquivados, 0);
+  assert.strictEqual(s.log.storage.filter(x => x[0] === 'baixou').length, 0);
+
+  // 8. filtro antes do corte: em lote, pega 10 e deixa o resto na fila
+  const muitas = Array.from({ length: 15 }, (_, i) => voz('w' + i, 1767000000 + i));
+  s = montar({ msgs: { 11: muitas } });
+  await s.enfileirarAudios(11, muitas);
+  r = await s.arquivarFila(40000);
+  assert.strictEqual(r.arquivados, 10);
+  assert.strictEqual(s.fila.size, 5, 'o resto fica para a próxima passada');
+
+  // 9. OpenAI fora: arquiva mesmo assim, e o texto tenta depois, sem perder o áudio
+  s = montar({ semOpenAI: true, msgs: { 12: [voz('x1')] } });
+  await s.enfileirarAudios(12, [voz('x1')]);
+  r = await s.arquivarFila(40000);
+  assert.strictEqual(r.arquivados, 1);
+  assert.strictEqual(s.audios.get('x1').texto, null);
+  assert.ok(s.storage.size === 1, 'o áudio está no Storage');
+
+  // 10. texto depois: transcreve a partir do Storage, sem link; sem resposta conta tentativa
+  s = montar({ msgs: { 13: [voz('y1')] } });
+  await s.enfileirarAudios(13, [voz('y1')]);
+  await s.arquivarFila(40000);
+  s.audios.get('y1').texto = null;
+  await s.arquivarFila(40000);
+  assert.strictEqual(s.audios.get('y1').texto, 'olá, quero saber o valor');
+  s = montar({ transcrever: async () => null, msgs: { 14: [voz('z1')] } });
+  await s.enfileirarAudios(14, [voz('z1')]);
+  await s.arquivarFila(40000);
+  s.audios.get('z1').texto = null;
+  await s.arquivarFila(40000);
+  assert.strictEqual(s.audios.get('z1').tentativas_texto, 2, 'cada passada sem texto conta uma tentativa');
+
+  // 11. apagar: NoSuchKey (400 com corpo) e 404 contam como removido; erro de verdade mantém a linha
+  s = montar({ apagar: { 'a/1': { status: 400, corpo: '{"error":"not_found","message":"Object not found"}' }, 'a/2': { status: 404 }, 'a/3': { status: 500 } } });
+  s.audios.set('m1', { talk: 5, caminho: 'a/1', vencido: true }); s.audios.set('m2', { talk: 5, caminho: 'a/2', vencido: true }); s.audios.set('m3', { talk: 5, caminho: 'a/3', vencido: true });
+  let d = await s.descartarAudios(0);
+  assert.deepStrictEqual({ apagados: d.apagados, falhou: d.falhou }, { apagados: 2, falhou: 1 });
+  assert.ok(s.audios.has('m3') && !s.audios.has('m1') && !s.audios.has('m2'));
+
+  // 12. apagar conversa: excluir primeiro; com falha, a linha fica e a conversa segue excluída; a segunda chamada repete
+  s = montar({ apagar: { 'c/1': { status: 500 } } });
+  s.audios.set('n1', { talk: 77, caminho: 'c/1' }); s.audios.set('n2', { talk: 77, caminho: 'c/2' });
+  s.fila.set('n3', { msg_id: 'n3', talk_id: 77, criado: 1, tentativas: 0, motivo: null });
+  let ap = await s.apagarConversa(77);
+  assert.strictEqual(ap.falhou, 1);
+  assert.ok(s.excluidas.has(77), 'excluída já na primeira chamada');
+  assert.strictEqual(s.fila.has('n3'), false, 'fila da conversa sai');
+  assert.ok(s.audios.has('n1') && !s.audios.has('n2'));
+  ap = await s.apagarConversa(77);
+  assert.ok(s.audios.has('n1'), 'continua falhando enquanto o Storage recusar');
+  // a aquecer não lê conversa excluída: a lista do banco a marca
+
+  // 13. carga: só enfileira o período e pula as excluídas; devolve o ponto
+  const ev = [{ talk: 20 }, { talk: 21 }, { talk: 22 }];
+  s = montar({ eventos: ev, msgs: { 20: [voz('p1', 1767000000)], 21: [voz('p2', 1700000000)], 22: [voz('p3', 1767000100)] } });
+  s.excluidas.add(22);
+  const c = await s.cargaAudios({ de: '2025-12-29', ate: '2025-12-31' });
+  assert.strictEqual(c.pronto, true);
+  assert.ok(s.fila.has('p1') && !s.fila.has('p2') && !s.fila.has('p3'), 'período e excluídas');
+
+  // 14. nenhum link aparece em nenhuma chamada ao banco
+  assert.ok(!JSON.stringify(s.log.rpc).includes('https'));
 
   console.log('arquivo-audios: ok');
 })().catch(e => { console.error(e); process.exit(1); });
