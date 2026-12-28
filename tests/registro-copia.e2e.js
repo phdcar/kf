@@ -1,5 +1,4 @@
-// "Aprender com o que foi enviado" (28/12): cada toque em "Copiar e abrir no Kommo" manda à função só o lead, a tela,
-// o tipo da ideia e nada do texto. Dados inventados; nada sai para a internet.
+// "Aprender com o que foi enviado" (28/12): cada cópia manda à função o lead, a tela, o tipo da ideia, a situação e o texto sem nomes. Dados inventados; nada sai para a internet.
 // Uso: node tests/registro-copia.e2e.js   (precisa do Playwright com Chromium)
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium, devices } = require('playwright');
@@ -47,8 +46,9 @@ const srv = http.createServer((q, r) => {
   ok(envios.length === 1, `um toque gera um registro (${envios.length})`);
   const e = envios[0] || {};
   ok(e.acao === 'registrar_copia' && e.lead === 556 && e.tela === 'proxima' && e.ideia === 'modelo', 'registro leva lead, tela e tipo da ideia');
-  ok(!JSON.stringify(e).includes('Oi, Ana'), 'o texto copiado não vai ao registro');
-  ok(!JSON.stringify(e).includes('Ana Lima'), 'o nome da paciente não vai ao registro');
+  ok(e.texto === 'Oi, [nome]! Tudo bem?', `o texto vai sem o nome da paciente (${e.texto})`);
+  ok(e.situacao === 'Lead novo', 'registro leva a situação que a equipe via');
+  ok(!JSON.stringify(e).includes('Ana'), 'nenhum pedaço do nome da paciente vai ao registro');
   ok(erros.length === 0, `sem erros na página (${erros.join(' | ') || 'nenhum'})`);
   await b.close(); srv.close();
   console.log(falhas ? `\n${falhas} falha(s)` : '\nTodos os testes passaram.');
