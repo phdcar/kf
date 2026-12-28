@@ -1197,7 +1197,7 @@ html[data-estilo=relevo]{
   --r-sunk-s:inset 4px 4px 8px light-dark(rgb(104 124 114/.45),rgb(0 0 0/.6)),inset -4px -4px 8px light-dark(rgb(255 255 255/.88),rgb(255 255 255/.06));
 }
 /* saltado grande: cartões, folhas e a barra de abas */
-html[data-estilo=relevo] :is(.pano,.pano2,.carta,.emalerta:not(.vivo),.placar,.foco-c,.hist-dia,.conv,.msg,.ia-ctx,.ver,.aviso,.tile.zero,.tq,.rd-g div,.hero:not(.urg):not(.feito),.folha,.gaveta,.abas){box-shadow:var(--r-lift)}
+html[data-estilo=relevo] :is(.pano,.pano2,.carta,.emalerta:not(.vivo),.placar,.foco-c,.hist-dia,.conv,.msg,.ia-ctx,.ver,.aviso,.tile.zero,.tq,.rd-g div,.hero:not(.urg):not(.feito),.abas){box-shadow:var(--r-lift)}
 html[data-estilo=relevo] .chip:not(.zero):not(.sos){box-shadow:var(--r-lift-s)}
 /* botões secundários: saltados pequenos, sem borda */
 html[data-estilo=relevo] :is(.mini,.ghost,.hero-a .ghost,.foco-nav .ghost,.qa>button,.qa>a,.nomes span,.nomes button,.radar .copy,.segurar){box-shadow:var(--r-lift-s);border-color:transparent}
@@ -1301,7 +1301,7 @@ html[data-estilo=relevo]{
   --grnbg:color-mix(in srgb,var(--grn) 12%,var(--bg));
   --lilbg:color-mix(in srgb,var(--lil) 8%,var(--bg));
 }
-html[data-estilo=relevo] :is(.hero,.hero.feito,.hero.urg,.sos-box,.sos-box.ok,.radar,.emalerta,.adiar,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.tile,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.folha,.gaveta,.chip,.chip.zero,.pac-t,.pac-n,.nomes span,.nomes button,.ganchos button,.mini,.ghost,.filtro,.ia-ex button,.ia-pr-l button){border-color:transparent}
+html[data-estilo=relevo] :is(.hero,.hero.feito,.hero.urg,.sos-box,.sos-box.ok,.radar,.emalerta,.adiar,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.tile,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.chip,.chip.zero,.pac-t,.pac-n,.nomes span,.nomes button,.ganchos button,.mini,.ghost,.filtro,.ia-ex button,.ia-pr-l button){border-color:transparent}
 html[data-estilo=relevo] :is(.hero,.hero.feito,.tile,.tile.zero,.chip,.chip.zero,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.adiar){box-shadow:var(--r-lift)}
 html[data-estilo=relevo] .hero.urg{box-shadow:inset 4px 0 0 var(--coral-d),var(--r-lift)}
 html[data-estilo=relevo] .trilho .agora{background:var(--coral-d)}
@@ -1350,7 +1350,7 @@ html[data-estilo=relevo] .hero.feito .hero-k{color:var(--grn)}
 html[data-estilo=relevo] .hero.feito h3::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--grn);margin-right:8px;vertical-align:middle}
 html[data-estilo=relevo] .mapa-btn{background:var(--bg);border:0;box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{border-radius:28px 28px 0 0!important}
-html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px))!important;box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .folha,html[data-estilo=relevo] .folha.ia{padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px))!important}
 html[data-estilo=relevo] .task .qa{padding:7px;margin:6px 0 4px 48px;border-radius:24px;background:var(--bg);box-shadow:var(--r-sunk);width:calc(100% - 48px);gap:8px}
 html[data-estilo=relevo] .acoes{display:flex!important;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:0;margin-top:14px;box-shadow:none;background:none}
 html[data-estilo=relevo] .adiar{background:var(--bg);box-shadow:var(--r-lift-s);padding:14px}
@@ -1511,7 +1511,7 @@ html[data-estilo=relevo] .abas button[aria-selected=true],html[data-estilo=relev
 html[data-estilo=relevo]{--bg:light-dark(#D2DAD5,#2B3133)}
 
 /* Relevo, 6ª rodada (24/12): tarefas e grupos das folhas como peças saltadas; parede de verdade (pseudo-elemento) no cartão Próxima e nas abas; nomes sem sublinhado */
-html[data-estilo=relevo] .folha{background:var(--bg);box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .folha{background:var(--bg)}
 html[data-estilo=relevo] .folha .task,html[data-estilo=relevo] .folha .grupo,html[data-estilo=relevo] .ajustes .grupo,html[data-estilo=relevo] #hist .hold{background:var(--bg);border-radius:22px;padding:14px;box-shadow:var(--r-lift-s);margin:12px 0}
 html[data-estilo=relevo] .folha :is(.nm,.n,button b,strong),html[data-estilo=relevo] #hist :is(.nm,strong){text-decoration:none}
 html[data-estilo=relevo] .grupo{position:relative}
@@ -1615,13 +1615,13 @@ html[data-estilo=relevo] .arv-l button{box-shadow:var(--h-cartao)}
 html[data-estilo=relevo] .arv-l button svg{color:var(--coral-t)}
 
 /* entrega 1 (28/12): sombra própria da folha (sem luz externa); estrela e rótulo das abas com respiro; contraste do coral claro */
-html[data-estilo=relevo] .folha{box-shadow:inset 0 1px 0 light-dark(rgb(255 255 255/.9),rgb(255 255 255/.08)),0 -10px 24px light-dark(rgb(40 56 49/.16),rgb(0 0 0/.5))}
+html[data-estilo=relevo] :is(.folha,.gaveta){box-shadow:inset 0 1px 0 light-dark(rgb(255 255 255/.9),rgb(255 255 255/.08)),0 -10px 24px light-dark(rgb(40 56 49/.16),rgb(0 0 0/.5))}
 html[data-estilo=relevo] .ganchos button{font-size:12.5px;line-height:1.25;hyphens:auto;padding-right:14px}
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{color:light-dark(#6E2C16,var(--coral-t))}
 html[data-estilo=relevo] .ganchos button[aria-checked=true] .gch-star,html[data-estilo=relevo] .ganchos button .gch-star{right:6px;top:4px}
 
 /* entrega 1 (28/12, revisão): a ficha é .gaveta, não .folha; mesma sombra própria. Abas das respostas em colunas pelo texto */
-html[data-estilo=relevo] .gaveta,html[data-estilo=relevo] .gaveta.on,html[data-estilo=relevo] aside#hist.gaveta.on{box-shadow:inset 0 1px 0 light-dark(rgb(255 255 255/.9),rgb(255 255 255/.08)),0 -10px 24px light-dark(rgb(40 56 49/.16),rgb(0 0 0/.5))}
+/* sombra única das janelas que se abrem: ver a regra :is(.folha,.gaveta) acima */
 html[data-estilo=relevo] .ganchos{display:flex}
 html[data-estilo=relevo] .ganchos button{flex:1 1 auto;padding:0 4px;text-wrap:balance;min-width:0}
 
@@ -1629,3 +1629,5 @@ html[data-estilo=relevo] .ganchos button{flex:1 1 auto;padding:0 4px;text-wrap:b
 html[data-estilo=relevo] .ganchos button{font-size:12px;position:relative}
 html[data-estilo=relevo] .ganchos button .gch-star{position:absolute;top:4px;right:4px}
 html[data-estilo=relevo] .arv-l button:last-child,html[data-estilo=relevo] .arv-l>*:last-child{box-shadow:var(--h-cartao)}
+/* revisão A (28/12): "Perguntar à IA" alinhada ao texto e com forma de botão secundário */
+html[data-estilo=relevo] button.ia-t{align-self:flex-start;background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 20px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;color:var(--coral-t)}

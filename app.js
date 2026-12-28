@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 154;
+const VERSAO = 156;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -156,6 +156,8 @@ const PARTICULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
 // cartão de paciente do plano: marcado com pac, ligado a um lead ou no formato "Nome S."
 const NOME_INICIAL = /^[\p{L}'’-]+( [\p{L}'’-]+)* \p{L}\.$/u;
 const ehNome = d => !!(d && d.n && (d.pac || d.lead || NOME_INICIAL.test(String(d.n).trim())));
+// nome curto para o aviso do topo: primeiro e último nome (28/12)
+const nomeCurto = n => { const p = nomeBonito(n).split(' ').filter(Boolean); return p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : p.join(' '); };
 function nomeBonito(n) {
   const s = String(n || '').trim().replace(/\s+/g, ' ');
   if (!s) return s;
@@ -1874,7 +1876,7 @@ function desenharAviso() {
   const mais = a.n > 1 ? ` <i class="avv-n" aria-label="e mais ${a.n - 1} esperando">+${a.n - 1}</i>` : '';
   const kommo = a.x.id ? `<a class="avv-k" href="${KOMMO_URL}/leads/detail/${encodeURIComponent(a.x.id)}" target="_blank" rel="noopener">Responder</a>` : '';
   el.className = `avv${atras ? ' atras' : ''}`;
-  el.innerHTML = `<button type="button" class="avv-c" data-a="aviso-ver" aria-label="${esc(a.x.nome)} escreveu ${a.m < 1 ? 'agora' : `há ${a.m} min`}. Ver quem espera resposta"><span class="avv-r" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="avv-t"/><circle cx="18" cy="18" r="15" class="avv-p" stroke-dasharray="${(fr * C).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${a.m}<small>min</small></b></span><span class="avv-x"><b><span class="avv-nm">${esc(a.x.nome)}</span>${mais}</b><span>${sub}</span></span></button>${kommo}`;
+  el.innerHTML = `<button type="button" class="avv-c" data-a="aviso-ver" aria-label="${esc(a.x.nome)} escreveu ${a.m < 1 ? 'agora' : `há ${a.m} min`}. Ver quem espera resposta"><span class="avv-r" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="avv-t"/><circle cx="18" cy="18" r="15" class="avv-p" stroke-dasharray="${(fr * C).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${a.m}<small>min</small></b></span><span class="avv-x"><b><span class="avv-nm">${esc(nomeCurto(a.x.nome))}</span>${mais}</b><span>${sub}</span></span></button>${kommo}`;
   if (el.hidden) { el.hidden = false; requestAnimationFrame(() => el.classList.add('on')); } else el.classList.add('on');
 }
 setInterval(() => { if (document.visibilityState === 'visible') desenharAviso(); }, 20 * 1000);
