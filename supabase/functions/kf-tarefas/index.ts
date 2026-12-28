@@ -875,7 +875,7 @@ function falasPendentes(pendentes, ultima, ultimaEntradaSeg) {
   for (let i = pend.length - 1; i >= 0; i--) {
     const m = pend[i], t = String(m.texto || '');
     if (t && mantidas.length && total + t.length > LIMITE_FALAS) { deFora = i + 1; break; }
-    mantidas.unshift({ texto: t.slice(-LIMITE_FALAS), tipo: String(m.tipo || 'text'), transcrito: !!m.transcrito, quando: m.quando });
+    mantidas.unshift({ texto: t, tipo: String(m.tipo || 'text'), transcrito: !!m.transcrito, quando: m.quando });  // fala inteira; o limite só decide quantas entram
     total += t.length;
   }
   return { falas: mantidas, deFora, audiosSemTexto, atrasado };
@@ -905,6 +905,10 @@ async function juntarFalas(itens: any[]) {
     const r = falasPendentes(l ? l.pendentes || [] : [], l ? Number(l.ultima) || 0 : 0, segundosDe(x.desde));
     x.falas = r.falas; x.falasDeFora = r.deFora; x.audiosSemTexto = r.audiosSemTexto; x.falasAtrasadas = r.atrasado;
   }
+  // conversas da lista sem cache ou com cache atrasado: a rotina completa estas (mesmo sem mensagem nova)
+  const faltam = itens.filter(x => x.talk > 0 && (x.falasAtrasadas || !porTalk.has(Number(x.talk)))).map(x => Number(x.talk));
+  try { await rpc('tarefas_srv_espera_guardar', { p_talks: [...new Set(faltam)].slice(0, 200) }); }
+  catch (e) { console.error('kf-tarefas espera guardar', String((e as Error)?.message || e).slice(0, 60)); }
 }
 
 // Ficha: lê a conversa agora, guarda as falas e devolve as que estão sem resposta (sem esperar a próxima passada).
@@ -973,6 +977,20 @@ async function aquecerConversas(): Promise<{ conversas: number; pendentes?: numb
         if (/: 404\b/.test(msg)) lidas.add(talk);  // conversa apagada: não prende o ponto
       }
       await new Promise(r => setTimeout(r, 350));  // ritmo do Kommo
+    }
+    // conversas da lista de espera sem cache ou atrasadas, que a passada não viu por evento
+    let deEspera: number[] = [];
+    try { deEspera = ((await rpc('tarefas_srv_espera_ler', {})) || []).map(Number).filter(t => t > 0 && !(t in tempos)); } catch { /* sem lista: segue */ }
+    for (const talk of deEspera.slice(0, AQUECER_MAX_CONVERSAS)) {
+      if (Date.now() - inicio > AQUECER_TEMPO_MS) break;
+      try {
+        const j: any = await kommo(`/api/v4/talks/${talk}/messages?limit=30`);
+        const msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
+        const ms = await transcreverRecebidos(talk, msgs);
+        await gravarFalas(talk, ms);
+        lidas.add(talk);
+      } catch (e) { console.error('kf-tarefas aquecer espera', String((e as Error)?.message || e).slice(0, 80)); }
+      await new Promise(r => setTimeout(r, 350));
     }
     const naoLidas = ordem.filter(t => !lidas.has(t));
     const ponto = pontoDoAquecer(tempos, naoLidas, teto, agora, foraDeOrdem);
@@ -1755,6 +1773,7 @@ Deno.serve(async (req: Request) => {
       if (q.ler) {  // a ficha pede a leitura da conversa; sem leitura, não há sugestão (a equipe cola a mensagem)
         const lido = Number(q.talk) > 0 ? await lerRecebido(Number(q.talk)) : null;
         if (lido && lido.audio > 0) return json({ precisaTexto: true, erro: 'A pessoa mandou um áudio que a IA ainda não ouviu. Ouça no Kommo e escreva aqui o que foi dito.' });
+        if (lido && lido.soMidia && !lido.audio) return json({ precisaTexto: true, erro: 'Veja no Kommo e escreva aqui o que a pessoa quer saber.' });
         if (!lido || !lido.texto || lido.soMidia) return json({ precisaTexto: true });
         const hist = lido.historico ? `Histórico recente da conversa, dos dois lados (use para entender o contexto; não responda a isto e não repita o que já foi dito): """${lido.historico}""".\n` : '';
         const corte = lido.cortado ? 'Atenção: o início desta mensagem não coube e ficou de fora; não suponha o que faltou.\n' : '';

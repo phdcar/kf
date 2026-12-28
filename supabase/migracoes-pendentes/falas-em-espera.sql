@@ -28,3 +28,20 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.tarefas_srv_falas(bigint[]) from public, anon, authenticated;
 grant execute on function public.tarefas_srv_falas(bigint[]) to service_role;
+
+-- Lista de espera para a rotina (28/12): a função guarda as conversas da lista que precisam de cache (sem cache ou atrasadas);
+-- a rotina completa essas, mesmo sem mensagem nova. Uma linha só, na própria tabela de trava.
+alter table public.tarefas_srv_trava add column if not exists talks bigint[] not null default '{}';
+create or replace function public.tarefas_srv_espera_guardar(p_talks bigint[])
+returns void language sql volatile security definer set search_path = '' as $$
+  insert into public.tarefas_srv_trava (nome, ate, visto, talks) values ('espera', now(), 0, coalesce(p_talks, '{}'))
+  on conflict (nome) do update set talks = excluded.talks;
+$$;
+create or replace function public.tarefas_srv_espera_ler()
+returns bigint[] language sql stable security definer set search_path = '' as $$
+  select coalesce((select talks from public.tarefas_srv_trava where nome = 'espera'), '{}'::bigint[]);
+$$;
+revoke all on function public.tarefas_srv_espera_guardar(bigint[]) from public, anon, authenticated;
+revoke all on function public.tarefas_srv_espera_ler() from public, anon, authenticated;
+grant execute on function public.tarefas_srv_espera_guardar(bigint[]) to service_role;
+grant execute on function public.tarefas_srv_espera_ler() to service_role;

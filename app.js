@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 164;
+const VERSAO = 165;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -705,6 +705,7 @@ async function criarGanchos(forcar) {
 // Fala completa logo depois do cabeçalho da ficha, antes de Responsável (28/12). Áudio transcrito tem marca discreta.
 function falasEsperaHTML(x) {
   if (!x) return '';
+  if (x.falasFalhou) return '<section class="fala-bloco"><h3>O que a pessoa disse</h3><p class="fala-aviso">Não consegui ler a conversa agora. Abra no Kommo.</p></section>';
   if (x.falasAtrasadas) return '<section class="fala-bloco"><h3>O que a pessoa disse</h3><p class="fala-aviso">Lendo a conversa no Kommo…</p></section>';
   const f = x.falas || [];
   if (!f.length) return '';
@@ -716,11 +717,14 @@ function falasEsperaHTML(x) {
 }
 async function atualizarFalasAoVivo(esp) {
   try {
-    const r = await funcao({ acao: 'falas_ao_vivo', talk: esp.talk });
+    const r = await funcao({ acao: 'falas_ao_vivo', talk: esp.talk }, AbortSignal.timeout(15000));
     if (!gch || gch.esp !== esp) return;  // a ficha mudou enquanto lia
-    Object.assign(esp, { falas: r.falas || [], falasDeFora: r.deFora || 0, audiosSemTexto: r.audiosSemTexto || 0, falasAtrasadas: false });
-    desenharFalas();
-  } catch (e) { if (gch && gch.esp === esp) { esp.falasAtrasadas = true; desenharFalas(); } }
+    if (r.atrasado) throw new Error('sem leitura');
+    Object.assign(esp, { falas: r.falas || [], falasDeFora: r.deFora || 0, audiosSemTexto: r.audiosSemTexto || 0, falasAtrasadas: false, falasFalhou: false });
+  } catch (e) {
+    if (gch && gch.esp === esp) Object.assign(esp, { falasAtrasadas: false, falasFalhou: true });
+  }
+  desenharFalas();
 }
 function desenharFalas() { const f = $('falasEsp'); if (f) f.innerHTML = falasEsperaHTML(gch?.esp || null); }
 function desenharGanchos() {
@@ -1294,7 +1298,7 @@ function blocoResponder(p, comDono) {
   if (!it.length) return '';
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
   let fechou = false;
-  const linhas = it.map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}${nomeEsp(x)}</b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="nw ${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div>${falaCartao(x)}</div></div></div>`; }).join('');
+  const linhas = it.map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz pz-tocar" role="button" tabindex="0" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Abrir ${esc(x.nome)}"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}<span>${esc(x.nome)}</span></b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="nw ${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div>${falaCartao(x)}</div></div></div>`; }).join('');
   const em = F?.sinais?.em && hora(F.sinais.em) ? `Kommo às ${hora(F.sinais.em)}.` : '';
   return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}</section>`;
 }
@@ -1556,7 +1560,7 @@ function previaEsp(x) {
   const f = x.falas || [], ult = f[f.length - 1];
   if (x.falasAtrasadas) return null;
   if (!ult) return x.audiosSemTexto ? { tag: '', texto: x.audiosSemTexto > 1 ? 'Mandaram áudios' : 'Mandou um áudio', mais: false } : null;
-  const mais = f.length > 1 || !!x.falasDeFora || !!x.audiosSemTexto;
+  const mais = f.length > 1 || !!x.falasDeFora || (!!x.audiosSemTexto && !!ult.texto);
   if (!ult.texto) return { tag: '', texto: (ult.tipo === 'voice' || ult.tipo === 'audio') ? 'Mandou um áudio' : (MIDIA_NOME[ult.tipo] || 'Mandou uma mensagem'), mais };
   const c = cortaEmPalavra(String(ult.texto).replace(/\s+/g, ' '), PREVIA_MAX);
   return { tag: ult.transcrito ? 'áudio transcrito' : '', texto: c.t, mais: mais || c.cortou };
@@ -2507,6 +2511,7 @@ document.addEventListener('click', e => {
   if (a === 'mapa-atualizar') { pedirMapa(true); return; }
   if (a === 'copias-abrir') { copiasAberto = true; pedirCopias(false); return; }
   if (a === 'copias-atualizar') { pedirCopias(true); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('pz-tocar')) { e.preventDefault(); e.target.click(); return; }
   const hb = e.target.closest('[data-hist]'); if (hb) { e.preventDefault(); e.stopPropagation(); abrirHist(hb.dataset.hist, hb.dataset.hn, !!hb.dataset.esp, hb.dataset.esp ? acharEsp(hb.dataset.esp) : null); return; }
   if (a === 'hist-fechar') { fecharHist(); return; }
   if (a === 'ficha-transf') { // Transferir a partir da ficha: a troca abre na gaveta, por cima da lista (Carlos, 23/12)

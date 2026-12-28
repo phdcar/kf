@@ -148,3 +148,10 @@ let v = pendentesDeMensagens([
 assert.deepStrictEqual(v.pendentes.map(x => x.texto), ['e os horários?'], 'resposta interna encerra a espera; robô não');
 assert.strictEqual(v.ultima, 1025);
 console.log('ok: falas pendentes da espera');
+
+// (28/12, revisão 2) uma fala longa chega inteira; o limite só decide quantas entram
+const grande = 'x'.repeat(2000) + ' fim';
+let g = falasPendentes([p_(1001, grande)], 1001, null);
+assert.strictEqual(g.falas[0].texto, grande, 'fala única não é cortada');
+assert.strictEqual(g.deFora, 0);
+console.log('ok: fala longa inteira');
