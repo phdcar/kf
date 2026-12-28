@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 134;
+const VERSAO = 135;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1707,12 +1707,47 @@ function telaCarlos(p) {
 // até 15 minutos (em novembro, quem teve resposta em menos de 15 min respondeu de volta muito mais: 69% contra 39%).
 // Some sozinha quando alguém responde no Kommo. Só para quem atende (Renata e Deise); o Carlos vê ao abrir a aba delas.
 // Só lê o Kommo (os mesmos dados de "Responder agora"); nada é mudado lá.
-const AVISO_MIN = 15, AVISO_JANELA = 120;
+// BEGIN prazo-resposta (28/12): o relógio da primeira resposta conta só no horário de atendimento (dia útil, Bahia).
+// PRAZO_MIN é provisório (15 min) até o Carlos decidir; ele para na primeira resposta humana (quem tem created_by > 0).
+// Fora do horário o relógio fica parado e volta às 9h do dia útil. Sem data nem hora fixa: só minutos de atendimento.
+const PRAZO_MIN = 15, ATENDE_INI = 9, ATENDE_FIM = 19, FUSO_OFF = 3 * 3600e3;  // Bahia: UTC-3, sem horário de verão
+const diaUtil = ms => { const w = new Date(ms - FUSO_OFF).getUTCDay(); return w > 0 && w < 6; };
+// minutos de atendimento entre dois instantes (ms)
+function minutosUteis(desdeMs, agoraMs = Date.now()) {
+  if (!(agoraMs > desdeMs)) return 0;
+  let total = 0;
+  const d0 = new Date(desdeMs - FUSO_OFF); d0.setUTCHours(0, 0, 0, 0);
+  for (let dia = d0.getTime(); dia <= agoraMs; dia += 864e5) {
+    if (!diaUtil(dia + 12 * 36e5)) continue;
+    const a = Math.max(dia + ATENDE_INI * 36e5 + FUSO_OFF, desdeMs), b = Math.min(dia + ATENDE_FIM * 36e5 + FUSO_OFF, agoraMs);
+    if (b > a) total += b - a;
+  }
+  return Math.floor(total / 6e4);
+}
+// instante em que se completam `minutos` de atendimento contados a partir de desdeMs
+function fimDoPrazo(desdeMs, minutos) {
+  let t = desdeMs, falta = minutos * 6e4;
+  for (let i = 0; i < 60 && falta > 0; i++) {
+    const dia = new Date(t - FUSO_OFF); dia.setUTCHours(0, 0, 0, 0);
+    const d = dia.getTime();
+    if (!diaUtil(d + 12 * 36e5)) { t = d + 864e5 + ATENDE_INI * 36e5 + FUSO_OFF; continue; }
+    const ini = d + ATENDE_INI * 36e5 + FUSO_OFF, fim = d + ATENDE_FIM * 36e5 + FUSO_OFF;
+    if (t < ini) t = ini;
+    if (t >= fim) { t = d + 864e5 + ATENDE_INI * 36e5 + FUSO_OFF; continue; }
+    const cabe = Math.min(falta, fim - t);
+    t += cabe; falta -= cabe;
+  }
+  return t;
+}
+// END prazo-resposta
+const AVISO_MIN = PRAZO_MIN, AVISO_JANELA = 120;
 let tituloBase = '';
+// minutos de atendimento desde a mensagem da paciente (o relógio para fora do horário)
+const minDesdeUteis = x => { const t = Date.parse(x.desde || ''); return Number.isFinite(t) ? minutosUteis(t) : minDesde(x); };
 const minDesde = x => { const t = Date.parse(x.desde || ''); return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 6e4)) : (x.minutos ?? (x.horas || 0) * 60); };
 function avisoDe(p) {
   if (!p || ehDono(p) || !F?.sinais) return null;
-  const it = esperandoDe(p).map(x => ({ x, m: minDesde(x) })).filter(o => o.m < AVISO_JANELA);
+  const it = esperandoDe(p).map(x => ({ x, m: minDesdeUteis(x) })).filter(o => o.m < AVISO_JANELA);
   if (!it.length) return null;
   // primeiro quem ainda está dentro dos 15 minutos (o mais perto de estourar); se ninguém, quem espera há mais tempo
   const dentro = it.filter(o => o.m < AVISO_MIN).sort((a, b) => b.m - a.m), fora = it.filter(o => o.m >= AVISO_MIN).sort((a, b) => b.m - a.m);
@@ -1725,7 +1760,7 @@ function desenharAviso() {
   if (tituloBase) document.title = a ? `(${a.n}) ${tituloBase}` : tituloBase;
   if (!a) { el.classList.remove('on'); el.hidden = true; el.innerHTML = ''; return; }
   const atras = a.m >= AVISO_MIN, C = 2 * Math.PI * 15, fr = Math.min(1, Math.max(a.m, 0.4) / AVISO_MIN);
-  const limite = Date.parse(a.x.desde || '') + AVISO_MIN * 6e4;
+  const limite = fimDoPrazo(Date.parse(a.x.desde || ''), AVISO_MIN);
   const ate = Number.isFinite(limite) ? hora(new Date(limite).toISOString()) : '';
   const dois = (l, c) => `<span class="avv-l">${l}</span><span class="avv-s">${c}</span>`; // frase inteira e a curta, para telas estreitas
   const sub = atras ? dois(`Sem resposta há ${a.m} min`, 'Sem resposta') : ate ? dois(`Responda até as ${ate}`, `Até as ${ate}`) : dois(`Responda em até ${AVISO_MIN} min`, `Em até ${AVISO_MIN} min`);
