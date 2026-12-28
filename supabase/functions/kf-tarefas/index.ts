@@ -977,6 +977,25 @@ async function baixarParaArquivo(link) {
   }
   return { motivo: 'redirecionamentos demais' };
 }
+// Status HTTP de um erro lançado pela kommo() ("Kommo /caminho: 429"); 0 se não há status (rede).
+function statusDoErro(e) {
+  const m = /: (\d{3})\b/.exec(String((e && e.message) || e));
+  return m ? Number(m[1]) : 0;
+}
+// Transcrição de um áudio já no Storage. Devolve {texto} ou {status}. Nunca envia link.
+async function transcreverArquivo(bytes, tipo) {
+  const chave = env('OPENAI_API_KEY').trim();
+  if (!chave) return { status: 401 };
+  const ext = tipo.includes('mp4') ? 'mp4' : tipo.includes('mpeg') ? 'mp3' : 'ogg';
+  const corpo = new FormData();
+  corpo.append('file', new Blob([bytes], { type: tipo }), `audio.${ext}`);
+  corpo.append('model', OPENAI_MODELO);
+  const r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${chave}` }, body: corpo, signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
+  if (!r.ok) { try { await r.body?.cancel(); } catch { /* */ } return { status: r.status }; }
+  const j = await r.json().catch(() => null);
+  const t = String(j?.text || '').trim();
+  return { texto: t.length >= 2 ? t : null, status: 200 };
+}
 // Uma tentativa falhou: conta na fila (com 5 desiste sozinho, com motivo).
 async function falhouArquivo(msgId, motivo) {
   try { await rpc('tarefas_srv_arquivo_falhou', { p_msg_id: msgId, p_motivo: motivo }); } catch { /* sem fila: nada a contar */ }
@@ -985,6 +1004,7 @@ async function falhouArquivo(msgId, motivo) {
 async function arquivarFila(orcamentoMs) {
   const inicio = Date.now();
   const r = { arquivados: 0, falharam: 0, desistiram: 0, textos: 0 };
+  let parouPorKommo = false;
   try {
     const lista = (await rpc('tarefas_srv_arquivo_proximos', { p_limite: ARQUIVO_POR_PASSADA })) || [];
     const porTalk = new Map();
@@ -995,7 +1015,13 @@ async function arquivarFila(orcamentoMs) {
       try {
         const j = await kommo(`/api/v4/talks/${talk}/messages?limit=100`);
         msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
-      } catch (e) { console.error('kf-tarefas arquivo leitura', String((e && e.message) || e).slice(0, 80)); }
+      } catch (e) {
+        const st = statusDoErro(e);
+        console.error('kf-tarefas arquivo leitura', st || 'rede');
+        if (st === 401 || st === 429 || st === 0 || st >= 500) { parouPorKommo = true; break; }  // problema do Kommo: não conta, e a passada para
+        for (const it of itens) { await falhouArquivo(it.msg_id, 'leitura da conversa ' + st); r.falharam++; }
+        continue;
+      }
       const porId = new Map(msgs.filter(m => m && m.id).map(m => [m.id, m]));
       for (const it of itens) {
         if (Date.now() - inicio > orcamentoMs) break;
@@ -1019,8 +1045,9 @@ async function arquivarFila(orcamentoMs) {
         r.arquivados++;
       }
     }
-    // transcrição das vozes arquivadas que ainda não têm texto: lê do próprio Storage, sem link
-    if (Date.now() - inicio < orcamentoMs && env('OPENAI_API_KEY').trim()) {
+    // transcrição das vozes arquivadas que ainda não têm texto: lê do próprio Storage, sem link.
+    // Sem chave, ou com 401 e 429 da OpenAI (chave ou crédito), não conta tentativa: para e tenta na próxima passada.
+    if (!parouPorKommo && Date.now() - inicio < orcamentoMs && env('OPENAI_API_KEY').trim()) {
       const sem = (await rpc('tarefas_srv_audios_sem_texto', { p_limite: ARQUIVO_TEXTO_POR_PASSADA })) || [];
       for (const x of sem) {
         if (Date.now() - inicio > orcamentoMs) break;
@@ -1028,9 +1055,10 @@ async function arquivarFila(orcamentoMs) {
           const g = await fetch(`${URL_DB}/storage/v1/object/${ARQUIVO_BUCKET}/${x.caminho}`, { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
           if (!g.ok) { await rpc('tarefas_srv_audios_texto', { p_msg_id: x.msg_id, p_texto: '' }); continue; }
           const bytes = new Uint8Array(await g.arrayBuffer());
-          const txt = await transcrever(bytes, g.headers.get('content-type') || 'audio/ogg');
-          await rpc('tarefas_srv_audios_texto', { p_msg_id: x.msg_id, p_texto: txt || '' });
-          if (txt) r.textos++;
+          const t = await transcreverArquivo(bytes, g.headers.get('content-type') || 'audio/ogg');
+          if (t.status === 401 || t.status === 429) break;  // chave ou crédito: não conta
+          await rpc('tarefas_srv_audios_texto', { p_msg_id: x.msg_id, p_texto: t.texto || '' });
+          if (t.texto) r.textos++;
         } catch (e) { console.error('kf-tarefas arquivo texto', String((e && e.message) || e).slice(0, 80)); await rpc('tarefas_srv_audios_texto', { p_msg_id: x.msg_id, p_texto: '' }).catch(() => null); }
       }
     }

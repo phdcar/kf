@@ -1,6 +1,6 @@
 // Arquivo dos áudios (28/12): Kommo, Storage, OpenAI e banco simulados. Uso: node tests/arquivo-audios.test.js
 const assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
-const src = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/kf-tarefas/index.ts'), 'utf8');
+const src = fs.readFileSync(process.env.KF_FUNCAO || path.join(__dirname, '..', 'supabase/functions/kf-tarefas/index.ts'), 'utf8');  // KF_FUNCAO: testar outra versão (ex.: a do 839baa8)
 const bloco = src.slice(src.indexOf('// BEGIN arquivo-audios'), src.indexOf('// END arquivo-audios'));
 const LINK = 'https://drive-c.kommo.com/secreto-123';
 
@@ -31,6 +31,12 @@ function montar(o = {}) {
   };
   const storage = o.storage || new Map();
   const fetch = async (url, op = {}) => {
+    if (url.includes('api.openai.com')) {
+      log.storage.push(['openai']);
+      const st = o.openai || 'ok';
+      if (st !== 'ok') return { ok: false, status: st, body: { cancel() {} }, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => ({ text: st === 'semtexto' ? '' : 'olá, quero saber o valor' }) };
+    }
     const caminho = url.split('/audios-kf/')[1];
     if (url.includes('drive-c.kommo.com') || url.includes('storage.googleapis.com')) {
       log.storage.push(['baixou']);
@@ -49,17 +55,18 @@ function montar(o = {}) {
   };
   const kommo = async (p) => {
     log.kommo.push(p);
+    if (p.startsWith('/api/v4/talks/')) { const t0 = Number(p.match(/talks\/(\d+)/)[1]); if (o.lerErro && o.lerErro[t0]) throw new Error('Kommo ' + p.split('?')[0] + ': ' + o.lerErro[t0]); }
     if (p.startsWith('/api/v4/events')) { const pg = Number(new URL('http://x' + p).searchParams.get('page')); const pedaco = eventos.slice((pg - 1) * 100, pg * 100); return { _embedded: { events: pedaco } }; }
     const t = Number(p.match(/talks\/(\d+)/)[1]);
     return { _embedded: { messages: msgs[t] || [] } };
   };
   const cacheTranscricao = async () => null;
-  const transcrever = o.transcrever === undefined ? (async () => 'olá, quero saber o valor') : o.transcrever;
+  const transcrever = async () => null;  // a função do arquivo usa transcreverArquivo (com status), testada pelo fetch da OpenAI
   const talkDoEvento = (e) => e.talk;
   const env = (k) => (k === 'OPENAI_API_KEY' ? (o.semOpenAI ? '' : 'chave') : '');
-  const f = new Function('rpc', 'fetch', 'kommo', 'URL_DB', 'SRK', 'KOMMO', 'AUDIO_HOSTS', 'AUDIO_TIMEOUT_MS', 'cacheTranscricao', 'transcrever', 'talkDoEvento', 'env', 'console',
+  const f = new Function('rpc', 'fetch', 'kommo', 'URL_DB', 'SRK', 'KOMMO', 'AUDIO_HOSTS', 'AUDIO_TIMEOUT_MS', 'OPENAI_MODELO', 'FormData', 'Blob', 'cacheTranscricao', 'transcrever', 'talkDoEvento', 'env', 'console',
     `${bloco}; return { enfileirarAudios, arquivarFila, apagarCaminhos, descartarAudios, apagarConversa, cargaAudios, ARQUIVO_POR_PASSADA };`);
-  const api = f(rpc, fetch, kommo, 'https://x.supabase.co', 'chave', 'https://kfclnc979.kommo.com', ['drive-c.kommo.com', 'storage.googleapis.com'], 12000, cacheTranscricao, transcrever, talkDoEvento, env, { error() {} });
+  const api = f(rpc, fetch, kommo, 'https://x.supabase.co', 'chave', 'https://kfclnc979.kommo.com', ['drive-c.kommo.com', 'storage.googleapis.com'], 12000, 'gpt-transcribe', FormData, Blob, cacheTranscricao, transcrever, talkDoEvento, env, { error() {} });
   return { ...api, log, fila, audios, excluidas, storage };
 }
 
@@ -139,7 +146,7 @@ const texto = (id, t = 1767000000) => ({ id, message_type: 'text', created_at: t
   s.audios.get('y1').texto = null;
   await s.arquivarFila(40000);
   assert.strictEqual(s.audios.get('y1').texto, 'olá, quero saber o valor');
-  s = montar({ transcrever: async () => null, msgs: { 14: [voz('z1')] } });
+  s = montar({ openai: 'semtexto', msgs: { 14: [voz('z1')] } });
   await s.enfileirarAudios(14, [voz('z1')]);
   await s.arquivarFila(40000);
   s.audios.get('z1').texto = null;
@@ -176,6 +183,37 @@ const texto = (id, t = 1767000000) => ({ id, message_type: 'text', created_at: t
 
   // 14. nenhum link aparece em nenhuma chamada ao banco
   assert.ok(!JSON.stringify(s.log.rpc).includes('https'));
+
+  // 15. leitura da conversa com 401 ou 5xx: não conta, e a passada para
+  s = montar({ lerErro: { 30: 401 }, msgs: { 30: [voz('k1')] } });
+  await s.enfileirarAudios(30, [voz('k1')]);
+  r = await s.arquivarFila(40000);
+  assert.strictEqual(s.fila.get('k1').tentativas, 0, '401 não conta');
+  assert.strictEqual(s.fila.get('k1').motivo, null);
+  s = montar({ lerErro: { 31: 503 }, msgs: { 31: [voz('k2')] } });
+  await s.enfileirarAudios(31, [voz('k2')]);
+  await s.arquivarFila(40000);
+  assert.strictEqual(s.fila.get('k2').tentativas, 0, '5xx não conta');
+
+  // 16. leitura com 404 (ou outro 4xx): conta com o motivo da leitura, não o de mensagem sumida
+  s = montar({ lerErro: { 32: 404 }, msgs: { 32: [voz('k3')] } });
+  await s.enfileirarAudios(32, [voz('k3')]);
+  await s.arquivarFila(40000);
+  assert.strictEqual(s.fila.get('k3').tentativas, 1);
+  assert.strictEqual(s.fila.get('k3').motivo, null, 'conta, mas ainda não desiste');
+  assert.ok(String(s.log.rpc.find(x => x[0] === 'tarefas_srv_arquivo_falhou' && x[1].p_msg_id === 'k3')[1].p_motivo).startsWith('leitura da conversa 404'));
+
+  // 17. OpenAI com 429 (crédito) ou 401 (chave): para o texto e não conta tentativa
+  s = montar({ openai: 429, msgs: { 33: [voz('o1')] } });
+  await s.enfileirarAudios(33, [voz('o1')]);
+  await s.arquivarFila(40000);
+  assert.strictEqual(s.audios.get('o1').texto, null);
+  assert.strictEqual(s.audios.get('o1').tentativas_texto, 0, '429 não conta');
+  // 18. OpenAI com 500: conta a tentativa
+  s = montar({ openai: 500, msgs: { 34: [voz('o2')] } });
+  await s.enfileirarAudios(34, [voz('o2')]);
+  await s.arquivarFila(40000);
+  assert.strictEqual(s.audios.get('o2').tentativas_texto, 1, '500 conta');
 
   console.log('arquivo-audios: ok');
 })().catch(e => { console.error(e); process.exit(1); });

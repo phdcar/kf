@@ -55,16 +55,23 @@ begin
   return total;
 end $$;
 
--- Próximos da fila (mais antigos primeiro), que ainda não desistiram.
+-- Espera antes da próxima tentativa, em minutos, conforme as tentativas já feitas: 5 min, 1 h, 6 h, 24 h, 72 h.
+create or replace function public.tarefas_srv_espera_minutos(p_tentativas integer)
+returns integer language sql immutable set search_path = '' as $$
+  select case when p_tentativas <= 1 then 5 when p_tentativas = 2 then 60 when p_tentativas = 3 then 360 when p_tentativas = 4 then 1440 else 4320 end;
+$$;
+
+-- Próximos da fila (mais antigos primeiro), que ainda não desistiram e já passaram da espera.
 create or replace function public.tarefas_srv_arquivo_proximos(p_limite integer default 10)
 returns table (msg_id text, talk_id bigint, criado bigint, tentativas integer)
 language sql stable security definer set search_path = '' as $$
   select f.msg_id, f.talk_id, f.criado, f.tentativas from public.tarefas_srv_arquivo_fila f
   where f.motivo is null
+    and (f.tentativas = 0 or f.visto + make_interval(mins => public.tarefas_srv_espera_minutos(f.tentativas)) <= now())
   order by f.criado asc limit greatest(p_limite, 1);
 $$;
 
--- Falha de um item: conta a tentativa; com 5 desiste (motivo fica na linha, sem link).
+-- Falha de um item: conta a tentativa e marca a hora (a próxima espera começa daí); com 5 desiste (motivo fica na linha, sem link).
 create or replace function public.tarefas_srv_arquivo_falhou(p_msg_id text, p_motivo text)
 returns integer language plpgsql volatile security definer set search_path = '' as $$
 declare n integer;
@@ -128,7 +135,7 @@ begin
   return total;
 end $$;
 
--- Apaga o cache de texto da conversa e a põe como excluída (a aquecer para de ler). Chamar depois dos áudios saírem.
+-- Põe a conversa como excluída e apaga o cache de texto e a fila dela. Chamar ANTES de apagar os áudios: assim nada mais entra enquanto o Storage é limpo.
 create or replace function public.tarefas_srv_conversa_excluir(p_talk bigint)
 returns integer language plpgsql volatile security definer set search_path = '' as $$
 declare total integer;
@@ -171,12 +178,14 @@ grant execute on function public.tarefas_srv_conversas_excluidas_lista() to serv
 
 -- Texto da transcrição (depois de a Storage ter o áudio). p_texto vazio conta uma tentativa sem texto; com 5 para de tentar.
 alter table public.tarefas_srv_audios add column if not exists tentativas_texto integer not null default 0;
+alter table public.tarefas_srv_audios add column if not exists visto_texto timestamptz;
 
 create or replace function public.tarefas_srv_audios_sem_texto(p_limite integer default 10)
 returns table (msg_id text, talk_id bigint, caminho text)
 language sql stable security definer set search_path = '' as $$
   select a.msg_id, a.talk_id, a.caminho from public.tarefas_srv_audios a
   where a.texto is null and a.tentativas_texto < 5
+    and (a.visto_texto is null or a.visto_texto + make_interval(mins => public.tarefas_srv_espera_minutos(a.tentativas_texto)) <= now())
   order by a.criado asc limit greatest(p_limite, 1);
 $$;
 
@@ -185,7 +194,7 @@ returns integer language plpgsql volatile security definer set search_path = '' 
 declare n integer;
 begin
   if nullif(p_texto, '') is null then
-    update public.tarefas_srv_audios set tentativas_texto = tentativas_texto + 1 where msg_id = p_msg_id returning tentativas_texto into n;
+    update public.tarefas_srv_audios set tentativas_texto = tentativas_texto + 1, visto_texto = now() where msg_id = p_msg_id returning tentativas_texto into n;
   else
     update public.tarefas_srv_audios set texto = p_texto where msg_id = p_msg_id returning tentativas_texto into n;
   end if;
@@ -204,3 +213,19 @@ revoke all on function public.tarefas_srv_arquivo_desistir(text, text) from publ
 grant execute on function public.tarefas_srv_audios_sem_texto(integer) to service_role;
 grant execute on function public.tarefas_srv_audios_texto(text, text) to service_role;
 grant execute on function public.tarefas_srv_arquivo_desistir(text, text) to service_role;
+
+-- Conversa excluída não volta ao cache, por nenhum caminho (aquecer, ficha, IA): o banco recusa a gravação.
+create or replace function public.tarefas_srv_conversas_barrar_excluida()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if exists (select 1 from public.tarefas_srv_conversas_excluidas x where x.talk_id = new.talk_id) then
+    return null;  -- não grava
+  end if;
+  return new;
+end $$;
+drop trigger if exists tarefas_srv_conversas_barrar_excluida on public.tarefas_srv_conversas;
+create trigger tarefas_srv_conversas_barrar_excluida before insert or update on public.tarefas_srv_conversas
+  for each row execute function public.tarefas_srv_conversas_barrar_excluida();
+
+-- Descarte diário de áudios com mais de 1 ano, às 06:30 UTC (03:30 de Brasília). Mesmo formato das outras rotinas (segredo em tarefas.config, chave 'cron').
+select cron.schedule('descartar-audios', '30 6 * * *', $c$ select net.http_post(url := 'https://jmaghjeoucunvidtqeke.supabase.co/functions/v1/kf-tarefas', headers := jsonb_build_object('Content-Type', 'application/json', 'x-kf-cron', (select v from tarefas.config where k = 'cron')), body := '{"acao":"descartar_audios"}'::jsonb) $c$);
