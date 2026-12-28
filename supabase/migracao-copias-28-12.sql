@@ -2,7 +2,7 @@
 -- situação (rótulo fechado), origem (casa, tráfego, bio), abordagem escolhida e posição, o texto copiado
 -- (sem nomes, telefone, CPF nem números longos), a versão do app e quem copiou. Nada disso sai para a equipe.
 -- Área restrita: RLS ligado, sem políticas; só service_role acessa.
--- Descarte: 180 dias, agendado todo dia às 03:30 (pg_cron), se a extensão estiver disponível no projeto.
+-- Descarte: 180 dias, agendado todo dia às 03:30 (pg_cron).
 -- Aprovado pelo Carlos em 28/12 (leitura do Ok dele, conforme descrito no cartão).
 
 create table if not exists tarefas.copias (
@@ -23,7 +23,6 @@ create table if not exists tarefas.copias (
 create index if not exists copias_lead_em on tarefas.copias (lead, em);
 alter table tarefas.copias enable row level security;
 
-drop function if exists public.tarefas_srv_copia_registrar(bigint, text, text, text, text, text, text, integer);
 create or replace function public.tarefas_srv_copia_registrar(p_lead bigint, p_quem text, p_tela text, p_ideia text,
   p_situacao text, p_origem text, p_abordagem text, p_posicao integer, p_texto text, p_regras integer)
 returns void language sql volatile security definer set search_path = '' as $$
@@ -48,13 +47,5 @@ revoke all on function public.tarefas_srv_copias_descartar(int) from public, ano
 grant execute on function public.tarefas_srv_copia_registrar(bigint, text, text, text, text, text, text, integer, text, integer) to service_role;
 grant execute on function public.tarefas_srv_copias_descartar(int) to service_role;
 
--- Agendamento do descarte (180 dias, todo dia às 03:30). Se o pg_cron não existir no projeto, avisa e não agenda.
-do $$
-begin
-  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
-    create extension if not exists pg_cron;
-    perform cron.schedule('copias-descarte-diario', '30 3 * * *', $c$select public.tarefas_srv_copias_descartar(180)$c$);
-  else
-    raise notice 'pg_cron indisponível: o descarte das cópias NÃO foi agendado';
-  end if;
-end $$;
+-- Agendamento do descarte (180 dias, todo dia às 03:30), pelo pg_cron do projeto.
+select cron.schedule('copias-descarte-diario', '30 3 * * *', $c$select public.tarefas_srv_copias_descartar(180)$c$);

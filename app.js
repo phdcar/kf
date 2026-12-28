@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 138;
+const VERSAO = 139;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -334,8 +334,8 @@ function listaObj(abs, rec, nome) {
 // saída de objeção escrita pela IA para esta paciente (23/12), guardada no aparelho até o fim do dia; sem dado da paciente além do nome
 const OBJK = 'kf-objecoes';
 const chaveObj = (n, id) => chaveG(n) + '|' + id;
-function objecaoGuardada(k) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; return g.data === D?.data ? (g.itens || {})[k] || null : null; } catch (e) { return null; } }
-function guardarObjecao(k, r) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; const it = g.data === D?.data ? (g.itens || {}) : {}; it[k] = r; localStorage.setItem(OBJK, JSON.stringify({ data: D.data, itens: it })); } catch (e) {} }
+function objecaoGuardada(k) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; return g.data === D?.data && g.v === VERSAO ? (g.itens || {})[k] || null : null; } catch (e) { return null; } }
+function guardarObjecao(k, r) { try { const g = JSON.parse(localStorage.getItem(OBJK)) || {}; const it = g.data === D?.data && g.v === VERSAO ? (g.itens || {}) : {}; it[k] = r; localStorage.setItem(OBJK, JSON.stringify({ data: D.data, v: VERSAO, itens: it })); } catch (e) {} }
 // o que vai para a IA sobre a objeção: conduta e fatos aprovados, sem as frases prontas da base (23/12)
 // (proxima_duvida e convite entram quando a base tiver: a IA os usa como gancho, sem mudar a conduta)
 // a IA recebe a conduta sem trechos de relato (conduta_ia) e sem rótulos de prova social: nada de material que a base não traz
@@ -508,8 +508,9 @@ const erroIA = (e, ini) => e && e.message === 'acesso negado' ? 'Este link não 
 const GK = 'kf-ganchos2';  // 23/12: chave nova; sugestões guardadas antes (v71 e antes) não voltam
 let gch = null, gCtl = null, gSeq = 0;
 const chaveG = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
-function ganchosGuardados() { try { const g = JSON.parse(localStorage.getItem(GK)) || {}; return g.data === D?.data ? g.itens || {} : {}; } catch (e) { return {}; } }
-function guardarGanchos(k, r) { try { const it = ganchosGuardados(); it[k] = r; localStorage.setItem(GK, JSON.stringify({ data: D.data, itens: it })); } catch (e) {} }
+// respostas da IA guardadas valem só para o mesmo dia e a mesma versão: regra nova descarta as antigas (28/12)
+function ganchosGuardados() { try { const g = JSON.parse(localStorage.getItem(GK)) || {}; return g.data === D?.data && g.v === VERSAO ? g.itens || {} : {}; } catch (e) { return {}; } }
+function guardarGanchos(k, r) { try { const it = ganchosGuardados(); it[k] = r; localStorage.setItem(GK, JSON.stringify({ data: D.data, v: VERSAO, itens: it })); } catch (e) {} }
 // a tarefa dela que dá o contexto: a aberta primeiro, e a da lista de quem olha antes das outras
 function tarefaDe(n) {
   let melhor = null, nota = -1;
