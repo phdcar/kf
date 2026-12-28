@@ -692,6 +692,24 @@ async function feitoSozinho(ev: any[]) {
 // Só leitura (GET /api/v4/talks/{id}/messages, planos Pro e acima do Kommo, permissão "External chat history").
 // O texto não é guardado em cache, banco nem log: é lido na hora, vai no pedido à IA e só um trecho curto volta à ficha.
 // Trecho sem tipos de propósito: tests/leitura.test.js lê este bloco.
+// BEGIN contato-unico
+// Busca por nome (só quando a página não tem o número do lead): devolve o contato só quando ele é o único possível.
+// Nome completo igual em um só contato: é ele. Em mais de um: 'varios'. Sem nome igual: vale só se a busca trouxe um contato.
+function contatoUnicoKommo(cs: any[], nome: string): any {
+  const norm = (x: string) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const iguais = cs.filter(x => norm(x.name) === norm(nome));
+  if (iguais.length === 1) return iguais[0];
+  if (iguais.length > 1) return 'varios';
+  return cs.length === 1 ? cs[0] : cs.length ? 'varios' : null;
+}
+// A busca pede a página inteira (250). Página cheia pode esconder outra pessoa de mesmo nome: não escolhe ninguém.
+const LIMITE_BUSCA_NOME = 250;
+async function contatoPorNomeKommo(nome: string, pedir: (path: string) => Promise<any>): Promise<any> {
+  const j = await pedir(`/api/v4/contacts?query=${encodeURIComponent(nome)}&with=leads&limit=${LIMITE_BUSCA_NOME}`);
+  const cs = j?._embedded?.contacts || [];
+  return cs.length >= LIMITE_BUSCA_NOME ? 'varios' : contatoUnicoKommo(cs, nome);
+}
+// END contato-unico
 // BEGIN leitura-recebido (27/12)
 function talkDoEvento(e) {
   const v = (e && e.value_after) || [];
@@ -1456,12 +1474,9 @@ Deno.serve(async (req: Request) => {
       // acha o lead pelo nome (só leitura) para abrir a conversa no Kommo
       const nome = String(q.q || '').trim().slice(0, 80);
       if (nome.length < 2) return json({ erro: 'nome curto' }, 400);
-      const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-      const j: any = await kommo(`/api/v4/contacts?query=${encodeURIComponent(nome)}&with=leads&limit=10`);
-      const cs: any[] = j?._embedded?.contacts || [];
-      // nome completo igual vence; senão (ex.: só o primeiro nome) fica o contato com o lead mais recente
-      const maxLead = (x: any) => Math.max(0, ...(x?._embedded?.leads || []).map((l: any) => l.id));
-      const c = cs.find(x => norm(x.name || '') === norm(nome)) || [...cs].sort((a, b) => maxLead(b) - maxLead(a))[0];
+      const c = await contatoPorNomeKommo(nome, kommo);
+      // mais de uma pessoa com o mesmo nome (28/12): não escolhe ninguém, abre a busca do Kommo com o nome
+      if (c === 'varios') return json({ url: `${KOMMO}/leads/list/?term=${encodeURIComponent(nome)}`, varios: true });
       const ids: number[] = (c?._embedded?.leads || []).map((l: any) => l.id).sort((a: number, b: number) => b - a);
       if (ids.length) return json({ url: `${KOMMO}/leads/detail/${ids[0]}`, lead: ids[0] });
       if (c) return json({ url: `${KOMMO}/contacts/detail/${c.id}` });
