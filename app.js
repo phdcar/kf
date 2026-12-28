@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 135;
+const VERSAO = 138;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -576,7 +576,7 @@ function abrirGanchos(n, auto, esp) {
   const ach = tarefaDe(n);
   // a resposta de espera vale só para aquela mensagem (hora em que a pessoa escreveu): uma nova mensagem gera outra
   const k = esp ? 'esp:' + (esp.desde || '') + ':' + chaveG(n) : chaveG(n);
-  gch = { k, n, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null, texto: '' };
+  gch = { k, n, esp: esp || null, t: ach?.t || null, r: ganchosGuardados()[k] || null, sel: 0, carregando: false, erro: null, texto: '', qual: null };
   // 27/12: na espera a IA não lê a mensagem (plano Advanced). Respostas guardadas sem o texto colado não valem mais.
   if (!gch.r?.comTexto) gch.r = null;
   if (gch.r) gch.sel = Number(gch.r.recomendada) || 0;
@@ -596,6 +596,66 @@ async function marcarJaConversamos() {
   } catch (err) { if (gch) { gch.erro = erroIA(err, 'Não consegui marcar agora. Tente de novo.'); desenharGanchos(); } }
 }
 function fecharGanchos() { gCtl?.abort(); gSeq++; gch = null; }
+// Qualificação para o Faccia (28/12, Carlos): rascunho lido da conversa, para a Comercial conferir e colar. Nada é gravado.
+const QUAL_ROT = [['interesse', 'Interesse'], ['ja_fez_outra_clinica', 'Já fez em outra clínica'], ['alergia', 'Alergia citada'], ['forma_pagamento', 'Forma de pagamento'], ['possibilidade_pagamento', 'Possibilidade de pagamento'], ['prazo_ou_evento', 'Prazo ou evento'], ['momento_de_vida', 'Momento de vida (dito pela pessoa)']];
+const QUAL_BOLINHA = { verde: 'verde', amarelo: 'amarela', vermelho: 'vermelha' };
+const QUAL_NAO = { interesse: 'interesse', ja_fez_outra_clinica: 'se já fez em outra clínica', alergia: 'alergia', forma_pagamento: 'forma de pagamento', possibilidade_pagamento: 'possibilidade de pagamento', prazo_ou_evento: 'prazo ou evento', momento_de_vida: 'momento de vida' };
+const QUAL_ORIGEM = { 'tráfego pago': 'Origem: tráfego pago', 'bio da Dra. Kamila': 'Origem: bio da Dra. Kamila', 'da casa': 'Origem: já é da casa' };
+function textoQualificacao(r, origem, faccia) {
+  const linhas = QUAL_ROT.filter(([k]) => r[k]).map(([k, l]) => `${l}: ${r[k]}`);
+  if (origem) linhas.push(QUAL_ORIGEM[origem] || `Origem: ${origem}`);
+  if (faccia?.comercial) linhas.push(`Bolinha no Faccia: ${QUAL_BOLINHA[faccia.comercial]} (comercial)`);
+  if (r.cor_sugerida) linhas.push(`Cor sugerida: ${QUAL_BOLINHA[r.cor_sugerida]}${r.motivo_cor ? `. ${r.motivo_cor}` : ''}`);
+  return linhas.join('\n');
+}
+async function criarQualificacao() {
+  const g = gch;
+  if (!g?.esp?.talk || g.qual?.carregando) return;
+  g.qual = { carregando: true };
+  desenharGanchos();
+  try {
+    const out = await funcao({ acao: 'qualificacao', talk: g.esp.talk, lead: g.esp.lead || null, nome: g.n });
+    if (gch !== g) return;
+    if (out.erro) g.qual = { erro: out.erro };
+    else if (out.semTexto) g.qual = { erro: 'Não há texto recente da paciente para qualificar. Confira a conversa no Kommo.' };
+    else g.qual = { r: out.r, texto: textoQualificacao(out.r, out.origem, out.faccia), origem: out.origem, faccia: out.faccia };
+  } catch (e) {
+    if (gch === g) g.qual = { erro: erroIA(e, 'Não consegui montar agora. Tente de novo.') };
+  }
+  desenharGanchos();
+}
+function htmlQualificacao() {
+  if (!gch?.esp?.talk) return '';
+  const q = gch.qual;
+  let c;
+  if (!q) c = `<p class="gch-s">Monta um rascunho a partir da conversa, para a Comercial conferir e colar no Faccia. Não grava nada.</p><div class="acoes gch-main"><button class="copy" data-a="qual-criar">Montar rascunho</button></div>`;
+  else if (q.carregando) c = `<p class="gch-s">Lendo a conversa…</p><div class="ia-load"><i></i><i></i><i></i></div>`;
+  else if (q.erro) c = `<p class="gch-s">${esc(q.erro)}</p><div class="acoes gch-main"><button class="copy" data-a="qual-criar">Tentar de novo</button></div>`;
+  else {
+    const r = q.r, f = q.faccia;
+    const campos = QUAL_ROT.filter(([k]) => r[k]).map(([k, l]) => `<div class="qual-c"><dt>${esc(l)}</dt><dd>${esc(r[k])}</dd></div>`).join('');
+    const nao = QUAL_ROT.filter(([k]) => !r[k]).map(([k]) => QUAL_NAO[k]);
+    const bol = f?.comercial ? `Bolinha no Faccia: ${QUAL_BOLINHA[f.comercial]} (comercial)` : 'Faccia: sem bolinha da comercial ainda';
+    c = campos
+      ? `<dl class="qual-l">${campos}</dl>
+      ${nao.length ? `<p class="qual-n">Não disse: ${esc(nao.join(', '))}</p>` : ''}
+      <div class="qual-m">${q.origem ? `<p>${esc(QUAL_ORIGEM[q.origem] || '')}</p>` : ''}<p>${esc(bol)}</p>${r.cor_sugerida ? `<p><b>Cor sugerida: ${esc(QUAL_BOLINHA[r.cor_sugerida])}</b>${r.motivo_cor ? ` · ${esc(r.motivo_cor)}` : ''}</p>` : ''}</div>
+      <div class="acoes gch-main"><button class="copy" data-a="qual-copiar">Copiar rascunho</button></div>
+      <p class="ia-av">Rascunho da IA. Confira antes de colar no Faccia.</p>`
+      : `<p class="gch-s">A pessoa ainda não disse o que procura. Nada foi preenchido.</p>
+      <p class="qual-n">Não disse: ${esc(nao.join(', '))}</p>
+      <p class="ia-av">Rascunho da IA. Confira antes de colar no Faccia.</p>`;
+  }
+  return `<section class="qual" aria-label="Qualificação para o Faccia"><h3>Qualificação para o Faccia</h3>${c}</section>`;
+}
+function copiarQualificacao(btn) {
+  const txt = gch?.qual?.texto; if (!txt || !btn) return;
+  const rot = btn.textContent;
+  Promise.resolve().then(() => navigator.clipboard.writeText(txt)).then(() => {
+    btn.textContent = 'Copiado ✓'; btn.classList.add('ok');
+    setTimeout(() => { btn.textContent = rot; btn.classList.remove('ok'); }, 2200);
+  }).catch(() => { btn.textContent = 'Não consegui copiar'; setTimeout(() => { btn.textContent = rot; }, 2200); });
+}
 async function criarGanchos(forcar) {
   if (gch?.esp?.situacao?.janela?.aberta === false) { desenharGanchos(); return; }  // janela fechada: a IA não escreve
   if (!gch) return;
@@ -642,11 +702,12 @@ function desenharGanchos() {
     h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? '<span class="gch-star" aria-hidden="true"> ★</span>' : ''}</button>`).join('')}</div>
       ${gch.r?.comTexto ? `<div class="gch-lido"><span class="gch-ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span><span><b>${gch.r.doKommo ? 'Li no Kommo o que a pessoa escreveu' : 'Li a mensagem que você colou'}</b><i>“${esc(gch.r.trecho || '')}”</i></span></div>` : ''}
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
-      <div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.esp?.lead || null, gch.n))}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a></div>
+      <div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.esp?.lead || null, gch.n))}" target="_blank" rel="noopener" data-cop="gancho" data-ideia="ia">Copiar e abrir no Kommo</a></div>
       <div class="gch-sec"><button class="link lil" data-a="gch-outras">Outras ideias</button>${falado}</div>`;
   } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `Não consegui ler no Kommo o que ${nome} escreveu. Cole a mensagem aqui para a IA ler antes de responder.`}</p><div class="gch-txt"><textarea id="gchtxt" rows="3" maxlength="600" aria-label="Mensagem da pessoa" placeholder="Cole a mensagem da pessoa">${esc(gch.texto || '')}</textarea></div><div class="acoes gch-main"><button class="copy" data-a="gch-criar">Criar respostas</button></div><p class="ia-av">Pedido de curso ou mentoria? É um projeto previsto, a princípio, para 2027. Ofereça a lista de espera, sem prometer data, conteúdo nem preço.</p><div class="gch-sec">${falado}</div>`;
   // 26/12 (diagramação): a nota da IA vai ao pé da resposta, em tom de rodapé, depois de "Falado"
   if (ab.length && !fechada && !gch.carregando) h += `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA responde ao que a pessoa escreveu.' : ''}</p>`;
+  h += htmlQualificacao();
   el.innerHTML = h;
   // 25/12: com resposta pronta, o "Abrir no Kommo" da ficha some: a resposta já traz o botão de copiar e abrir
   const hk = document.querySelector('#hist .hist-a .kommo-abrir'); if (hk) hk.hidden = !!(gch && (ab.length || fechada));
@@ -968,7 +1029,7 @@ function tarefa(t, c, p) {
     // 25/12 (Carlos): com conversa no Kommo, um toque copia a mensagem e abre a conversa
     if (t.lead || ehPaciente(t.n)) {
       const href = esc(hrefKommo(t.lead, t.n));
-      qa.push(t.m ? `<a class="q-copy kommo-abrir" href="${href}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a>` : `<a class="kommo-abrir" href="${href}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
+      qa.push(t.m ? `<a class="q-copy kommo-abrir" href="${href}" target="_blank" rel="noopener" data-cop="ficha" data-ideia="ia">Copiar e abrir no Kommo</a>` : `<a class="kommo-abrir" href="${href}" target="_blank" rel="noopener">Abrir no Kommo</a>`);
     } else if (t.m) qa.push('<button class="q-copy" data-a="copiar">Copiar mensagem</button>');
     if (marca) qa.push('<button class="q-feito" data-a="marcar">Feito</button>');
     // transferir paciente fica à vista no cartão, junto de Feito (Carlos, 10/12: "não vejo esse botão")
@@ -1116,7 +1177,7 @@ function proxima(p) {
 }
 function heroi(p) {
   const cf = CONFIRMA.includes(p.id) && !atrasadas(p).length ? aConfirmar() : [];
-  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja">${ehPaciente(a.p) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(null, a.p))}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a>` : `<button class="copy" data-a="copiar-hero">Copiar mensagem</button>`}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
+  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja">${ehPaciente(a.p) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(null, a.p))}" target="_blank" rel="noopener" data-cop="confirmar" data-ideia="modelo">Copiar e abrir no Kommo</a>` : `<button class="copy" data-a="copiar-hero">Copiar mensagem</button>`}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
   const pr = proxima(p);
   // plano feito, mas o Kommo mostra paciente esperando resposta: o dia não acabou (Carlos, 10/12)
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
@@ -1129,7 +1190,7 @@ function heroi(p) {
   const [t, g] = pr, m = t.m || '';
   const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? t.recebida?.quem === 'Kommo' ? 'trocada no Kommo' : `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
   const marca = podeMarcar(p);
-  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? `<div class="bandeja">${t.lead || ehPaciente(t.n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(t.lead, t.n))}" target="_blank" rel="noopener" data-cop>Copiar e abrir no Kommo</a>` : '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>'}` : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}</div><button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
+  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? `<div class="bandeja">${t.lead || ehPaciente(t.n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(t.lead, t.n))}" target="_blank" rel="noopener" data-cop="proxima" data-ideia="modelo">Copiar e abrir no Kommo</a>` : '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>'}` : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}</div><button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
 }
 
 function frase(p) {
@@ -2168,8 +2229,59 @@ async function mudar(id, estado, mot, semAviso, volta, nota, modo, pend) {
   if (antesAt && !atrasadas(p).length) return toast('Nada mais atrasado. Respira 🌷', true, undo);
   toast(VIVAS[(id + p.tarefas.length) % VIVAS.length].replace('{n}', (t.dados?.n || '').split(' ')[0] || 'A pessoa'), false, undo);
 }
+const TELA_ACAO = { 'gch-copiar': ['gancho', 'ia'], 'ia-copiar': ['pergunta', 'ia'], 'cad-copiar': ['caminho', 'modelo'], 'copiar-hero': ['proxima', 'modelo'], 'copiar': ['tarefa', 'modelo'], 'copiar-se': ['lista', 'modelo'] };
+// Rótulos fechados da situação: a descrição livre da tarefa pode trazer nome ou dado de saúde, então não sai
+const SITUACOES_COPIA = ['espera_janela_aberta', 'espera_janela_fechada', 'espera', 'ficha', 'proxima', 'confirmar', 'tarefa', 'lista', 'pergunta', 'caminho'];
+function situacaoCopia(tela, esp) {
+  if (esp) { const j = esp.situacao?.janela; return j ? (j.aberta ? 'espera_janela_aberta' : 'espera_janela_fechada') : 'espera'; }
+  return SITUACOES_COPIA.includes(tela) ? tela : 'ficha';
+}
+// Nome sem diferença de maiúsculas, acento nem espaço: "ana  LIMA" e "Ana Lima" saem como [nome]
+const VARIANTES = { a: 'aáàâãä', e: 'eéèêë', i: 'iíìîï', o: 'oóòôõö', u: 'uúùûü', c: 'cç', n: 'nñ' };
+function padraoNome(p) {
+  return [...p].map(ch => {
+    if (/\s/.test(ch)) return '\\s+';
+    const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return VARIANTES[base] ? `[${VARIANTES[base]}]` : ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }).join('');
+}
+// Sem lookbehind (iPhones antigos não têm): o caractere antes do nome entra no grupo e volta no lugar
+function limpaNomes(txt, nome) {
+  let s = String(txt || '');
+  const partes = String(nome || '').trim().split(/\s+/).filter(p => p.length >= 3);
+  if (!partes.length) return s;
+  const pedacos = [partes.join(' '), ...partes].sort((x, y) => y.length - x.length);
+  for (const p of pedacos) s = s.replace(new RegExp(`(^|[^\\p{L}])${padraoNome(p)}(?![\\p{L}])`, 'giu'), '$1[nome]');
+  return s;
+}
+// Aprender com o que foi enviado (28/12): cada cópia, de qualquer botão, vai à função com o texto (sem nomes),
+// a situação, a origem, a abordagem escolhida e a versão do app. Sem lead conhecido não há o que cruzar, então não grava.
+// Nunca atrapalha a cópia: qualquer erro aqui é engolido.
+function registrarCopia(btn, alvo) {
+  try {
+    const b = btn.closest('a, button') || btn;
+    let tela = b.dataset.cop, ideia = b.dataset.ideia;
+    if (!tela) [tela, ideia] = TELA_ACAO[b.dataset.a] || ['copia', 'modelo'];
+    const cont = b.closest('[data-id], [data-hero]');
+    const tid = cont ? Number(cont.dataset.id ?? cont.dataset.hero) : NaN;
+    const vista = Number.isFinite(tid) && tid > 0 ? acharV(tid)[0] : null;
+    const esp = tela === 'gancho' ? gch?.esp : null;
+    const abs = tela === 'gancho' ? (gch?.r?.abordagens || []) : tela === 'pergunta' ? (iaR?.abordagens || []).filter(x => x && x.mensagem) : [];
+    const sel = tela === 'gancho' ? Number(gch?.sel) : Number(iaSel);
+    const ab = abs[sel] || null;
+    const lead = Number((b.getAttribute('href') || '').match(/\/leads\/detail\/(\d+)/)?.[1]) || Number(vista?.lead) || Number(esp?.lead) || Number(iaCtx?.lead) || 0;
+    if (!(lead > 0)) return;
+    const nome = vista?.n || gch?.n || iaCtx?.n || '';
+    funcao({
+      acao: 'registrar_copia', lead, tela, ideia: ideia || 'ia', situacao: situacaoCopia(tela, esp),
+      origem: vista?.tp?.tipo || esp?.tp?.tipo || '', abordagem: ab ? String(ab.nome || '').slice(0, 60) : '', posicao: ab ? sel : -1,
+      texto: limpaNomes(alvo?.textContent || '', nome).slice(0, 2000), regras: VERSAO,
+    }).catch(() => {});
+  } catch (e) { /* o registro nunca atrapalha a cópia */ }
+}
 function copiar(btn, alvo) {
   if (!alvo) return;
+  registrarCopia(btn, alvo);
   const txt = alvo.textContent, rot = btn.textContent;
   Promise.resolve().then(() => navigator.clipboard.writeText(txt)).then(() => {
     btn.textContent = 'Copiado ✓'; btn.classList.add('ok');
@@ -2307,6 +2419,8 @@ document.addEventListener('click', e => {
   if (a === 'gch-criar') { criarGanchos(true); return; }
   if (a === 'gch-ja') { marcarJaConversamos(); return; }
   if (a === 'gch-outras') { criarGanchos(true); return; }
+  if (a === 'qual-criar') { criarQualificacao(); return; }
+  if (a === 'qual-copiar') { copiarQualificacao(e.target.closest('button')); return; }
   if (a === 'gch-copiar') { copiar(e.target.closest('button'), $('gchmsg')); return; }
   if (a === 'cad-copiar') { copiar(e.target.closest('button'), e.target.closest('li').querySelector('[data-txt]')); return; }
   const gb = e.target.closest('[data-gab]'); if (gb && gch) { gch.sel = Number(gb.dataset.gab); desenharGanchos(); return; }
