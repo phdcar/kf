@@ -1,4 +1,4 @@
--- NÃO APLICAR sem o OK do Carlos (pelo chat do projeto). Falhas de leitura por conversa na rotina aquecer (28/12).
+-- Aplicada em 28/12 (Carlos escolheu "Ligar, com os últimos 30 dias"). Falhas de leitura por conversa na rotina aquecer (28/12).
 -- Depende de aquecer-conversas.sql. Sem esta tabela, a função kf-tarefas nunca desiste de uma conversa (comportamento de antes).
 
 create table if not exists public.tarefas_srv_falhas (

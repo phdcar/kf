@@ -1,4 +1,4 @@
--- NÃO APLICAR sem o OK do Carlos (pelo chat do projeto). Arquivo dos áudios de voz por 1 ano, como vêm, com a transcrição (28/12).
+-- Aplicada em 28/12 (Carlos escolheu "Ligar, com os últimos 30 dias"). Arquivo dos áudios de voz por 1 ano, como vêm, com a transcrição (28/12).
 -- Bucket privado audios-kf (sem link público; acesso só pelo servidor). Esta tabela guarda caminho, texto e data da mensagem. Nunca link, nome, telefone ou CPF.
 -- Fila: a voz entra aqui quando a passada vê a mensagem; o trabalho de arquivar roda depois das leituras, com tempo limitado, e tira o item da fila só quando o arquivo e o texto estão guardados (ou quando desiste com motivo).
 -- Descarte e apagar conversa: listam, apagam no Storage e só então tiram as linhas. Conversa apagada fica na lista de excluídas e não é mais lida pela aquecer.
