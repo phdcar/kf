@@ -1547,3 +1547,29 @@ html body .cont:empty{display:none!important}
 body.elastico>.wrap,.elastico:not(body)>*{translate:0 var(--el,0px)}
 body.elastico-volta>.wrap,.elastico-volta:not(body)>*{transition:translate .55s cubic-bezier(.2,.9,.25,1.15)}
 @media (prefers-reduced-motion:reduce){body.elastico-volta>.wrap,.elastico-volta:not(body)>*{transition:none}}
+
+/* ---------- Relevo: três alturas, iguais no app inteiro (28/12, pedido do coordenador e do Carlos) ----------
+   folha = base lisa; cartão saltado = quina de luz em cima à esquerda + parede escura embaixo à direita;
+   leito afundado = campos, seletores e a parte de dentro dos botões. Só estas variáveis mandam nas alturas. */
+html[data-estilo=relevo]{
+  --h-cartao:inset 2px 2px 0 light-dark(rgb(255 255 255/.8),rgb(255 255 255/.09)),-12px -12px 22px light-dark(rgb(255 255 255/1),rgb(255 255 255/.12)),14px 16px 26px light-dark(rgb(54 72 63/.5),rgb(0 0 0/.85)),3px 4px 6px light-dark(rgb(54 72 63/.26),rgb(0 0 0/.5));
+  --h-cartao-s:inset 1px 1px 0 light-dark(rgb(255 255 255/.8),rgb(255 255 255/.08)),-6px -6px 12px light-dark(rgb(255 255 255/1),rgb(255 255 255/.1)),7px 8px 13px light-dark(rgb(54 72 63/.45),rgb(0 0 0/.75)),2px 2px 4px light-dark(rgb(54 72 63/.22),rgb(0 0 0/.45));
+  --h-leito:inset 7px 8px 14px light-dark(rgb(44 62 54/.55),rgb(0 0 0/.8)),inset -4px -4px 9px light-dark(rgb(255 255 255/.95),rgb(255 255 255/.07));
+  --r-lift:var(--h-cartao);
+  --r-lift-s:var(--h-cartao-s);
+  --r-sunk:var(--h-leito);
+  --r-sunk-s:inset 3px 3px 6px light-dark(rgb(44 62 54/.45),rgb(0 0 0/.6)),inset -2px -2px 5px light-dark(rgb(255 255 255/.9),rgb(255 255 255/.06));
+  --coral-c:light-dark(#F6C3AF,#5A3428);
+}
+/* coral como família, com papéis fixos: aba e seletor ativos, marcação dos ganchos, títulos de grupo, setas ativas */
+html[data-estilo=relevo] :is(.seg button[aria-checked=true],.ganchos button[aria-checked=true],.gch .ganchos button[aria-checked=true]){background:var(--coral-c);color:var(--coral-t)}
+html[data-estilo=relevo] .gch .gch-star,html[data-estilo=relevo] .gch .lil,html[data-estilo=relevo] .gch-sec .lil{color:var(--coral-t)}
+html[data-estilo=relevo] .gch .gch-sec{margin-top:14px}
+html[data-estilo=relevo] .ganchos button{font-size:13px;text-wrap:balance}
+/* a luz de uma peça nunca passa por cima de texto: textos de leitura ficam numa camada acima das sombras */
+html[data-estilo=relevo] :is(p,h1,h2,h3,h4,label,small){position:relative}
+html[data-estilo=relevo] .gch-sec button.link.lil{color:var(--coral-t);text-decoration-color:var(--coral-t)}
+/* Caminho até a consulta (28/12): o grupo fica num leito; cada opção é uma peça saltada com espaço entre elas; a aberta afunda */
+html[data-estilo=relevo] .arv-as{padding:10px;border-radius:26px;background:var(--bg);box-shadow:var(--h-leito);gap:14px}
+html[data-estilo=relevo] .arv-as .arv-as-i{box-shadow:var(--h-cartao);border-radius:20px;background:var(--bg)}
+html[data-estilo=relevo] .arv-as .arv-as-i.on{box-shadow:var(--h-leito)}
