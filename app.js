@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 140;
+const VERSAO = 141;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2628,7 +2628,9 @@ function gotaRets(els) {
 const GOTA_N = 16;
 // a cor da massa é a do fundo do Relevo (--bg), lida da página, para a gota não mudar de tom ao entregar a tela
 function gotaCores(esc) {
-  const c = esc ? { F: [40, 46, 48], SB: [4, 6, 5], SA: .8, LA: .2, luz: 2.6 } : { F: [211, 219, 214], SB: [112, 132, 122], SA: .62, LA: 1, luz: .55 };
+  // mercúrio: MD = chão escuro refletido, MH = céu claro refletido, CO = coral do Relevo refletido no horizonte
+  const c = esc ? { F: [40, 46, 48], SB: [4, 6, 5], SA: .8, LA: .2, luz: 2.6, MD: [12, 14, 16], MH: [206, 212, 216], CO: [237, 160, 132] }
+    : { F: [211, 219, 214], SB: [112, 132, 122], SA: .62, LA: 1, luz: .55, MD: [70, 76, 80], MH: [246, 248, 249], CO: [237, 160, 132] };
   try {
     const e = document.createElement('i'); e.style.cssText = 'position:fixed;visibility:hidden;background:var(--bg)'; document.body.append(e);
     const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); e.remove();
@@ -2648,9 +2650,19 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec4 uB[${GOTA_N}]; uniform float uR[${GOTA_N}]; uniform int uN; uniform float uK, uS, uH, uSA, uLA, uLuz; uniform vec3 uF, uSB;
+uniform vec4 uB[${GOTA_N}]; uniform float uR[${GOTA_N}]; uniform int uN; uniform float uK, uS, uH, uSA, uLA, uLuz; uniform vec3 uF, uSB, uMD, uMH, uCo;
 float sd(vec2 p, vec4 b, float r){ vec2 q = abs(p - b.xy) - b.zw + vec2(r); return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 float campo(vec2 p){ float d = 1e4; for (int i = 0; i < ${GOTA_N}; i++){ if (i >= uN) break; float e = sd(p, uB[i], uR[i]); float h = max(uK - abs(d - e), 0.0) / uK; d = min(d, e) - h * h * uK * 0.25; } return d; }
+// mercúrio: a cor vem do que a superfície reflete (chão escuro embaixo, céu claro em cima, linha de horizonte nítida,
+// reflexo quente de coral no horizonte e um brilho curto); a superfície curva dá o contraste, como metal líquido
+vec3 mercurio(vec3 n){
+  vec3 R = vec3(2.0 * n.x * n.z, 2.0 * n.y * n.z, 2.0 * n.z * n.z - 1.0);
+  vec3 cor = mix(uMD, uMH, smoothstep(-0.6, 0.4, R.y));
+  cor = mix(cor, uMH, smoothstep(0.07, 0.0, abs(R.y - 0.12)) * 0.6);
+  cor = mix(cor, uCo, smoothstep(0.1, 0.0, abs(R.y + 0.02)) * (0.55 + 0.45 * R.x) * smoothstep(0.03, 0.3, 1.0 - n.z) * 0.8);
+  vec3 H = normalize(vec3(-0.45, -0.55, 0.75) + vec3(0.0, 0.0, 1.0));
+  return cor + vec3(pow(max(dot(n, H), 0.0), 70.0)) * 0.85;
+}
 void main(){
   vec2 p = vec2(gl_FragCoord.x, uH - gl_FragCoord.y) / uS;
   float d = campo(p), m = smoothstep(0.8, -0.8, d);
@@ -2661,13 +2673,13 @@ void main(){
     float hl = smoothstep(24.0, -8.0, campo(p + vec2(11.0, 11.0)));
     c = mix(c, vec3(1.0), hl * hl * uLA);
   }
-  vec3 lit = uF;
+  vec3 n = vec3(0.0, 0.0, 1.0);
   if (d > -24.0 && m > 0.0) {
     vec2 g = vec2(campo(p + vec2(1.0, 0.0)) - d, campo(p + vec2(0.0, 1.0)) - d);
     float inc = 1.0 - smoothstep(0.0, 1.0, clamp(-d / 22.0, 0.0, 1.0));
-    vec3 n = normalize(vec3(g * 1.1 * inc, 1.0)), L = normalize(vec3(-0.45, -0.55, 0.75));
-    lit = uF * (1.0 + uLuz * (dot(n, L) - L.z));
+    n = normalize(vec3(g * 1.1 * inc, 1.0));
   }
+  vec3 lit = mercurio(n);
   gl_FragColor = vec4(mix(c, lit, m), 1.0);
 }`;
   const faz = (tipo, src) => { const o = gl.createShader(tipo); gl.shaderSource(o, src); gl.compileShader(o); return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null; };
@@ -2682,6 +2694,8 @@ void main(){
   gl.viewport(0, 0, cv.width, cv.height);
   gl.uniform1f(u('uS'), s); gl.uniform1f(u('uH'), cv.height); gl.uniform1f(u('uSA'), cor.SA); gl.uniform1f(u('uLA'), cor.LA); gl.uniform1f(u('uLuz'), cor.luz);
   gl.uniform3f(u('uF'), cor.F[0] / 255, cor.F[1] / 255, cor.F[2] / 255); gl.uniform3f(u('uSB'), cor.SB[0] / 255, cor.SB[1] / 255, cor.SB[2] / 255);
+  gl.uniform3f(u('uMD'), cor.MD[0] / 255, cor.MD[1] / 255, cor.MD[2] / 255); gl.uniform3f(u('uMH'), cor.MH[0] / 255, cor.MH[1] / 255, cor.MH[2] / 255);
+  gl.uniform3f(u('uCo'), cor.CO[0] / 255, cor.CO[1] / 255, cor.CO[2] / 255);
   const uB = u('uB'), uR = u('uR'), uN = u('uN'), uK = u('uK'), fb = new Float32Array(GOTA_N * 4), fr = new Float32Array(GOTA_N);
   let perdido = false; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); perdido = true; });
   return { cv, pinta(L, k) {
@@ -2696,7 +2710,7 @@ void main(){
 function gotaCPU(W, H, cor) {
   const P = W > 900 ? 4 : 3, w = Math.ceil(W / P), hh = Math.ceil(H / P), cv = document.createElement('canvas');
   cv.width = w; cv.height = hh;
-  const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh), { F, SB, SA, LA } = cor;
+  const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh), { F, SB, SA, LA, MD, MH } = cor;
   for (let i = 3; i < px.length; i += 4) px[i] = 255;
   return { cv, pinta(L0, k) {
     const L = L0.map(f => f.map(v => v / P)), km = Math.max(.01, k / P);
@@ -2712,6 +2726,11 @@ function gotaCPU(W, H, cor) {
     }
     for (let y = 0, i = 0, c4 = 0; y < hh; y++) for (let x = 0; x < w; x++, i++, c4 += 4) {
       const c = D[i]; let r = F[0], gg = F[1], b = F[2];
+      if (c < .5) {
+        // mercúrio na reserva: o tom segue a inclinação da borda, como na placa (mais claro embaixo)
+        const dn = D[(y < hh - 1 ? y + 1 : y) * w + x] - D[(y > 0 ? y - 1 : y) * w + x], t = Math.min(1, Math.max(0, .5 + dn * .35));
+        r = MD[0] + (MH[0] - MD[0]) * t; gg = MD[1] + (MH[1] - MD[1]) * t; b = MD[2] + (MH[2] - MD[2]) * t;
+      }
       if (c > -.5) {
         const m = c < .5 ? c + .5 : 1, s = D[(y > 2 ? y - 3 : 0) * w + (x > 1 ? x - 2 : 0)], l = D[(y < hh - 2 ? y + 2 : hh - 1) * w + (x < w - 2 ? x + 2 : w - 1)];
         let a = 1 - (s + 2) / 7; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * (a > 1 ? 1 : a) * SA * m; r += (SB[0] - r) * a; gg += (SB[1] - gg) * a; b += (SB[2] - b) * a;
