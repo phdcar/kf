@@ -784,10 +784,12 @@ async function qualificacao(eu: any, q: { talk: number; lead: number; nome: stri
   if (!key) return { erro: 'A chave da IA ainda não foi colocada no servidor.' };
   const usados = await rpc('tarefas_srv_ia', { p_pessoa: eu.id });
   if (usados >= IA_POR_DIA) return { erro: 'Limite de perguntas de hoje atingido. Amanhã libera de novo.' };
+  const erroKommo = (e: unknown) => { console.error('kf-tarefas qualificacao kommo', String((e as Error)?.message || e).slice(0, 80)); return undefined; };  // só o código, nunca o conteúdo
   const [j, l]: [any, any] = await Promise.all([
-    kommo(`/api/v4/talks/${q.talk}/messages?limit=50`).catch(() => null),
+    kommo(`/api/v4/talks/${q.talk}/messages?limit=50`).catch(erroKommo),
     q.lead > 0 ? kommo(`/api/v4/leads/${q.lead}`).catch(() => null) : Promise.resolve(null),
   ]);
+  if (j === undefined) return { erro: 'Não consegui ler a conversa no Kommo agora. Tente de novo.' };  // falha de leitura, diferente de conversa vazia
   const conv = conversaDe(j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []));
   if (!conv.n) return { semTexto: true };
   const origem = l ? origemDeLead(l) : null;

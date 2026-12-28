@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 136;
+const VERSAO = 137;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -603,11 +603,9 @@ const QUAL_NAO = { interesse: 'interesse', ja_fez_outra_clinica: 'se já fez em 
 const QUAL_ORIGEM = { 'tráfego pago': 'Origem: tráfego pago', 'bio da Dra. Kamila': 'Origem: bio da Dra. Kamila', 'da casa': 'Origem: já é da casa' };
 function textoQualificacao(r, origem, faccia) {
   const linhas = QUAL_ROT.filter(([k]) => r[k]).map(([k, l]) => `${l}: ${r[k]}`);
-  const nao = QUAL_ROT.filter(([k]) => !r[k]).map(([k]) => QUAL_NAO[k]);
   if (origem) linhas.push(QUAL_ORIGEM[origem] || `Origem: ${origem}`);
   if (faccia?.comercial) linhas.push(`Bolinha no Faccia: ${QUAL_BOLINHA[faccia.comercial]} (comercial)`);
   if (r.cor_sugerida) linhas.push(`Cor sugerida: ${QUAL_BOLINHA[r.cor_sugerida]}${r.motivo_cor ? `. ${r.motivo_cor}` : ''}`);
-  if (nao.length) linhas.push(`Não disse: ${nao.join(', ')}`);
   return linhas.join('\n');
 }
 async function criarQualificacao() {
