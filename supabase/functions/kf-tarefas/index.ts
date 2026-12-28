@@ -1150,6 +1150,14 @@ async function mapaValores() {
   };
 }
 
+// Registro de cópias (28/12): valores aceitos, para a função não gravar nada fora do combinado
+const TELAS_COPIA = ['gancho', 'ficha', 'proxima', 'confirmar', 'pergunta', 'caminho', 'tarefa', 'lista', 'copia'];
+const IDEIAS_COPIA = ['ia', 'modelo'];
+const ORIGENS_COPIA = ['', 'casa', 'trafego', 'bio'];
+const SITUACOES_COPIA = ['espera_janela_aberta', 'espera_janela_fechada', 'espera', 'ficha', 'proxima', 'confirmar', 'tarefa', 'lista', 'pergunta', 'caminho'];
+// Tira do texto o que identifica: e-mail e sequências de 6 ou mais dígitos (telefone, CPF, cartão); nomes já saem no aplicativo
+const limpaTextoCopia = (t: string) => t.replace(/\S+@\S+/g, '[contato]').replace(/\d[\d .()\-\/]{4,}\d/g, m => m.replace(/\D/g, '').length >= 6 ? '[número]' : m).slice(0, 2000);
+
 // ---------- servidor ----------
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const segundosDe = (iso: string) => Date.parse(iso) / 1000;
@@ -1179,6 +1187,18 @@ Deno.serve(async (req: Request) => {
       const lead = Number(q.lead);
       if (!(lead > 0)) return json({ erro: 'Lead inválido.' }, 400);
       await rpc('tarefas_srv_ja_conversamos_marcar', { p_lead: lead, p_quem: String(eu.nome || eu.id || ''), p_nota: String(q.nota || '').slice(0, 300) });
+      return json({ ok: true });
+    }
+
+    if (q.acao === 'registrar_copia') {  // "Copiar e abrir no Kommo" (28/12): guarda a sugestão copiada, sem nomes nem telefone/CPF, para cruzar depois
+      const lead = Number(q.lead), tela = String(q.tela || ''), ideia = String(q.ideia || ''), origem = String(q.origem || ''), situacao = String(q.situacao || '');
+      if (!(lead > 0) || !TELAS_COPIA.includes(tela) || !IDEIAS_COPIA.includes(ideia) || !ORIGENS_COPIA.includes(origem) || !SITUACOES_COPIA.includes(situacao)) return json({ erro: 'Registro inválido.' }, 400);
+      const pos = Number(q.posicao);
+      await rpc('tarefas_srv_copia_registrar', {
+        p_lead: lead, p_quem: String(eu.nome || eu.id || ''), p_tela: tela, p_ideia: ideia, p_situacao: situacao, p_origem: origem,
+        p_abordagem: limpaTextoCopia(String(q.abordagem || '')).slice(0, 60), p_posicao: Number.isInteger(pos) ? Math.min(Math.max(pos, -1), 20) : -1,
+        p_texto: limpaTextoCopia(String(q.texto || '')), p_regras: Number(q.regras) > 0 ? Math.floor(Number(q.regras)) : 0,
+      });
       return json({ ok: true });
     }
 
