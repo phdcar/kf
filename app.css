@@ -1631,3 +1631,11 @@ html[data-estilo=relevo] .ganchos button .gch-star{position:absolute;top:4px;rig
 html[data-estilo=relevo] .arv-l button:last-child,html[data-estilo=relevo] .arv-l>*:last-child{box-shadow:var(--h-cartao)}
 /* revisão A (28/12): "Perguntar à IA" alinhada ao texto e com forma de botão secundário */
 html[data-estilo=relevo] button.ia-t{align-self:flex-start;background:var(--bg);box-shadow:var(--r-lift-s);border-radius:999px;padding:0 20px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;color:var(--coral-t)}
+
+/* rodada B (28/12): tempo de espera à direita nas pessoas; "Consulta como caminho" em duas linhas; "Perguntar à IA" como botão; regra por último para vencer a cascata */
+html[data-estilo=relevo] .emalerta.responder .pz-r{display:flex;align-items:center;gap:12px}
+html[data-estilo=relevo] .emalerta.responder .pz-r>div{flex:1 1 auto;min-width:0}
+html[data-estilo=relevo] .emalerta.responder .pz-r .idade{order:2;margin-left:auto;flex:none}
+html[data-estilo=relevo] .gch .ganchos button{font-size:12px!important;line-height:1.25;text-wrap:balance;hyphens:none;padding:6px 4px;min-height:48px}
+html[data-estilo=relevo] #hist button.link.ia-t{background:var(--bg)!important;box-shadow:var(--r-lift-s)!important;border-radius:999px!important;padding:0 20px!important;min-height:44px;display:inline-flex;align-items:center;align-self:flex-start;text-decoration:none!important;color:var(--coral-t)!important}
+html[data-estilo=relevo] .ia-av{text-wrap:pretty}
