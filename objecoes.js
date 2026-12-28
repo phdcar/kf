@@ -13,7 +13,7 @@ window.OBJECOES = [
     conduta: 'Valor de tratamento não vai por mensagem: nem número, nem faixa. Primeiro entenda o que a pessoa quer. Depois explique o que a consulta com a Dra. Kamila entrega. Só então diga o valor da consulta. O investimento do tratamento varia de um rosto para outro e só a avaliação define.',
     abordagens: [
       { nome: 'Entender primeiro', base: 'Passo 1 · Entrevista motivacional: pergunta aberta', mensagem: '[Nome], para te orientar melhor: o que você gostaria de cuidar, e como imagina o resultado?' },
-      { nome: 'O que a consulta entrega', base: 'Passo 2 · Dixon e Toman: mostrar o que a pessoa recebe', mensagem: '[Nome], o investimento muda de um rosto para outro, por isso ele sai da consulta: 1h30 com a Dra. Kamila, análise completa do rosto, fotos e um plano feito só para você. O que você mais gostaria de entender nesse dia?' },
+      { nome: 'O que a consulta entrega', base: 'Passo 2 · Dixon e Toman: mostrar o que a pessoa recebe', mensagem: '[Nome], o investimento depende do plano, e o plano a Dra. Kamila monta com você na consulta: 1h30 olhando o seu rosto, o que você deseja e o que cabe no seu momento. O que você mais gostaria de resolver nesse dia?' },
       { nome: 'Valor da consulta', base: 'Passo 3 · regra do Carlos: o único valor por mensagem', mensagem: '[Nome], só a Dra. Kamila, olhando o seu rosto, sabe o que vai fazer diferença para você. A consulta é R$ 300. Qual horário fica melhor, [dia A] ou [dia B]?' },
     ],
     recomendada: 0,
@@ -28,7 +28,7 @@ window.OBJECOES = [
     abordagens: [
       { nome: 'Acolher', base: 'Entrevista motivacional: pergunta aberta', mensagem: '[Nome], obrigada por me falar com sinceridade. O que pesa mais para você agora, o momento ou o valor?' },
       { nome: 'Valor', base: 'SPIN: implicação', mensagem: '[Nome], você me contou que [a queixa] te incomoda há um tempo. Quero entender o que é prioridade para você agora: como isso pesa no seu dia a dia?' },
-      { nome: 'Na clínica', base: 'Regra do Carlos (28/12): condições só na clínica', mensagem: '[Nome], entendo. As condições são conversadas aqui na clínica, depois da avaliação, quando já se sabe o que faz sentido para você. O que você gostaria de sair sabendo da consulta?' },
+      { nome: 'Na clínica', base: 'Regra do Carlos (28/12): condições só na clínica', mensagem: '[Nome], entendo. Na consulta, a Dra. Kamila monta o plano com você, dentro do que cabe no seu momento, e é lá que as condições são conversadas. O que você gostaria de sair sabendo da consulta?' },
       { nome: 'Firme', base: 'Plano se-então (Gollwitzer)', mensagem: '[Nome], tudo bem, o momento certo é o seu. Qual dia fica bom para eu te chamar de novo e a gente ver isso com calma?' },
     ],
     recomendada: 0,
@@ -68,7 +68,7 @@ window.OBJECOES = [
     falas: ['desconto', 'promocao', 'promoção', 'black friday', 'condicao especial', 'condição especial'],
     conduta: 'Não diga se existe desconto nem passe condição. Só a Dra. Kamila e a Deise tratam disso, e nunca por WhatsApp. Diga com gentileza que as condições são conversadas na clínica, depois da avaliação, e volte para o que a pessoa quer cuidar.',
     abordagens: [
-      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], aqui cada plano é pensado só para você. As condições são conversadas na clínica, depois da avaliação com a Dra. Kamila. O que você gostaria de ver de diferente no espelho?' },
+      { nome: 'Firme', base: 'Regra KF com gentileza', mensagem: '[Nome], aqui cada plano é pensado só para você, e ele nasce na consulta com a Dra. Kamila. É lá que as condições são conversadas. O que você gostaria de ver de diferente no espelho?' },
       { nome: 'Valor', base: 'SPIN: benefício dito pela pessoa', mensagem: '[Nome], o plano da Dra. pode ser feito por etapas, no ritmo que você escolher. Me conta: o que você gostaria de cuidar primeiro?' },
     ],
     recomendada: 0,

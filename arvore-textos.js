@@ -159,10 +159,10 @@
 
     tcond: { f: 'Tem desconto? Dá para parcelar?',
       r: 'Você explicou que as condições são conversadas na clínica',
-      m: '{nome}, entendo a pergunta. As condições são conversadas aqui na clínica, depois da avaliação, quando a Dra. Kamila já sabe o que faz sentido para o seu rosto. O primeiro passo é a consulta. O que você gostaria de entender nela?',
+      m: '{nome}, entendo a pergunta. As condições dependem do plano, e o plano a Dra. Kamila monta com você na consulta, a partir do que você deseja e do que cabe no seu momento. É lá, na clínica, que isso é conversado. O que você gostaria de resolver primeiro?',
       p: 'Só a Dra. Kamila e a Deise tratam de desconto e forma de pagamento, e nunca por WhatsApp. A resposta acolhe a pergunta e volta à consulta, sem dizer se existe desconto.',
       n: ['Dizer se tem ou não tem desconto', 'Percentual, parcelas ou qualquer condição', '“Vou ver com a doutora”'],
-      o: [['Disse o que quer entender', 'convite'], ['Quanto custa o tratamento?', 'tvalor'], ['Achei o tratamento caro', 'tcaro'], ['Vou pensar', 'pensar'], ['Parou de responder', 'silencio']] },
+      o: [['Disse o que quer resolver', 'convite'], ['Quanto custa o tratamento?', 'tvalor'], ['Achei o tratamento caro', 'tcaro'], ['Vou pensar', 'pensar'], ['Parou de responder', 'silencio']] },
 
     tmenos: { f: 'Outra clínica cobra menos',
       r: 'Você mostrou o que comparar',
