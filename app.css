@@ -239,10 +239,12 @@ nav a .bad.sos{color:var(--red)}
 .toast #tdes{border:0;background:none;color:inherit;font:700 14px Inter,sans-serif;padding:6px 2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 
 /* folhas (ajustes e IA) */
-.veu{position:fixed;inset:0;z-index:20;background:rgb(0 0 0/.32);opacity:0;transition:opacity .25s}
-.veu.on{opacity:1}
-.folha{position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:560px;margin:0 auto;background:var(--elev);border-radius:22px 22px 0 0;padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 40px rgb(0 0 0/.18);transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
-.folha.on{transform:none}
+/* janelas (28/12): abrem e fecham só com fade, junto com o véu; ver janelaAbre e janelaFecha em app.js */
+:root{--fade-abre:.26s cubic-bezier(.4,0,.2,1);--fade-fecha:.2s cubic-bezier(.4,0,.2,1)}
+.veu{position:fixed;inset:0;z-index:20;background:rgb(0 0 0/.32);opacity:0;transition:opacity var(--fade-fecha)}
+.veu.on{opacity:1;transition:opacity var(--fade-abre)}
+.folha{position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:560px;margin:0 auto;background:var(--elev);border-radius:22px 22px 0 0;padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 40px rgb(0 0 0/.18);opacity:0;transition:opacity var(--fade-fecha)}
+.folha.on{opacity:1;transition:opacity var(--fade-abre)}
 .alca{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 8px}
 .fh{display:flex;align-items:center;justify-content:space-between}
 .fh h2{margin:0;font:600 22px/1.2 Inter,system-ui,sans-serif;color:var(--brown)}
@@ -732,8 +734,8 @@ p.ag-dia{color:var(--soft)}
 .foco-fim{margin-top:0}
 
 /* gaveta lateral (item 5): por cima da lista, sem trocar de tela */
-.gaveta{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));right:8px;z-index:21;width:min(460px,calc(100vw - 24px));background:var(--elev);border-radius:24px;padding:0 20px 24px;box-shadow:0 18px 48px rgb(0 0 0/.22),0 2px 8px rgb(0 0 0/.08);transform:translateX(calc(100% + 24px));transition:transform .3s cubic-bezier(.2,.8,.2,1);overflow-y:auto;overscroll-behavior:none}
-.gaveta.on{transform:none}
+.gaveta{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));right:8px;z-index:21;width:min(460px,calc(100vw - 24px));background:var(--elev);border-radius:24px;padding:0 20px 24px;box-shadow:0 18px 48px rgb(0 0 0/.22),0 2px 8px rgb(0 0 0/.08);opacity:0;transition:opacity var(--fade-fecha);overflow-y:auto;overscroll-behavior:none}
+.gaveta.on{opacity:1;transition:opacity var(--fade-abre)}
 /* painel "Por que mudou" (v51, Carlos 15/12): a rolagem é do conteúdo, dentro da caixa arredondada; a barra não sai da curva de baixo */
 #gav{overflow:hidden;padding:0}
 #gav>.gv{box-sizing:border-box;height:100%;overflow-y:auto;overscroll-behavior:none;padding:0 20px 24px}
@@ -944,7 +946,7 @@ html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:none}
 #qdc>:first-child{margin-top:8px}
 #qdc[data-k=aval]>section:first-child>h2{display:none}
 #qdc .sos-box,#qdc .emalerta,#qdc .fim{margin-top:14px}
-@media(min-width:1000px){.folha.qd{max-width:720px;bottom:auto;top:50%;border-radius:24px;transform:translateY(-46%) scale(.98);opacity:0;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .25s;padding-bottom:24px}.folha.qd.on{transform:translateY(-50%);opacity:1}.folha.qd>.alca{display:none}}
+@media(min-width:1000px){.folha.qd{max-width:720px;bottom:auto;top:50%;border-radius:24px;transform:translateY(-50%);padding-bottom:24px}.folha.qd>.alca{display:none}}
 
 /* ficha aberta a partir de "Esperando" */
 .hist-esp{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:600 14px/1.35 Inter,sans-serif;color:var(--ink)}
@@ -1287,7 +1289,6 @@ html[data-estilo=relevo] .mapa-t.copias-t thead th:first-child{text-align:left}
 /* entrada do Relevo (gotaIntro): conteúdo escondido enquanto a gota entra; depois cartões vazios, só o relevo, e o texto volta */
 html[data-estilo=relevo] #app.gota-entra > *{visibility:hidden}
 html[data-estilo=relevo] #app.gota-vazio{pointer-events:none}
-html[data-estilo=relevo] :is(.folha,.gaveta).gota-ficha{clip-path:inset(50%)}
 html[data-estilo=relevo] #app.gota-vazio > * > *,html[data-estilo=relevo] #app.gota-vazio > :not(:has(> *)){opacity:0}
 
 /* ---------- Relevo completo (24/12, captura do iPhone do Carlos) ----------
@@ -1564,7 +1565,7 @@ html body .cont:empty{display:none!important}
 .nw{white-space:nowrap}
 
 /* elástico nas bordas (26/12, Rubber Band): o conteúdo cede ao puxar para fora e volta com mola. Só translate, então
-   não mexe na diagramação nem no transform de abrir e fechar as folhas. Os dois desenhos usam o mesmo movimento. */
+   não mexe na diagramação nem no fade de abrir e fechar as folhas. Os dois desenhos usam o mesmo movimento. */
 body.elastico>.wrap,.elastico:not(body)>*{translate:0 var(--el,0px)}
 body.elastico-volta>.wrap,.elastico-volta:not(body)>*{transition:translate .55s cubic-bezier(.2,.9,.25,1.15)}
 @media (prefers-reduced-motion:reduce){body.elastico-volta>.wrap,.elastico-volta:not(body)>*{transition:none}}
