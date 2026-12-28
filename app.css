@@ -749,7 +749,7 @@ p.ag-dia{color:var(--soft)}
 /* painel "Por que mudou" (v51, Carlos 15/12): a rolagem é do conteúdo, dentro da caixa arredondada; a barra não sai da curva de baixo */
 #gav{overflow:hidden;padding:0}
 #gav>.gv{box-sizing:border-box;height:100%;overflow-y:auto;overscroll-behavior:none;padding:0 20px 24px}
-.gaveta>.fh,.gv>.fh{position:sticky;top:0;z-index:1;margin:0 -20px;padding:22px 20px 12px;background:var(--elev)}
+.gaveta>.fh,.gv>.fh{position:sticky;top:0;z-index:3;margin:0 -20px;padding:22px 20px 12px;background:var(--elev)}
 .gaveta>.fh::before,.gv>.fh::before{content:"";position:absolute;left:50%;top:8px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--line);opacity:.8}
 #hist{z-index:22}
 .gv{border-top:0}
@@ -1997,5 +1997,5 @@ html[data-estilo=relevo] .rs-n{text-align:left}
    nada da janela de trás aparece embaixo */
 @media (max-width:999px){
   .gaveta{top:calc(12px + env(safe-area-inset-top,0px));bottom:0;left:0;right:0;width:auto;max-width:none;border-radius:24px 24px 0 0;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
-  html[data-estilo=relevo] .gaveta{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+  html[data-estilo=relevo] .gaveta{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px));border-radius:28px 28px 0 0}
 }
