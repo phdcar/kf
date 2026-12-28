@@ -4,6 +4,7 @@ const assert = require('node:assert'), fs = require('node:fs'), path = require('
 const src = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/kf-tarefas/index.ts'), 'utf8');
 const bloco = src.slice(src.indexOf('// BEGIN leitura-recebido'), src.indexOf('// END leitura-recebido'));
 const { talkDoEvento, recebidoDe, semNumeros } = new Function(`${bloco}; return { talkDoEvento, recebidoDe, semNumeros };`)();
+const mt = (t, type, text, autor, mt_, tr) => ({ created_at: t, type, text, message_type: mt_, author: { type: autor }, transcrito: tr });
 const m = (t, type, text, autor = type === 'incoming' ? 'external' : 'internal', message_type = 'text') => ({ created_at: t, type, text, message_type, author: { type: autor } });
 
 assert.strictEqual(talkDoEvento({ value_after: [{ message: { id: 'x', talk_id: 321 } }] }), 321);
@@ -155,3 +156,13 @@ let g = falasPendentes([p_(1001, grande)], 1001, null);
 assert.strictEqual(g.falas[0].texto, grande, 'fala única não é cortada');
 assert.strictEqual(g.deFora, 0);
 console.log('ok: fala longa inteira');
+
+// escuta de áudio (28/12): conta só o que foi transcrito e entrou no texto ou no histórico da IA
+r = recebidoDe([mt(10, 'incoming', '', 'external', 'voice', true), mt(20, 'outgoing', 'ok', 'internal'), mt(30, 'incoming', '', 'external', 'voice', true), mt(40, 'incoming', 'txt')]);
+assert.deepStrictEqual(r.ouvidos, { paciente: 2, equipe: 0 });
+assert.strictEqual(r.escritos, 1);
+r = recebidoDe([mt(5, 'incoming', '', 'external', 'voice', true), mt(6, 'outgoing', '', 'internal', 'voice', true), mt(10, 'outgoing', 'resp', 'internal'), mt(20, 'incoming', 'oi')]);
+assert.deepStrictEqual(r.ouvidos, { paciente: 1, equipe: 1 });
+assert.deepStrictEqual(recebidoDe([mt(20, 'incoming', 'oi')]).ouvidos, { paciente: 0, equipe: 0 });
+assert.strictEqual(recebidoDe([mt(20, 'incoming', '', 'external', 'voice', false)]).ouvidos.paciente, 0);
+console.log('leitura: ok');

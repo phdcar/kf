@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 166;
+const VERSAO = 172;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -694,7 +694,7 @@ async function criarGanchos(forcar) {
     if (ler && !out.lido) { g.semLeitura = true; g.carregando = false; g.erro = out.erro || null; desenharGanchos(); return; }
     const ab = (out.r?.abordagens || []).filter(a => a && a.mensagem && !/obrigad[ao] por (nos )?procurar|obrigad[ao] por entrar em contato/i.test(a.mensagem));
     if (out.erro) g.erro = out.erro;
-    else if (ab.length) { g.r = { ...out.r, abordagens: ab, comTexto: true, trecho: out.lido?.trecho || (g.texto || '').trim().slice(0, 140), doKommo: !!out.lido }; g.sel = Math.min(Math.max(Number(out.r.recomendada) || 0, 0), ab.length - 1); guardarGanchos(g.k, g.r); lembrarAngulos(ab.map(a => a.nome)); }
+    else if (ab.length) { g.r = { ...out.r, abordagens: ab, comTexto: true, trecho: out.lido?.trecho || (g.texto || '').trim().slice(0, 140), doKommo: !!out.lido, ouvidos: out.lido?.ouvidos || null, escritos: out.lido?.escritos }; g.sel = Math.min(Math.max(Number(out.r.recomendada) || 0, 0), ab.length - 1); guardarGanchos(g.k, g.r); lembrarAngulos(ab.map(a => a.nome)); }
     else g.erro = out.r?.conduta || 'A IA não trouxe ganchos para este caso. Tente de novo.';
   } catch (e) {
     if (eu !== gSeq || (e && e.name === 'AbortError')) return;
@@ -727,6 +727,22 @@ async function atualizarFalasAoVivo(esp) {
   desenharFalas();
 }
 function desenharFalas() { const f = $('falasEsp'); if (f) f.innerHTML = falasEsperaHTML(gch?.esp || null); }
+// Leitura da conversa (28/12, Carlos): o check é do que foi lido; o fone, logo abaixo, só quando um áudio foi ouvido
+// (transcrito) e entrou na sugestão. Resposta guardada sem o dado de áudio não mostra o fone.
+function gchLido(r, esp) {
+  // a citação some quando a caixa "O que a pessoa disse" já mostra a mesma fala (Carlos, 28/12: sem repetir o trecho)
+  const norm = x => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const caixa = norm((esp?.falas || []).map(f => f && f.texto || '').join(' '));
+  const citacao = !(r.doKommo && norm(r.trecho) && caixa.includes(norm(r.trecho)));
+  const ou = r.ouvidos || {}, np = Number(ou.paciente) || 0, ne = Number(ou.equipe) || 0;
+  const plural = n => n > 1 ? 'áudios' : 'áudio';
+  const quem = [np && `${np} ${plural(np)} da pessoa`, ne && `${ne} ${plural(ne)} da equipe`].filter(Boolean).join(' e ');
+  const soAudio = r.doKommo && r.escritos === 0;  // conversa sem texto escrito pela pessoa: o título não diz que ela escreveu
+  const titulo = r.doKommo ? (soAudio ? 'Li no Kommo o que a pessoa disse' : 'Li no Kommo o que a pessoa escreveu') : 'Li a mensagem que você colou';
+  const check = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+  const fone = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>';
+  return `<div class="gch-lido"><span class="gch-ok" aria-hidden="true">${check}</span><span class="gch-lido-t"><b>${titulo}</b>${citacao ? `<i>“${esc(r.trecho || '')}”</i>` : ''}</span>${quem ? `<span class="gch-ear" role="img" aria-label="Ouviu áudio: ${esc(quem)}">${fone}</span><span class="gch-ouviu">Escutei ${esc(quem)}</span>` : ''}</div>`;
+}
 function desenharGanchos() {
   desenharFalas();
   const el = $('gch'); if (!el) return;
@@ -747,7 +763,7 @@ function desenharGanchos() {
   else if (ab.length) {
     const rec = Math.min(Math.max(Number(gch.r.recomendada) || 0, 0), ab.length - 1), sel = Math.min(gch.sel, ab.length - 1), a = ab[sel];
     h += `<div class="ganchos" role="radiogroup" aria-label="Escolha o gancho">${ab.map((x, k) => `<button role="radio" aria-checked="${k === sel}" data-gab="${k}">${esc(x.nome)}${k === rec ? '<span class="gch-star" aria-hidden="true"> ★</span>' : ''}</button>`).join('')}</div>
-      ${gch.r?.comTexto ? `<div class="gch-lido"><span class="gch-ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span><span><b>${gch.r.doKommo ? 'Li no Kommo o que a pessoa escreveu' : 'Li a mensagem que você colou'}</b><i>“${esc(gch.r.trecho || '')}”</i></span></div>` : ''}
+      ${gch.r?.comTexto ? gchLido(gch.r, gch.esp) : ''}
       <div class="msg" id="gchmsg">${esc(a.mensagem)}</div>
       <div class="acoes gch-main"><a class="copy kommo-abrir" href="${esc(hrefKommo(gch.lead, gch.n))}" target="_blank" rel="noopener" data-cop="gancho" data-ideia="ia">Copiar e abrir no Kommo</a></div>
       <div class="gch-sec"><button class="link lil" data-a="gch-outras">Outras ideias</button>${falado}</div>`;
