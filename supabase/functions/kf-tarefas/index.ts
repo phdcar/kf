@@ -1504,7 +1504,7 @@ Deno.serve(async (req: Request) => {
       if (p.length < 3) return json({ erro: 'Escreva o que a pessoa respondeu.' }, 400);
       if (q.ler) {  // a ficha pede a leitura da conversa; sem leitura, não há sugestão (a equipe cola a mensagem)
         const lido = Number(q.talk) > 0 ? await lerRecebido(Number(q.talk)) : null;
-        if (lido && lido.audio > 0) return json({ precisaTexto: true, erro: 'Há áudio da paciente ainda não lido. Ouça o áudio no Kommo e escreva aqui o que a pessoa disse, para responder com base nisso.' });
+        if (lido && lido.audio > 0) return json({ precisaTexto: true, erro: 'A pessoa mandou um áudio que a IA ainda não ouviu. Ouça no Kommo e escreva aqui o que foi dito.' });
         if (!lido || !lido.texto || lido.soMidia) return json({ precisaTexto: true });
         const bloco = `Mensagens que a pessoa escreveu (lidas no Kommo, da mais antiga para a mais nova): """${lido.texto}""". Responda ao que a pessoa escreveu.`;
         const SEM = 'Não tenho o texto da mensagem recebida; não invente o que foi dito.';
