@@ -1181,7 +1181,7 @@ html[data-estilo=relevo] .arv-c input{border-color:transparent;box-shadow:var(--
 html[data-estilo=relevo]{
   --salmao:#EDA084;--salmao-txt:#3B1D12;
   /* coral e derivados (28/12, Carlos: coral como cor de destaque): claro, base e escuro */
-  --coral-c:#F6C3AF;--coral:#EDA084;--coral-d:#D9775A;--coral-t:#9A4128;
+  --coral-c:#F6C3AF;--coral:#EDA084;--coral-d:#D9775A;--coral-t:light-dark(#9A4128,#F2B49A);
   --bg:light-dark(#E2E9E5,#1A1E1C);
   --card:var(--bg);--elev:var(--bg);--sel:var(--bg);
   --cell2:light-dark(#D6DFDA,#262C29);
@@ -1217,6 +1217,7 @@ html[data-estilo=relevo] :is(.hist-sub,.hist-fac){position:relative}
 html[data-estilo=relevo] .gch .gch-txt textarea{border-color:transparent;box-shadow:var(--r-sunk);background:var(--bg)}
 /* quebra de linha equilibrada nos rótulos da ficha (375 px: sem palavra sozinha numa linha) */
 html[data-estilo=relevo] .hist-com .hc-t strong{text-wrap:balance}
+html[data-estilo=relevo] .ia-btn :is(span,small){text-wrap:balance}
 /* texto de destaque da ficha e da IA em coral escuro (4,5:1 sobre o fundo do Relevo); o roxo fica só nos ganchos marcados */
 html[data-estilo=relevo] :is(.gch h3,.ia-btn b,.ia-btn .chev,.ia-r h4,.ia-pr summary,.gch .gch-sec .link,.ia-t,[data-a=hist-ia]){color:var(--coral-t)}
 /* toque: a sombra afunda na hora e o botão encolhe; volta em 0,2 s. Principal .97, secundário .94 */

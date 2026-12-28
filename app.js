@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 142;
+const VERSAO = 143;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2639,71 +2639,21 @@ function gotaCores(esc) {
   return c;
 }
 // pintor na placa de vídeo: devolve pinta(formas, k) ou null. formas: [x, y, meia largura, meia altura, raio] em px de tela
-function gotaGL(W, H, cor) {
-  const s = Math.min(devicePixelRatio || 1, 2), cv = document.createElement('canvas');
-  cv.width = Math.round(W * s); cv.height = Math.round(H * s);
-  let gl = null;
-  try { gl = cv.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' }); } catch (e) {}
-  if (!gl) return null;
-  const fonte = `#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
-precision mediump float;
-#endif
-uniform vec4 uB[${GOTA_N}]; uniform float uR[${GOTA_N}]; uniform int uN; uniform float uK, uS, uH, uSA, uLA, uLuz; uniform vec3 uF, uSB, uMD, uMH, uCo;
-float sd(vec2 p, vec4 b, float r){ vec2 q = abs(p - b.xy) - b.zw + vec2(r); return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
-float campo(vec2 p){ float d = 1e4; for (int i = 0; i < ${GOTA_N}; i++){ if (i >= uN) break; float e = sd(p, uB[i], uR[i]); float h = max(uK - abs(d - e), 0.0) / uK; d = min(d, e) - h * h * uK * 0.25; } return d; }
-// mercúrio: a cor vem do que a superfície reflete (chão escuro embaixo, céu claro em cima, linha de horizonte nítida,
-// reflexo quente de coral no horizonte e um brilho curto); a superfície curva dá o contraste, como metal líquido
-vec3 mercurio(vec3 n){
-  vec3 R = vec3(2.0 * n.x * n.z, 2.0 * n.y * n.z, 2.0 * n.z * n.z - 1.0);
-  vec3 cor = mix(uMD, uMH, smoothstep(-0.6, 0.4, R.y));
-  cor = mix(cor, uMH, smoothstep(0.07, 0.0, abs(R.y - 0.12)) * 0.6);
-  cor = mix(cor, uCo, smoothstep(0.1, 0.0, abs(R.y + 0.02)) * (0.55 + 0.45 * R.x) * smoothstep(0.03, 0.3, 1.0 - n.z) * 0.8);
-  vec3 H = normalize(vec3(-0.45, -0.55, 0.75) + vec3(0.0, 0.0, 1.0));
-  return cor + vec3(pow(max(dot(n, H), 0.0), 70.0)) * 0.85;
-}
-void main(){
-  vec2 p = vec2(gl_FragCoord.x, uH - gl_FragCoord.y) / uS;
-  float d = campo(p), m = smoothstep(0.8, -0.8, d);
-  vec3 c = uF;
-  if (m < 1.0) {
-    float sh = smoothstep(30.0, -10.0, campo(p - vec2(14.0, 16.0)));
-    c = mix(c, uSB, sh * sh * uSA);
-    float hl = smoothstep(24.0, -8.0, campo(p + vec2(11.0, 11.0)));
-    c = mix(c, vec3(1.0), hl * hl * uLA);
+// mercúrio (28/12, mercurio.js, do coordenador): uma só placa WebGL, reaproveitada em todas as gotas; sem WebGL ou com o
+// contexto perdido, fica a reserva no processador (gotaCPU)
+let gotaM = null;
+function gotaGL() {
+  if (gotaM === false || !window.Mercurio) return null;
+  if (!gotaM) {
+    const cv = document.createElement('canvas'), m = window.Mercurio(cv);
+    if (!m) { gotaM = false; return null; }
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gotaM = false; });
+    gotaM = { cv, m };
   }
-  vec3 n = vec3(0.0, 0.0, 1.0);
-  if (d > -24.0 && m > 0.0) {
-    vec2 g = vec2(campo(p + vec2(1.0, 0.0)) - d, campo(p + vec2(0.0, 1.0)) - d);
-    float inc = 1.0 - smoothstep(0.0, 1.0, clamp(-d / 22.0, 0.0, 1.0));
-    n = normalize(vec3(g * 1.1 * inc, 1.0));
-  }
-  vec3 lit = mercurio(n);
-  gl_FragColor = vec4(mix(c, lit, m), 1.0);
-}`;
-  const faz = (tipo, src) => { const o = gl.createShader(tipo); gl.shaderSource(o, src); gl.compileShader(o); return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null; };
-  const v = faz(gl.VERTEX_SHADER, 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }'), f = faz(gl.FRAGMENT_SHADER, fonte);
-  if (!v || !f) return null;
-  const pr = gl.createProgram(); gl.attachShader(pr, v); gl.attachShader(pr, f); gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
-  gl.useProgram(pr);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-  const u = n => gl.getUniformLocation(pr, n);
-  gl.viewport(0, 0, cv.width, cv.height);
-  gl.uniform1f(u('uS'), s); gl.uniform1f(u('uH'), cv.height); gl.uniform1f(u('uSA'), cor.SA); gl.uniform1f(u('uLA'), cor.LA); gl.uniform1f(u('uLuz'), cor.luz);
-  gl.uniform3f(u('uF'), cor.F[0] / 255, cor.F[1] / 255, cor.F[2] / 255); gl.uniform3f(u('uSB'), cor.SB[0] / 255, cor.SB[1] / 255, cor.SB[2] / 255);
-  gl.uniform3f(u('uMD'), cor.MD[0] / 255, cor.MD[1] / 255, cor.MD[2] / 255); gl.uniform3f(u('uMH'), cor.MH[0] / 255, cor.MH[1] / 255, cor.MH[2] / 255);
-  gl.uniform3f(u('uCo'), cor.CO[0] / 255, cor.CO[1] / 255, cor.CO[2] / 255);
-  const uB = u('uB'), uR = u('uR'), uN = u('uN'), uK = u('uK'), fb = new Float32Array(GOTA_N * 4), fr = new Float32Array(GOTA_N);
-  let perdido = false; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); perdido = true; });
-  return { cv, pinta(L, k) {
-    if (perdido) return;
-    const n = Math.min(L.length, GOTA_N);
-    for (let i = 0; i < n; i++) { fb.set(L[i].slice(0, 4), i * 4); fr[i] = L[i][4]; }
-    gl.uniform4fv(uB, fb); gl.uniform1fv(uR, fr); gl.uniform1i(uN, n); gl.uniform1f(uK, Math.max(k, .01));
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  const { cv, m } = gotaM;
+  return { cv, pinta(L, k, t, escuro) {
+    // f[5] é o tipo da peça: 2 gota, 5 cartão; a peça vai virando cartão ao assentar
+    m.quadro({ pecas: L.map(f => ({ x: f[0], y: f[1], w: f[2], h: f[3], q: f[5] || 2 })), escuro, t, alfa: 1, dpr: Math.min(devicePixelRatio || 1, 1.5) });
   } };
 }
 // reserva sem WebGL: o mesmo campo em grade grossa (1/3 ou 1/4 da tela), no processador
@@ -2745,8 +2695,8 @@ function gotaCPU(W, H, cor) {
 // o: { IN, pausa, OUT, pingos, direto }. Resolve com a tela pronta ainda coberta; só então o canvas some.
 function gotaCampo(A, B, o) {
   return new Promise(resolve => {
-    const W = innerWidth, H = innerHeight, cor = gotaCores(gotaEscuro());
-    const pintor = (window.KF_TESTE && window.KF_TESTE.semGL ? null : gotaGL(W, H, cor)) || gotaCPU(W, H, cor), cv = pintor.cv;
+    const W = innerWidth, H = innerHeight, esc = gotaEscuro(), cor = gotaCores(esc);
+    const pintor = (window.KF_TESTE && window.KF_TESTE.semGL ? null : gotaGL()) || gotaCPU(W, H, cor), cv = pintor.cv;
     cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:30;pointer-events:none;opacity:${o.direto ? 1 : 0};transition:opacity .09s linear`;
     document.body.append(cv);
@@ -2776,19 +2726,19 @@ function gotaCampo(A, B, o) {
       const L = forms.map((f, i) => {
         const p = k(i), q = 1 - p, gw = i ? RP : RG * (1 + bal), gh = i ? RP : RG * (1 - bal * .8), gy = i ? CY - 25 * sc : CY;
         const w = f.w * q + gw * p, hh = f.h * q + gh * p;
-        return [f.x * q + CX * p, f.y * q + gy * p, w, hh, Math.min(f.r * q + Math.min(gw, gh) * p, w, hh)];
+        return [f.x * q + CX * p, f.y * q + gy * p, w, hh, Math.min(f.r * q + Math.min(gw, gh) * p, w, hh), 5 - 3 * p];
       });
       if (o.pingos && h > 0) {
         // dois pingos que nascem embaixo e sobem para a massa; um pingo que pende sob a gota
         [[-60, 170, 70, 400, 1100], [60, 182, 58, 500, 1200]].forEach(([dx, dy, s, a, b]) => {
           a *= ep; b *= ep;
           const g = gotaE(h, a, a + 300 * ep) - gotaE(h, b - 200 * ep, b), p = gotaE(h, a + 100 * ep, b), r = s * sc / 2 * gotaLimite(g);
-          if (r > .5) L.push([CX + dx * sc * (1 - p), CY + (dy * (1 - p) - 70 * p) * sc, r, r, r]);
+          if (r > .5) L.push([CX + dx * sc * (1 - p), CY + (dy * (1 - p) - 70 * p) * sc, r, r, r, 2]);
         });
         const tl = Math.sin(gotaLimite((h - 300 * ep) / (700 * ep)) * Math.PI) * (1 - gotaE(h, 900 * ep, 1300 * ep));
-        if (tl > .02) L.push([CX, CY + 62 * sc, 26 * sc * tl, 40 * sc * tl, 26 * sc * tl]);
+        if (tl > .02) L.push([CX, CY + 62 * sc, 26 * sc * tl, 40 * sc * tl, 26 * sc * tl, 2]);
       }
-      pintor.pinta(L, .5 + (KM - .5) * gotaLimite(gotaE(t, 0, IN * .3) - gotaE(t, solta + OUT * .62, solta + OUT)));
+      pintor.pinta(L, .5 + (KM - .5) * gotaLimite(gotaE(t, 0, IN * .3) - gotaE(t, solta + OUT * .62, solta + OUT)), t0 ? (now - t0) / 1000 : 0, esc);
       raf = requestAnimationFrame(quadro);
     };
     quadro(t0);
