@@ -112,3 +112,46 @@ console.log('ok: histórico com áudio transcrito');
 // (28/12, revisão) a vírgula do check fica antes do comentário: sem isso o CREATE TABLE não aplica
 assert.ok(/check \(length\(texto\) <= 4000\),/.test(sqlCache), 'vírgula do check do cache fora do lugar');
 console.log('ok: sintaxe do check do cache');
+
+// (28/12, falas na espera) o que a pessoa disse e ainda não teve resposta da equipe (regra da SQL e de pendentesDeMensagens)
+const blocoFalas = src.slice(src.indexOf('// BEGIN falas-espera'), src.indexOf('// END falas-espera'));
+const { falasPendentes, pendentesDeMensagens } = new Function(`${bloco}\n${blocoFalas}; return { falasPendentes, pendentesDeMensagens };`)();
+const p_ = (quando, texto, tipo = "text", transcrito = false) => ({ quando, texto, tipo, transcrito });
+let f = falasPendentes([p_(1020, 'e os horários?'), p_(1030, '', 'voice')], 1030, null);
+assert.deepStrictEqual(f.falas.map(x => x.texto), ['e os horários?', ''], 'mídia entra como item');
+assert.strictEqual(f.audiosSemTexto, 1, 'áudio sem texto é contado à parte');
+assert.strictEqual(f.atrasado, false);
+// foto como última mensagem: não deixa o cache parecer atrasado
+f = falasPendentes([p_(1020, 'oi'), p_(1030, '', 'picture')], 1030, 1030);
+assert.strictEqual(f.atrasado, false, 'foto como última mensagem não atrasa');
+assert.strictEqual(f.falas[1].tipo, 'picture');
+// cache atrás da última entrada: não mostra fala antiga
+f = falasPendentes([p_(1000, 'oi')], 1000, 1500);
+assert.deepStrictEqual(f.falas, [], 'cache atrasado não mostra falas');
+assert.strictEqual(f.atrasado, true);
+// muitas falas longas: até 1200 caracteres, o mais novo fica, e o sinal diz quantas ficaram de fora
+f = falasPendentes([p_(1001, '1'.repeat(500)), p_(1002, '2'.repeat(500)), p_(1003, '3'.repeat(500))], 1003, null);
+assert.strictEqual(f.falas.length, 2, 'duas de 500 cabem em 1200');
+assert.ok(f.falas[1].texto.startsWith('3'), 'o mais novo fica');
+assert.strictEqual(f.deFora, 1, 'uma ficou de fora');
+// sem corte de três falas: todas as curtas aparecem
+f = falasPendentes([1, 2, 3, 4].map(i => p_(1000 + i, 'fala ' + i)), 1004, null);
+assert.strictEqual(f.falas.length, 4);
+assert.strictEqual(f.deFora, 0);
+// leitura ao vivo: resposta da equipe tira o que veio antes; robô não conta
+let v = pendentesDeMensagens([
+  { id: 'a', created_at: 1000, type: 'incoming', author: { type: 'external' }, text: 'quero saber o valor', message_type: 'text' },
+  { id: 'b', created_at: 1010, type: 'outgoing', author: { type: 'internal' }, text: 'Olá', message_type: 'text' },
+  { id: 'c', created_at: 1020, type: 'incoming', author: { type: 'external' }, text: 'e os horários?', message_type: 'text' },
+  { id: 'd', created_at: 1025, type: 'outgoing', author: { type: 'bot' }, text: 'lembrete', message_type: 'text' },
+]);
+assert.deepStrictEqual(v.pendentes.map(x => x.texto), ['e os horários?'], 'resposta interna encerra a espera; robô não');
+assert.strictEqual(v.ultima, 1025);
+console.log('ok: falas pendentes da espera');
+
+// (28/12, revisão 2) uma fala longa chega inteira; o limite só decide quantas entram
+const grande = 'x'.repeat(2000) + ' fim';
+let g = falasPendentes([p_(1001, grande)], 1001, null);
+assert.strictEqual(g.falas[0].texto, grande, 'fala única não é cortada');
+assert.strictEqual(g.deFora, 0);
+console.log('ok: fala longa inteira');
