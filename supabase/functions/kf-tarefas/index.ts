@@ -737,7 +737,7 @@ function recebidoDe(mensagens) {
   const texto = cortado ? inteiro.slice(-LIMITE_TEXTO).trim() : inteiro;
   // histórico recente dos dois lados, antes do que a pessoa escreveu sem resposta (para entender o contexto, não para repetir)
   const antes = ms.slice(0, ini).filter(m => (m.type === 'incoming' || (m.type === 'outgoing' && m.author && m.author.type === 'internal')) && (String(m.text || '').trim() || m.transcrito || ROTULO_MIDIA[m.message_type]));
-  const historico = antes.map(m => { const quem = m.type === 'incoming' ? 'Paciente' : 'Equipe'; const t = (m.transcrito ? '[áudio transcrito] ' : '') + (semNumeros(String(m.text || '').trim()) || ROTULO_MIDIA[m.message_type] || ''); return `${quem}: ${t.slice(0, 300)}`; }).join('\n').slice(-2000).trim();
+  const historico = antes.map(m => { const quem = m.type === 'incoming' ? 'Paciente' : 'Equipe'; const t = (m.transcrito ? '[áudio transcrito] ' : '') + (semNumeros(String(m.text || '').trim()) || ROTULO_MIDIA[m.message_type] || ''); return `${quem}: ${t.slice(0, m.transcrito ? 600 : 300)}`; }).join('\n').slice(-4000).trim();
   // áudio da paciente sem texto (voz não transcrita): a IA não sugere enquanto houver (28/12, Carlos: nada sem ter lido o que a pessoa disse)
   const audio = ent.filter(m => AUDIO_TIPOS.includes(m.message_type) && !m.transcrito && !String(m.text || '').trim()).length;
   return { texto, cortado, historico, n: ent.length, audio, soMidia: !!ent.length && !linhas.some(l => !/^\[[^\]]+\]$/.test(l)) };
@@ -789,12 +789,13 @@ async function cacheTranscricao(talk: number, id: string): Promise<string | null
 }
 async function guardarTranscricao(talk: number, id: string, quem: string, texto: string) {
   try {
-    await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
+    const r = await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
       method: 'POST',
       headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
       body: JSON.stringify({ talk_id: talk, msg_id: id, quem: quem === 'incoming' ? 'paciente' : 'equipe', texto: textoParaCache(texto), transcrito: true }),
     });
-  } catch { /* sem cache: segue sem */ }
+    if (!r.ok) { console.error('kf-tarefas cache gravação', r.status); try { await r.body?.cancel(); } catch { /* */ } }  // só o código HTTP
+  } catch (e) { console.error('kf-tarefas cache gravação', String((e as Error)?.name || 'falha').slice(0, 40)); }
 }
 async function transcreverRecebidos(talk: number, mensagens: any[]): Promise<any[]> {
   if (!env('OPENAI_API_KEY').trim()) return mensagens;
@@ -836,15 +837,17 @@ async function lerRecebido(talk: number) {
 // Aquecer (28/12, Carlos: a conversa já lida quando a equipe abre o app). Rotina do pg_cron a cada 5 minutos, em horário de uso.
 // Só olha conversas com mensagem recebida desde a última passada (eventos do Kommo) e transcreve os áudios para o cache por mensagem.
 // Só guarda texto transcrito (sem áudio, sem link, sem telefone). Uma execução de cada vez (tarefas_srv_trava_pegar).
-const AQUECER_MAX_CONVERSAS = 30;
+const AQUECER_MAX_CONVERSAS = 30, AQUECER_TEMPO_MS = 150_000;  // a trava dura 240 s; não se começa conversa nova depois de 150 s
 // BEGIN aquecer-ponto (28/12)
 // Ponto da próxima passada: nunca passa de uma conversa que não foi lida nem do último evento que ficou de fora. Falha de busca não avança (0).
+// Janela máxima de 36 h: conversa que nunca pôde ser lida sai da fila por idade, e o ponto não cresce sem limite.
+const AQUECER_JANELA = 36 * 3600;
 function pontoDoAquecer(tempoPorConversa, naoLidas, teto, agora, falhou) {
   if (falhou) return 0;
   let p = agora;
   for (const t of naoLidas) { const x = tempoPorConversa[t]; if (x !== undefined && x < p) p = x; }
   if (teto !== null && teto !== undefined && teto < p) p = teto;
-  return p;
+  return Math.max(p, agora - AQUECER_JANELA);
 }
 // END aquecer-ponto
 async function aquecerConversas(): Promise<{ conversas: number; pendentes?: number; ocupado?: boolean; erro?: string }> {
@@ -853,36 +856,44 @@ async function aquecerConversas(): Promise<{ conversas: number; pendentes?: numb
   const agora = Math.floor(Date.now() / 1000);
   try {
     const visto = Number(await rpc('tarefas_srv_trava_visto', { p_nome: 'aquecer' })) || 0;
-    const desde = visto > 0 ? visto - 120 : agora - 36 * 3600;  // folga de 2 min para não perder evento na virada
+    const desde = Math.max(visto > 0 ? visto - 120 : 0, agora - AQUECER_JANELA);  // folga de 2 min; nunca mais de 36 h
     const tempos: Record<number, number> = {};  // primeiro evento de cada conversa dentro da janela
-    let teto: number | null = null, cheio = false;
+    let teto: number | null = null, cheio = false, ordenado = true, anterior = 0;
+    const inicio = Date.now();
     for (let page = 1; page <= 5; page++) {
       const j: any = await kommo(`/api/v4/events?filter[type][]=incoming_chat_message&filter[created_at][from]=${desde}&order[created_at]=asc&limit=100&page=${page}`);  // erro sobe: não avança
       const a: any[] = j?._embedded?.events || [];  // 204 (sem eventos) vem como null
       for (const e of a) {
         const t = talkDoEvento(e), c = Number(e?.created_at) || 0;
+        if (c < anterior) ordenado = false;  // o Kommo precisa devolver do mais antigo para o mais novo
+        anterior = c;
         if (t > 0 && (tempos[t] === undefined || c < tempos[t])) tempos[t] = c;
         if (c > (teto ?? 0)) teto = c;
       }
       if (a.length < 100) { cheio = false; break; }
       cheio = true;
     }
+    // lista cheia fora de ordem: não se sabe quais eventos ficaram de fora, então o ponto não avança
+    const foraDeOrdem = cheio && !ordenado;
     if (!cheio) teto = null;  // leu tudo até agora
     const ordem = Object.keys(tempos).map(Number).sort((x, y) => tempos[x] - tempos[y]);
-    const lidas = new Set<number>();
+    const lidas = new Set<number>();  // lidas ou descartadas (conversa que não existe mais)
     for (const talk of ordem.slice(0, AQUECER_MAX_CONVERSAS)) {
+      if (Date.now() - inicio > AQUECER_TEMPO_MS) break;  // o resto fica para a próxima passada, que o ponto já cobre
       try {
         const j: any = await kommo(`/api/v4/talks/${talk}/messages?limit=30`);
         const msgs = j?._embedded?.messages || j?.messages || (Array.isArray(j) ? j : []);
         await transcreverRecebidos(talk, msgs);  // grava no cache o que foi transcrito
         lidas.add(talk);
       } catch (e) {
-        console.error('kf-tarefas aquecer', String((e as Error)?.message || e).slice(0, 80));  // só o código do erro
+        const msg = String((e as Error)?.message || e);
+        console.error('kf-tarefas aquecer', msg.slice(0, 80));  // só o código do erro
+        if (/: 404\b/.test(msg)) lidas.add(talk);  // conversa apagada: não prende o ponto
       }
       await new Promise(r => setTimeout(r, 350));  // ritmo do Kommo
     }
     const naoLidas = ordem.filter(t => !lidas.has(t));
-    const ponto = pontoDoAquecer(tempos, naoLidas, teto, agora, false);
+    const ponto = pontoDoAquecer(tempos, naoLidas, teto, agora, foraDeOrdem);
     await rpc('tarefas_srv_trava_soltar', { p_nome: 'aquecer', p_visto: ponto });
     return { conversas: lidas.size, pendentes: naoLidas.length };
   } catch (e) {

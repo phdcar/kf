@@ -90,3 +90,21 @@ assert.strictEqual(pontoDoAquecer({ 7: 400 }, [7], null, 1000, false), 400, 'con
 assert.strictEqual(pontoDoAquecer({ 7: 400, 8: 900 }, [8], 700, 1000, false), 700, 'trecho de eventos não lido por inteiro limita o ponto');
 assert.strictEqual(pontoDoAquecer({ 7: 400 }, [], 700, 1000, false), 700);
 console.log('ok: ponto do aquecer não avança além do lido');
+
+// (28/12, revisão do PR 141) limite do cache igual no SQL e no código
+const sqlCache = fs.readFileSync(path.join(__dirname, '..', 'supabase/migracoes-pendentes/cache-conversas-texto.sql'), 'utf8');
+const limiteSql = Number((sqlCache.match(/length\(texto\)\s*<=\s*(\d+)/) || [])[1]);
+assert.strictEqual(limiteSql, LIMITE_CACHE, `limite do SQL (${limiteSql}) diferente do código (${LIMITE_CACHE})`);
+console.log('ok: limite do cache igual no SQL e no código');
+
+// (28/12, revisão) conversa que nunca pode ser lida não prende o ponto: sai da fila depois de 36 h
+assert.strictEqual(pontoDoAquecer({ 9: 1000 }, [9], null, 1000 + 40 * 3600, false), 1000 + 40 * 3600 - 36 * 3600, 'janela máxima de 36 h');
+assert.strictEqual(pontoDoAquecer({ 9: 1000 }, [9], null, 1000 + 40 * 3600, true), 0, 'lista fora de ordem não avança');
+console.log('ok: conversa travada sai da fila por idade');
+
+// (28/12, revisão) histórico: áudio transcrito cabe em 600 caracteres; total até 4000
+const longaTx = 'c'.repeat(900);
+r = recebidoDe([m(10, 'incoming', 'oi', 'external'), { created_at: 11, type: 'incoming', author: { type: 'external' }, text: longaTx, message_type: 'voice', transcrito: true }, m(20, 'outgoing', 'Olá', 'internal'), m(30, 'incoming', 'agora', 'external')]);
+const linhaTx = r.historico.split('\n').find(l => l.startsWith('Paciente: [áudio transcrito]'));
+assert.ok(linhaTx && linhaTx.length <= 'Paciente: [áudio transcrito] '.length + 600, 'áudio transcrito no histórico passa de 600');
+console.log('ok: histórico com áudio transcrito');
