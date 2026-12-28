@@ -1213,10 +1213,16 @@ html[data-estilo=relevo] .ganchos button{background:var(--bg);box-shadow:var(--r
 html[data-estilo=relevo] .ganchos button[aria-checked=true]{background:var(--lil);color:var(--bg);box-shadow:var(--r-sunk-s)}
 html[data-estilo=relevo] :is(button,input,textarea,a):focus-visible{outline:2px solid var(--salmao);outline-offset:2px}
 /* ficha (28/12): o texto de cima fica por cima da luz do cartão de baixo; o campo de colar é um leito afundado, sem contorno roxo */
-html[data-estilo=relevo] :is(.hist-sub,.hist-fac){position:relative}
+/* a luz branca do cartão de baixo sobe até esta linha: a linha tem fundo próprio, por cima dela (28/12) */
+html[data-estilo=relevo] :is(.hist-sub,.hist-fac){position:relative;z-index:1;background:var(--elev)}
 html[data-estilo=relevo] .gch .gch-txt textarea{border-color:transparent;box-shadow:var(--r-sunk);background:var(--bg)}
 /* quebra de linha equilibrada nos rótulos da ficha (375 px: sem palavra sozinha numa linha) */
 html[data-estilo=relevo] .hist-com .hc-t strong{text-wrap:balance}
+html[data-estilo=relevo] .hist-com :is(span,small,strong){text-wrap:balance}
+/* 28/12: sublinhado do link da IA e da ficha em coral escuro (sem roxo); texto de exemplo legível no escuro; respiro no fim da folha */
+html[data-estilo=relevo] :is(.ia-t,[data-a=hist-ia],.gch .gch-sec .link){text-decoration-color:var(--coral-t)}
+html[data-estilo=relevo] :is(textarea,input)::placeholder{color:light-dark(#5E6A64,#A3AFA9);opacity:1}
+html[data-estilo=relevo] .gaveta{padding-bottom:40px}
 html[data-estilo=relevo] .ia-btn :is(span,small){text-wrap:balance}
 /* texto de destaque da ficha e da IA em coral escuro (4,5:1 sobre o fundo do Relevo); o roxo fica só nos ganchos marcados */
 html[data-estilo=relevo] :is(.gch h3,.ia-btn b,.ia-btn .chev,.ia-r h4,.ia-pr summary,.gch .gch-sec .link,.ia-t,[data-a=hist-ia]){color:var(--coral-t)}

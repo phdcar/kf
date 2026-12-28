@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 144;
+const VERSAO = 145;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2625,6 +2625,8 @@ addEventListener('pointercancel', () => { gotaSegura = false; }, true);
 const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gotaEscuro = () => { const ap = document.documentElement.dataset.aparencia; return ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches); };
 const gotaApp = () => document.getElementById('app');
+// relógio da gota: o tempo real, ou o do teste (KF_TESTE.relogio) para fotografar cada passo
+const gotaAgora = () => (window.KF_TESTE && window.KF_TESTE.relogio ? window.KF_TESTE.relogio() : performance.now());
 const gotaLimite = v => Math.max(0, Math.min(1, v));
 const gotaE = (t, a, b) => { const x = gotaLimite((t - a) / (b - a)); return x * x * (3 - 2 * x); };
 function gotaRets(els) {
@@ -2713,13 +2715,13 @@ function gotaCampo(A, B, o) {
     const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa, ep = o.pausa / 900;
     // de cima para baixo, com a peça maior na frente: é ela que vira a gota grande e reabre primeiro
     const ordem = fs => { const l = [...fs].sort((a, b) => a.y - b.y); let m = 0; l.forEach((f, i) => { if (f.w * f.h > l[m].w * l[m].h) m = i; }); l.unshift(l.splice(m, 1)[0]); return l; };
-    const AO = ordem(A), t0 = performance.now();
+    const AO = ordem(A), t0 = gotaAgora();
     let raf = 0, Bx = null, feito = false;
     const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); resolve(); requestAnimationFrame(() => { cv.style.transition = 'opacity .18s linear'; cv.style.opacity = '0'; setTimeout(() => cv.remove(), 220); }); };
     setTimeout(fim, 6000);
-    const quadro = now => {
+    const quadro = () => {
       if (feito) return;
-      const t = now - t0, h = t - IN;
+      const now = gotaAgora(), t = now - t0, h = t - IN;
       let forms, k;
       if (t < solta) {
         forms = AO;
@@ -2751,7 +2753,7 @@ function gotaCampo(A, B, o) {
       pintor.pinta(L, .5 + (KM - .5) * gotaLimite(gotaE(t, 0, IN * .3) - gotaE(t, solta + OUT * .62, solta + OUT)), t0 ? (now - t0) / 1000 : 0, esc);
       raf = requestAnimationFrame(quadro);
     };
-    quadro(t0);
+    quadro();
     if (!o.direto) requestAnimationFrame(() => { cv.style.opacity = '1'; });
   });
 }
