@@ -1573,3 +1573,6 @@ html[data-estilo=relevo] .gch-sec button.link.lil{color:var(--coral-t);text-deco
 html[data-estilo=relevo] .arv-as{padding:10px;border-radius:26px;background:var(--bg);box-shadow:var(--h-leito);gap:14px}
 html[data-estilo=relevo] .arv-as .arv-as-i{box-shadow:var(--h-cartao);border-radius:20px;background:var(--bg)}
 html[data-estilo=relevo] .arv-as .arv-as-i.on{box-shadow:var(--h-leito)}
+
+/* títulos de "Responder agora" em coral, a família do destaque (28/12) */
+html[data-estilo=relevo] .emalerta.responder h2 .nv{color:var(--coral-t)}
