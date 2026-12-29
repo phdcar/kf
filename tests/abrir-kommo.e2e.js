@@ -18,6 +18,7 @@ async function pagina(b, porta, op = {}) {
   const pg = await cx.newPage(), erros = []; pg.on('pageerror', e => erros.push(e.message)); pg.setDefaultTimeout(4000);
   await cx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `http://127.0.0.1:${porta}` });
   await pg.addInitScript(() => { window.KF_TESTE = { url: 'https://mock.test', key: 'x', atualizarSegundos: 3600 }; });
+  if (op.agora) await pg.addInitScript(ms => { window.KF_TESTE.agora = () => ms; }, op.agora);  // relógio fixo para testar horários (29/12)
   const H = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
   await cx.route(/^https:/, async r => {
     const u = r.request().url();
@@ -25,7 +26,7 @@ async function pagina(b, porta, op = {}) {
     if (!u.startsWith('https://mock.test')) return r.abort();
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
     const q = JSON.parse(r.request().postData() || '{}'); let o = {};
-    if (u.includes('tarefas_abrir')) o = plano(op.eu || 'renata'); else if (q.acao === 'fontes') o = FONTES; else if (u.includes('historico')) o = [];
+    if (u.includes('tarefas_abrir')) o = plano(op.eu || 'renata'); else if (q.acao === 'fontes') o = globalThis.KF_SINAIS ? { ...FONTES, sinais: globalThis.KF_SINAIS } : FONTES;  // fila de espera de teste (29/12) else if (u.includes('historico')) o = [];
     else if (q.acao === 'copias_resumo' && globalThis.KF_COPIAS) o = globalThis.KF_COPIAS;  // painel das cópias (28/12): dados fictícios por caso
     else if (q.acao === 'ia' && globalThis.KF_IA) { await new Promise(s => setTimeout(s, globalThis.KF_IA_ESPERA || 0)); o = globalThis.KF_IA; }
     else if (q.acao === 'contagem_niveis') o = { vip: 12, queen: 4, da_casa: 180, pacientes: 300, pronta: true };  // legenda do Carlos (dados inventados)
