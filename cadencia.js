@@ -19,10 +19,10 @@ window.CADENCIA = {
   ],
   esfria: [
     'A pessoa responde curto e ninguém faz a próxima pergunta.',
-    'A última mensagem foi da clínica e a pessoa não respondeu.',
-    'Quem recebe o valor e nenhum horário, e a conversa para.',
-    'Diz "vou pensar" ou "depois" e não sai uma data.',
+    'A pessoa escreve por último e fica sem resposta nossa.',
+    'A pessoa recebe o valor sem nenhum horário e a conversa para.',
+    'A pessoa diz "vou pensar" ou "depois" e não sai uma data.',
     'Perguntas de roteiro em bloco, como pedir foto do rosto. Uma pergunta por vez, depois de responder ao que foi dito.',
   ],
-  tratamento: 'Tratamento de valor maior não se discute por mensagem. Quem pergunta preço recebe a explicação da consulta e o valor dela, e o tratamento fica para a Dra. Kamila e a Deise, na consulta.',
+  tratamento: 'Valor de tratamento não se discute por mensagem, qualquer que seja o tratamento. Quem pergunta preço recebe a explicação da consulta e o valor dela; o tratamento fica para a Dra. Kamila e a Deise, na consulta.',
 };
