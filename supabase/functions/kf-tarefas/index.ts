@@ -1290,6 +1290,14 @@ function horariosPossiveis(ocupados: { dia: string; h: string; fim: string }[], 
   return out;
 }
 // END horarios-possiveis
+// Estado dos horários para a ficha (29/12): "sem-config" (nada aparece), "incompleta" (falha de leitura), "nenhum" ou "possiveis" (até 3).
+function horariosFicha(ag: any) {
+  if (!HORARIOS_DRA) return { estado: 'sem-config' };
+  if (!ag || ag.completa !== true || !Array.isArray(ag.itens)) return { estado: 'incompleta' };
+  const agora = Date.now(), hoje = ymd(agora);
+  const lista = horariosPossiveis(ag.itens, hoje, addDia(hoje, 6), hoje + ' ' + hm(agora), HORARIOS_DRA, 3);
+  return lista.length ? { estado: 'possiveis', itens: lista } : { estado: 'nenhum' };
+}
 // Cor da bolinha no Faccia (comercial e recepção), só do agendamento com este nome completo, único na agenda.
 const COR_FACCIA = { grn: 'verde', amb: 'amarelo', red: 'vermelho' };
 async function indicadorFaccia(nome: string) {
@@ -1976,6 +1984,7 @@ Deno.serve(async (req: Request) => {
       const comDono = (x: any, k: string | null, lidoEm: number) => comResponsavel(x, k ? donos[k] : null, k ? mudou.get(k) : null, lidoEm);
       const chaveSin = (x: any) => x.id ? 'L' + x.id : 'N' + chaveNome(x.nome);
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
+      out.horarios = horariosFicha(ag.status === 'fulfilled' ? ag.value : null);
       if (pe.status === 'fulfilled') {
         const v = pe.value as any;
         out.pendencias = { ...v, itens: v.itens.map((t: any) => comDono(t, t.lead ? 'L' + t.lead.id : null, v.em)).filter((t: any) => e_meu(t, eu)).map((t: any) => ({ ...t, tp: marcarTipo(t, base) })) };
