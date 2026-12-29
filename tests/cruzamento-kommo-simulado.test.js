@@ -45,6 +45,7 @@ function montar(opts) {
     if (nome === 'tarefas_srv_copias_pendentes') return opts.pendentes;
     if (nome === 'tarefas_srv_copia_cruzar') { log.rpc.push(args); if (opts.aoCruzar) opts.aoCruzar(args, clock); return null; }
     if (nome === 'tarefas_srv_copia_falhou') { log.falhou.push(args.p_id); return null; }
+    if (nome === 'tarefas_srv_copia_pergunta') { log.pergunta = (log.pergunta || []).concat([args]); return null; }
     throw new Error('rpc não simulada ' + nome);
   };
   const faccia = async () => opts.faccia || [];
@@ -226,4 +227,16 @@ test('paginação: a conversa é lida numa página de 100, sem parâmetro page n
   await ctx.cruzarCopias(30);
   const msgs = log.urls.filter(u => u.includes('/messages'));
   assert.ok(msgs.every(u => /\?limit=100$/.test(u)), msgs.join(' | '));
+});
+
+test('classificação: a pergunta simples vai como categoria, sem o texto (29/12)', async () => {
+  if (!ts) return;
+  const igual = msgEquipe(EMISSAO + 5 * H, 'Fica na Rua Waldemar Falcão, no Edifício Horto Office.');
+  const { ctx, log } = montar({
+    pendentes: [copia({ texto: 'Fica na Rua Waldemar Falcão, no Edifício Horto Office.' })],
+    mensagens: { 10: [igual] }, eventos: [evMsg(EMISSAO + 5 * H, 556, 10)],
+  });
+  await ctx.cruzarCopias(30);
+  assert.deepStrictEqual(log.pergunta.map(x => x.p_pergunta), ['endereco']);
+  assert.ok(!JSON.stringify(log.pergunta).includes('Waldemar'));
 });

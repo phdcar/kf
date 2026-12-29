@@ -12,8 +12,8 @@ const ini = src.indexOf('// BEGIN cruzamento-copias (28/12)'), fim = src.indexOf
 assert.ok(ini > 0 && fim > ini, 'bloco cruzamento-copias não encontrado');
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(src.slice(ini, fim) + '\n;this.resultadoCopia=resultadoCopia;this.pesoPermitido=pesoPermitido;this.resumoGrupos=resumoGrupos;this.MIN_GRUPO=MIN_GRUPO;this.respondeuDecidido=respondeuDecidido;this.agendouDecidido=agendouDecidido;this.cobreJanela=cobreJanela;', ctx);
-const { resultadoCopia, pesoPermitido, resumoGrupos, MIN_GRUPO, respondeuDecidido, agendouDecidido, cobreJanela } = ctx;
+vm.runInContext(src.slice(ini, fim) + '\n;this.resultadoCopia=resultadoCopia;this.pesoPermitido=pesoPermitido;this.resumoGrupos=resumoGrupos;this.MIN_GRUPO=MIN_GRUPO;this.respondeuDecidido=respondeuDecidido;this.agendouDecidido=agendouDecidido;this.cobreJanela=cobreJanela;this.classeCopia=classeCopia;this.perguntaSimples=perguntaSimples;this.resumoClasses=resumoClasses;', ctx);
+const { resultadoCopia, pesoPermitido, resumoGrupos, MIN_GRUPO, respondeuDecidido, agendouDecidido, cobreJanela, classeCopia, perguntaSimples, resumoClasses } = ctx;
 const DIA = 86400, ENVIO = 1_000_000, H = 3600;
 
 const copiada = 'Oi, tudo bem? Posso te mostrar um horário para a sua avaliação com a Dra. Kamila nesta semana?';
@@ -133,4 +133,38 @@ test('R$ 300 da consulta perto de "tratamento" continua permitido', () => {
   assert.strictEqual(pesoPermitido('A consulta de R$ 300 é a primeira etapa do tratamento.'), true);
   assert.strictEqual(pesoPermitido('Consulta de R$ 300 e tratamento de R$ 8.000.'), false);
   assert.strictEqual(pesoPermitido('O tratamento custa R$ 3000.'), false);
+});
+
+// Classificação (29/12): saída da sugestão e perguntas simples, só categoria
+test('saída: usada = enviada igual; editada = com ajuste; não usada e não enviada = não enviada', () => {
+  assert.strictEqual(classeCopia('usada'), 'igual');
+  assert.strictEqual(classeCopia('editada'), 'ajuste');
+  assert.strictEqual(classeCopia('nao_usada'), 'nao_enviada');
+  assert.strictEqual(classeCopia('nao_enviada'), 'nao_enviada');
+  assert.strictEqual(classeCopia(null), null);
+});
+test('perguntas simples: endereço, estacionamento, nota fiscal, como funciona; o resto fica de fora', () => {
+  assert.strictEqual(perguntaSimples('Qual o endereço da clínica?'), 'endereco');
+  assert.strictEqual(perguntaSimples('Fica na Rua Waldemar Falcão, no Edifício Horto Office.'), 'endereco');
+  assert.strictEqual(perguntaSimples('Tem estacionamento para a consulta?'), 'estacionamento');
+  assert.strictEqual(perguntaSimples('Emite nota fiscal?'), 'nota_fiscal');
+  assert.strictEqual(perguntaSimples('Como funciona a consulta com a Dra. Kamila?'), 'como_funciona');
+  assert.strictEqual(perguntaSimples('Posso te mostrar um horário nesta semana?'), null);
+});
+test('resumo de classes: contagem e perguntas simples; porcentagem só com 30 ou mais', () => {
+  const pequeno = resumoClasses([
+    { resultado: 'usada', pergunta: 'endereco', n: 3 },
+    { resultado: 'editada', pergunta: null, n: 2 },
+    { resultado: 'nao_usada', pergunta: null, n: 1 },
+    { resultado: 'nao_enviada', pergunta: 'nota_fiscal', n: 1 },
+  ]);
+  assert.strictEqual(pequeno.igual.n, 3);
+  assert.strictEqual(pequeno.igual.simples, 3);
+  assert.strictEqual(pequeno.ajuste.n, 2);
+  assert.strictEqual(pequeno.nao_enviada.n, 2);
+  assert.strictEqual(pequeno.nao_enviada.simples, 1);
+  assert.strictEqual(pequeno.total, 7);
+  assert.strictEqual(pequeno.porcentagem, false);
+  const grande = resumoClasses([{ resultado: 'usada', pergunta: null, n: 20 }, { resultado: 'editada', pergunta: null, n: 10 }]);
+  assert.strictEqual(grande.porcentagem, true);
 });

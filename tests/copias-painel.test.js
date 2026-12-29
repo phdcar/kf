@@ -48,3 +48,20 @@ test('nenhum texto, lead ou nome aparece no painel', () => {
   const h = ctx.copiasHtml();
   assert.doesNotMatch(h, /Oi, |leads\/detail|Ana/);
 });
+
+test('classes: contagem sem porcentagem com poucos casos, e nenhum nome', () => {
+  ctx.setV({ minimo: 30, grupos: [{ tela: 'proxima', ideia: 'modelo', situacao: 'proxima', origem: 'casa', abordagem: '', n: 5, enviadas: 5, visivel: false, resposta: null, agendamento: null, orienta: 'ainda não' }],
+    classes: { igual: { n: 3, simples: 2 }, ajuste: { n: 1, simples: 0 }, nao_enviada: { n: 1, simples: 1 }, total: 5, minimo: 30, porcentagem: false } }, true);
+  const h = ctx.copiasHtml();
+  assert.match(h, /Como as sugestões saíram/);
+  assert.match(h, /Enviada igual/);
+  assert.match(h, /data-l="Perguntas simples">2</);
+  assert.doesNotMatch(h, /\(\d+%\)/);
+  assert.match(h, /Só a contagem/);
+});
+test('classes: com 30 ou mais, aparece a porcentagem', () => {
+  ctx.setV({ minimo: 30, grupos: [{ tela: 'proxima', ideia: 'modelo', situacao: 'proxima', origem: 'casa', abordagem: '', n: 40, enviadas: 40, visivel: true, resposta: 50, agendamento: null, orienta: 'sim' }],
+    classes: { igual: { n: 30, simples: 0 }, ajuste: { n: 10, simples: 0 }, nao_enviada: { n: 0, simples: 0 }, total: 40, minimo: 30, porcentagem: true } }, true);
+  const h = ctx.copiasHtml();
+  assert.match(h, /\(75%\)/);
+});
