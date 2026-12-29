@@ -1259,7 +1259,8 @@ function sanearQualificacao(x) {
 // Horários que PODEM estar livres na agenda da Dra. Kamila (só leitura; nada grava na agenda).
 // A API do Faccia não mostra expediente, bloqueio, férias nem sala: vaga aqui é "possível", nunca "livre".
 // Único lugar a mudar quando o Carlos informar os dados. Com null, nada é sugerido.
-const HORARIOS_DRA: { dias: number[]; inicio: string; fim: string; duracaoMin: number; intervaloMin: number; bloqueios: { de: string; ate: string; dias?: number[] }[] } | null = null;
+const HORARIOS_DRA: { dias: number[]; inicio: string; fim: string; duracaoMin: number; intervaloMin: number; antecedenciaMin: number; feriados: string[]; bloqueios: { de: string; ate: string; dias?: number[] }[] } | null = null;
+// feriados: 'AAAA-MM-DD' (móveis, ex.: Carnaval, Sexta-feira Santa) ou 'MM-DD' (fixos, ex.: '01-01'). Quem preenche é o Carlos.
 // 0 = domingo ... 6 = sábado. Horários no fuso da clínica (HH:MM). Bloqueios fixos (almoço, reunião) entram aqui.
 // Leitura do Faccia incompleta (página de 100 sem cursor, ou corte por limite) = falha: nenhum horário é mostrado.
 function leituraCompleta(a: any[], cursor: string | null) {
@@ -1272,12 +1273,13 @@ const hDe = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${Str
 const diaDaSemana = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay();
 // ocupados: agendamentos do Faccia (sem cancelados e faltas). Sem fim conhecido, ocupa a duração da consulta.
 // antes: "AAAA-MM-DD HH:MM" mais cedo que pode ser oferecido (prazo para a equipe confirmar).
-function horariosPossiveis(ocupados: { dia: string; h: string; fim: string }[], de: string, ate: string, antes: string, cfg: typeof HORARIOS_DRA, max = 6) {
+function horariosPossiveis(ocupados: { dia: string; h: string; fim: string }[], de: string, ate: string, antes: string, cfg: typeof HORARIOS_DRA, max = 6, umPorDia = true) {
   if (!cfg) return [];
   const dur = cfg.duracaoMin, passo = dur + cfg.intervaloMin;
   const out: { dia: string; h: string }[] = [];
   for (let d = de; d <= ate && out.length < max; d = addDia(d, 1)) {
     if (!cfg.dias.includes(diaDaSemana(d))) continue;
+    if (cfg.feriados.includes(d) || cfg.feriados.includes(d.slice(5))) continue;
     const oc = ocupados.filter(o => o.dia === d).map(o => { const ini = minDe(o.h); return { ini, fim: o.fim ? minDe(o.fim) : ini + dur }; });
     const bl = cfg.bloqueios.filter(b => !b.dias || b.dias.includes(diaDaSemana(d))).map(b => ({ ini: minDe(b.de), fim: minDe(b.ate) }));
     for (let s = minDe(cfg.inicio); s + dur <= minDe(cfg.fim) && out.length < max; s += passo) {
@@ -1285,6 +1287,7 @@ function horariosPossiveis(ocupados: { dia: string; h: string; fim: string }[], 
       if (`${d} ${hDe(s)}` < antes) continue;
       if ([...oc, ...bl].some(x => s < x.fim && x.ini < e)) continue;
       out.push({ dia: d, h: hDe(s) });
+      if (umPorDia) break;  // uma opção por dia: as sugestões se espalham pela semana
     }
   }
   return out;
@@ -1295,7 +1298,8 @@ function horariosFicha(ag: any) {
   if (!HORARIOS_DRA) return { estado: 'sem-config' };
   if (!ag || ag.completa !== true || !Array.isArray(ag.itens)) return { estado: 'incompleta' };
   const agora = Date.now(), hoje = ymd(agora);
-  const lista = horariosPossiveis(ag.itens, hoje, addDia(hoje, 6), hoje + ' ' + hm(agora), HORARIOS_DRA, 3);
+  const antesMs = agora + HORARIOS_DRA.antecedenciaMin * 60e3;  // antecedência mínima: nada para daqui a minutos
+  const lista = horariosPossiveis(ag.itens, hoje, addDia(hoje, 6), ymd(antesMs) + ' ' + hm(antesMs), HORARIOS_DRA, 3);
   return lista.length ? { estado: 'possiveis', itens: lista } : { estado: 'nenhum' };
 }
 // Cor da bolinha no Faccia (comercial e recepção), só do agendamento com este nome completo, único na agenda.

@@ -30,7 +30,7 @@ const { horariosPossiveis, leituraCompleta } = ctx;
 const run = (...a) => JSON.parse(JSON.stringify(horariosPossiveis(...a)));
 
 // 2027-01-04 é segunda-feira. Expediente fictício: seg e qua, 09:00 às 12:00, consulta de 90 min, folga de 30 min.
-const CFG = { dias: [1, 3], inicio: '09:00', fim: '12:00', duracaoMin: 90, intervaloMin: 30, bloqueios: [] };
+const CFG = { dias: [1, 3], inicio: '09:00', fim: '12:00', duracaoMin: 90, intervaloMin: 30, antecedenciaMin: 0, feriados: [], bloqueios: [] };
 
 test('sem configuração, nada é sugerido', () => {
   assert.deepStrictEqual(run([], '2027-01-04', '2027-01-10', '2027-01-01 00:00', null), []);
@@ -65,6 +65,37 @@ test('bloqueio fixo (ex.: almoço por dia da semana) tira o horário', () => {
 test('horário anterior ao prazo mínimo não é oferecido', () => {
   const r = run([], '2027-01-04', '2027-01-04', '2027-01-04 10:00', CFG);
   assert.deepStrictEqual(r, []);
+});
+
+test('sobreposição parcial de agendamento tira o horário', () => {
+  const oc = [{ dia: '2027-01-04', h: '10:00', fim: '10:30' }];  // corta o fim da consulta das 09:00 às 10:30
+  assert.deepStrictEqual(run(oc, '2027-01-04', '2027-01-04', '2027-01-01 00:00', CFG), []);
+});
+
+test('uma opção por dia: as sugestões se espalham', () => {
+  const cfg = { ...CFG, dias: [1], duracaoMin: 60, intervaloMin: 0 };  // seg 09:00, 10:00, 11:00 cabem
+  assert.deepStrictEqual(run([], '2027-01-04', '2027-01-10', '2027-01-01 00:00', cfg, 10), [{ dia: '2027-01-04', h: '09:00' }]);
+  assert.deepStrictEqual(run([], '2027-01-04', '2027-01-10', '2027-01-01 00:00', cfg, 10, false).length, 3);
+});
+
+test('antecedência mínima: horário antes do prazo não sai', () => {
+  // antes = 2027-01-04 10:00: a consulta das 09:00 de seg não serve; qua 06/01 serve
+  assert.deepStrictEqual(run([], '2027-01-04', '2027-01-06', '2027-01-04 10:00', CFG), [{ dia: '2027-01-06', h: '09:00' }]);
+});
+
+test('feriado fixo e móvel são pulados', () => {
+  const cfg = { ...CFG, dias: [5], feriados: ['01-01', '2027-02-12'] };  // sexta
+  // 2027-01-01 é sexta e feriado; 2027-01-08 é sexta e vale
+  assert.deepStrictEqual(run([], '2027-01-01', '2027-01-08', '2027-01-01 00:00', cfg), [{ dia: '2027-01-08', h: '09:00' }]);
+});
+
+test('virada do ano: 31/12 e 07/01 contam; 01/01 (sexta) é feriado', () => {
+  // 2026-12-31 é quinta; 2027-01-01 sexta; 2027-01-07 quinta; 2027-01-08 sexta
+  const cfg = { ...CFG, dias: [4, 5], feriados: ['01-01'] };
+  assert.deepStrictEqual(
+    run([], '2026-12-31', '2027-01-08', '2026-12-31 00:00', cfg, 10),
+    [{ dia: '2026-12-31', h: '09:00' }, { dia: '2027-01-07', h: '09:00' }, { dia: '2027-01-08', h: '09:00' }],
+  );
 });
 
 test('leitura com 100 itens e sem cursor é tratada como incompleta', () => {
