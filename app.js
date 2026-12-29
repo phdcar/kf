@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 172;
+const VERSAO = 173;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1658,13 +1658,13 @@ function quadroCad() {
 }
 function blocoCad() {
   const it = l => l.map(x => `<li>${esc(x)}</li>`).join('');
-  return `<section class="cad"><h2>Cinco regras</h2><p class="d">O que mais aparece nas conversas que viraram consulta.</p><ol class="cad-r">${CAD.regras.map(r => `<li><b>${esc(r.curta)}</b><br>${esc(r.x)}</li>`).join('')}</ol></section>
-<section class="cad"><h2>Perguntas que mais fecham</h2><p class="d">Troque o que estiver entre colchetes por horários livres do Faccia.</p><ul class="if">${CAD.perguntas.map(q => `<li><span data-txt>${esc(q)}</span> <button class="mini" data-a="cad-copiar">Copiar</button></li>`).join('')}</ul></section>
-<section class="cad"><h2>Onde o lead esfria</h2><ul class="cad-l">${it(CAD.esfria)}</ul></section>
-<section class="cad"><h2>Ticket alto</h2><p class="d">${esc(CAD.ticket)}</p></section>`;
+  return `<section class="cad"><h2>Cinco passos</h2><p class="d">Como conduzir a conversa até a consulta presencial.</p><ol class="cad-r">${CAD.regras.map(r => `<li><b>${esc(r.curta)}</b><br>${esc(r.x)}</li>`).join('')}</ol></section>
+<section class="cad"><h2>Perguntas para abrir a conversa</h2><p class="d">Uma por vez. Troque o que estiver entre colchetes pelo horário confirmado pela equipe.</p><ul class="if">${CAD.perguntas.map(q => `<li><span data-txt>${esc(q)}</span> <button class="mini" data-a="cad-copiar">Copiar</button></li>`).join('')}</ul></section>
+<section class="cad"><h2>Onde a conversa para</h2><ul class="cad-l">${it(CAD.esfria)}</ul></section>
+<section class="cad"><h2>Tratamento</h2><p class="d">${esc(CAD.tratamento)}</p></section>`;
 }
 // linhas que a IA recebe junto do pedido, para as sugestões seguirem a mesma cadência
-const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que a pessoa disse, valor da consulta cedo junto com o que a consulta entrega, um passo para marcar, quando couber, reservar a vaga com o Pix, e toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
+const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que a pessoa disse, explicar o que a consulta presencial entrega antes de qualquer valor, dizer o valor só da consulta quando perguntado, e oferecer dois horários concretos quando houver interesse. Valor de tratamento, desconto e parcela não entram por mensagem. Toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
 
 function quadrosCarlos(p) {
   const eq = D.pessoas.filter(x => ehEquipe(x)), lido = kommoLido();
