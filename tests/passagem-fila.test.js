@@ -29,9 +29,9 @@ assert.strictEqual(F.foraDaEspera({ desde: 'não é data' }), false);
 assert.strictEqual(F.foraDaEspera({}), false);
 
 // fim de semana e feriado, conforme a configuração (padrão: mesma regra; alterar aqui quando o Carlos decidir)
-assert.strictEqual(F.filaDe(bahia(26, 10)), 'renata', 'sábado 10h, com a regra padrão: Renata');
-const FDS = carrega([["const FILA_FIM_DE_SEMANA = 'renata';", "const FILA_FIM_DE_SEMANA = 'isis';"]]);
-assert.strictEqual(FDS.filaDe(bahia(26, 10)), 'isis', 'com fim de semana da Isis, sábado é dela');
+assert.strictEqual(F.filaDe(bahia(26, 10)), 'isis', 'sábado 10h: Isis (decisão do Carlos, 29/12)');
+const FDS = carrega([["const FILA_FIM_DE_SEMANA = 'isis';", "const FILA_FIM_DE_SEMANA = 'renata';"]]);
+assert.strictEqual(FDS.filaDe(bahia(26, 10)), 'renata', 'se a configuração voltar à regra dos dias úteis, sábado é da Renata');
 assert.strictEqual(FDS.filaDe(bahia(28, 10)), 'renata', 'segunda continua da Renata');
 const FER = carrega([["const FILA_FERIADOS = [];", "const FILA_FERIADOS = ['2026-12-25'];"]]);
 assert.strictEqual(FER.filaDe(bahia(25, 10)), 'isis', 'feriado: Isis o dia todo');
@@ -39,13 +39,20 @@ assert.strictEqual(FER.filaDe(bahia(28, 10)), 'renata', 'dia seguinte ao feriado
 
 // texto do aviso
 assert.strictEqual(F.textoFila(bahia(29, 10)), 'Agora com a Renata; às 17h30 passa para a Isis.');
-assert.strictEqual(F.textoFila(bahia(29, 17, 30)), 'Agora com a Isis; a Renata retoma às 9h.');
+assert.strictEqual(F.textoFila(bahia(29, 17, 30)), 'Agora com a Isis; a Renata retoma amanhã às 9h.');
+assert.strictEqual(F.textoFila(bahia(29, 23, 0)), 'Agora com a Isis; a Renata retoma amanhã às 9h.', 'noite de terça');
+assert.strictEqual(F.textoFila(bahia(26, 10)), 'Agora com a Isis; a Renata retoma na segunda às 9h.', 'sábado: volta na segunda');
+assert.strictEqual(F.textoFila(bahia(25, 20)), 'Agora com a Isis; a Renata retoma na segunda às 9h.', 'sexta à noite: pula o fim de semana');
+assert.strictEqual(F.textoFila(bahia(28, 7)), 'Agora com a Isis; a Renata retoma às 9h.', 'segunda cedo: ainda hoje');
 
 // ordem da espera. Itens: janela aberta com pouco tempo (U), fora do horário (F), dentro do horário (O), fechada (C).
 const it = (nome, janela, desde, ord) => ({ nome, desde: new Date(desde).toISOString(), situacao: janela === 'fechada' ? { janela: { aberta: false }, horas: 30 } : { janela: { aberta: true, restaMin: janela } }, ord });
 const base = (a, b) => a.ord - b.ord;  // a ordem de sempre, simulada: ord 1, 2, 3, 4 nessa ordem
 const U = it('Urgente', 60, bahia(29, 9, 30), 3), F1 = it('Noite', 600, bahia(28, 20), 1), O = it('Dentro', 300, bahia(29, 9, 45), 2), C = it('Fechada', 'fechada', bahia(28, 19), 4);
 const nomes = l => l.map(x => x.nome).join(' > ');
+// sábado escrito, visto na segunda de manhã: fora do horário, no topo da fila da Renata
+const SAB = it('De sábado', 500, bahia(26, 11), 7);
+assert.strictEqual(F.foraDaEspera(SAB), true, 'mensagem de sábado conta como fora do horário');
 assert.strictEqual(nomes(F.ordenaFila([U, F1, O, C], 'renata', bahia(29, 10), base)), 'Urgente > Noite > Dentro > Fechada', 'Renata de manhã: urgente, depois fora do horário, depois o resto, fechada por último');
 assert.strictEqual(nomes(F.ordenaFila([U, F1, O, C], 'isis', bahia(29, 18), base)), 'Noite > Dentro > Urgente > Fechada', 'Isis à noite: ordem de sempre');
 assert.strictEqual(nomes(F.ordenaFila([U, F1, O, C], 'deise', bahia(29, 10), base)), 'Noite > Dentro > Urgente > Fechada', 'Deise: nada muda');

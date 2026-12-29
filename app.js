@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 176;
+const VERSAO = 177;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1320,8 +1320,8 @@ const ordemEspera = (a, b) => grupoJanela(a) - grupoJanela(b)
 // Só muda o aviso e a ordem da espera de quem está na fila de leads (Renata e Isis). Deise e Carlos veem a lista como antes.
 // O responsável no Kommo não muda. Horário em um lugar só: troque aqui quando o Carlos confirmar.
 const FILA_RENATA = [9 * 60, 17 * 60 + 30];  // das 9h às 17h30; início da manhã a confirmar com o Carlos (o robô diz 8h30)
-const FILA_FIM_DE_SEMANA = 'renata';         // 'renata' = mesma regra; 'isis' = a Isis fica com a fila no sábado e no domingo (a confirmar)
-const FILA_FERIADOS = [];                    // dias 'AAAA-MM-DD' com a fila da Isis o dia todo (a confirmar)
+const FILA_FIM_DE_SEMANA = 'isis';           // sábado e domingo com a Isis (Carlos, 29/12); 'renata' = mesma regra dos dias úteis
+const FILA_FERIADOS = [];                    // dias 'AAAA-MM-DD' com a fila da Isis o dia todo; vazio até o Carlos informar feriados
 const FILA_QUEM_VE = ['renata', 'isis'];     // só a fila de leads; a Deise e o Carlos seguem a lista de antes
 const agoraFila = () => (window.KF_TESTE && window.KF_TESTE.agora ? window.KF_TESTE.agora() : Date.now());
 const minutoBahia = ms => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)); const v = t => Number(p.find(x => x.type === t).value); return (v('hour') % 24) * 60 + v('minute'); };
@@ -1338,7 +1338,11 @@ const filaDe = ms => {
 const foraDoExpediente = ms => filaDe(ms) !== 'renata';
 const foraDaEspera = x => { const t = Date.parse(x?.desde); return !Number.isNaN(t) && foraDoExpediente(t); };
 const hm = m => (m % 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m / 60}h`);
-const textoFila = ms => (filaDe(ms) === 'renata' ? `Agora com a Renata; às ${hm(FILA_RENATA[1])} passa para a Isis.` : `Agora com a Isis; a Renata retoma às ${hm(FILA_RENATA[0])}.`);
+// quando a Renata volta de fato (fim de semana, feriado ou noite: pode ser só na segunda)
+const proximaRenata = ms => { for (let t = ms; t < ms + 8 * 864e5; t += 15 * 6e4) if (filaDe(t) === 'renata') return t; return ms; };
+const diaNome = d => ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][new Date(d + 'T12:00:00Z').getUTCDay()];
+const quandoRenata = ms => { const t = proximaRenata(ms), d = diaBahia(t); if (d === diaBahia(ms)) return `às ${hm(FILA_RENATA[0])}`; if (d === diaBahia(ms + 864e5)) return `amanhã às ${hm(FILA_RENATA[0])}`; return `na ${diaNome(d)} às ${hm(FILA_RENATA[0])}`; };
+const textoFila = ms => (filaDe(ms) === 'renata' ? `Agora com a Renata; às ${hm(FILA_RENATA[1])} passa para a Isis.` : `Agora com a Isis; a Renata retoma ${quandoRenata(ms)}.`);
 // ordem da espera. Base: janelas abertas, depois sem informação, depois fechadas (o que já era). Para quem está na fila de leads
 // de manhã (Renata): dentro de cada grupo de janela aberta, primeiro quem tem menos de 2 h de janela, depois quem escreveu fora do horário.
 const ordenaFila = (l, viewerId, ms, base) => {
@@ -1368,7 +1372,7 @@ function blocoResponder(p, comDono) {
   let fechou = false;
   const manha = FILA_QUEM_VE.includes(p.id) && filaDe(agoraFila()) === 'renata', quem = FILA_QUEM_VE.includes(p.id) ? textoFila(agoraFila()) : '';
   const linhas = it.map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela, fo = manha && foraDaEspera(x); const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz pz-tocar" role="button" tabindex="0" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Abrir ${esc(x.nome)}"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}<span>${esc(x.nome)}</span></b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${fo ? ' · fora do horário' : ''}${j?.aberta ? ` · <b class="nw ${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div>${falaCartao(x)}</div></div></div>`; }).join('');
-  const em = F?.sinais?.em && hora(F.sinais.em) ? `Kommo às ${hora(F.sinais.em)}.` : '';
+  const em = F?.sinais?.em && hora(F.sinais.em) ? `Dados do Kommo às ${hora(F.sinais.em)}.` : '';
   return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} ${velhos === 1 ? 'espera' : 'esperam'} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${quem ? `<p class="ctx fila-quem">${quem}</p>` : ''}${linhas}</section>`;
 }
 function blocoSinais(p) {
@@ -1618,7 +1622,7 @@ function legendaTipo(dono) {
   if (dono && contagemNiv) {
     if (contagemNiv.erro) c = '<p class="leg-c">Não consegui contar agora.</p>';
     else if (contagemNiv.pronta === false) c = '<p class="leg-c">A base do Faccia ainda está sendo montada.</p>';
-    else c = `<p class="leg-c"><span>Faccia desde dez/25, só você vê:</span> <span>${iconeTipo('vip')} ${contagemNiv.vip} VIP</span> <span>${iconeTipo('queen')} ${contagemNiv.queen} Queen</span> <span>${iconeTipo('casa')} ${contagemNiv.da_casa} da casa</span> <span>de ${contagemNiv.pacientes} pacientes</span></p>`;
+    else c = `<p class="leg-c"><span>Faccia desde dez/25, só você vê:</span> <span>${iconeTipo('vip')} ${contagemNiv.vip} VIP</span> <span>${iconeTipo('queen')} ${contagemNiv.queen} Queen</span> <span class="nowrap">${iconeTipo('casa')} ${contagemNiv.da_casa} da casa de ${contagemNiv.pacientes} pacientes</span></p>`;
   }
   return `<div class="leg-tipo"><p class="leg-l">${itens}</p>${c}</div>`;
 }
@@ -1692,8 +1696,8 @@ function quadrosEquipe(p) {
       rows: esp.map(x => linhaEsp(x, comDono)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando resposta',
       html: () => { if (comDono) pedirContagem(); return legendaTipo(comDono) + (blocoResponder(p, comDono) || vazioQ(lido ? 'Ninguém esperando resposta no Kommo 🌷' : 'Conferindo o Kommo…')); } },
     { k: 'atr', l: 'Atrasadas', t: 'Atrasadas', n: atr.length, st: atr.length ? 'red' : 'ok',
-      rows: atr.map(t => linhaT(t, 'atr')), vazio: 'Nada ficou para trás',
-      html: () => secao(p, gAtr, ts) || vazioQ('Nada ficou para trás. Obrigado 🌷') },
+      rows: atr.map(t => linhaT(t, 'atr')), vazio: 'Nada ficou para trás. Obrigado 🌷',
+      html: () => secao(p, gAtr, ts) || '' },
     { k: 'hoje', l: 'Para hoje', t: 'Para hoje', n: hojeAb.length + kh.length, st: hojeAb.some(t => t.nivel === 'agora' || (t.obrig && diaEncerrado())) ? 'red' : hojeAb.length + kh.length ? 'amb' : 'ok',
       rows: [...hojeAb.map(t => linhaT(t, 'hoje')), ...kh.map(linhaPendQ), ...hoje.filter(t => !aberta(t)).map(t => linhaT(t, 'hoje'))], vazio: ts.length ? 'Tudo feito' : 'Plano ainda não gravado',
       html: () => (D.data > D.hoje ? '<p class="aviso">Este é o plano de amanhã.</p>' : '') + blocoEncerrar(p, ts) + ['recebidas', 'agora', 'hoje'].map(g => secao(p, grupoId(g), ts)).join('') + blocoKommo(kh, 'Do Kommo, vencem hoje', 'Tarefas abertas no Kommo com prazo para hoje. Toque no código para abrir o card.', comDono) + (comDono ? '' : blocoMandadas(p)) + (hoje.length || kh.length ? '' : vazioQ(ts.length ? 'O que era de hoje está feito 🌷' : 'O plano deste dia ainda não foi gravado.')) },

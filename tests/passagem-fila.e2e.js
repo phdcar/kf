@@ -21,8 +21,10 @@ const cenario = agora => ({
 const casos = [
   { nome: 'Renata, 10h', eu: 'renata', agora: bahia(29, 10), cabeca: 'Agora com a Renata; às 17h30 passa para a Isis.', ordem: ['Urgente Ana', 'Noite Bia', 'Dentro Caio', 'Fechada Dani'], fora: ['Noite Bia', 'Fechada Dani'] },
   { nome: 'Renata, 17h29', eu: 'renata', agora: bahia(29, 17, 29), cabeca: 'Agora com a Renata; às 17h30 passa para a Isis.', ordem: ['Urgente Ana', 'Noite Bia', 'Dentro Caio', 'Fechada Dani'], fora: ['Noite Bia', 'Fechada Dani'] },
-  { nome: 'Isis, 17h30', eu: 'isis', agora: bahia(29, 17, 30), cabeca: 'Agora com a Isis; a Renata retoma às 9h.', ordem: ['Urgente Ana', 'Dentro Caio', 'Noite Bia', 'Fechada Dani'], fora: [] },
-  { nome: 'Isis, 23h', eu: 'isis', agora: bahia(29, 23), cabeca: 'Agora com a Isis; a Renata retoma às 9h.', ordem: ['Urgente Ana', 'Dentro Caio', 'Noite Bia', 'Fechada Dani'], fora: [] },
+  { nome: 'Isis, 17h30', eu: 'isis', agora: bahia(29, 17, 30), cabeca: 'Agora com a Isis; a Renata retoma amanhã às 9h.', ordem: ['Urgente Ana', 'Dentro Caio', 'Noite Bia', 'Fechada Dani'], fora: [] },
+  { nome: 'Isis, 23h', eu: 'isis', agora: bahia(29, 23), cabeca: 'Agora com a Isis; a Renata retoma amanhã às 9h.', ordem: ['Urgente Ana', 'Dentro Caio', 'Noite Bia', 'Fechada Dani'], fora: [] },
+  { nome: 'Isis, sábado 10h', eu: 'isis', agora: bahia(26, 10), cabeca: 'Agora com a Isis; a Renata retoma na segunda às 9h.', ordem: ['Urgente Ana', 'Dentro Caio', 'Noite Bia', 'Fechada Dani'], fora: [] },
+  { nome: 'Renata, segunda 10h', eu: 'renata', agora: bahia(28, 10), cabeca: 'Agora com a Renata; às 17h30 passa para a Isis.', ordem: ['Urgente Ana', 'Noite Bia', 'Dentro Caio', 'Fechada Dani'], fora: ['Noite Bia', 'Fechada Dani'] },
   { nome: 'Deise, 10h', eu: 'deise', agora: bahia(29, 10), cabeca: null, ordem: ['Deise Fora', 'Deise Dentro'], fora: [] },
   { nome: 'Carlos, 10h', eu: 'carlos', agora: bahia(29, 10), cabeca: null, ordem: ['Urgente Ana', 'Dentro Caio', 'Noite Bia', 'Deise Fora', 'Deise Dentro', 'Fechada Dani'], fora: [] },
 ];
@@ -74,7 +76,7 @@ srv.listen(0, async () => {
   }
   // capturas: Renata de manhã, Isis à noite e Deise (que não pode mudar), nos dois desenhos e temas
   for (const [estilo, tema] of [['classico', 'light'], ['classico', 'dark'], ['relevo', 'light'], ['relevo', 'dark']])
-    for (const c of [casos[0], casos[2], casos[4]]) ruins += (await caso(b, porta, c, estilo, tema, false, true)).length;
+    for (const c of [casos[0], casos[2], casos[4], casos[6], casos[7]]) ruins += (await caso(b, porta, c, estilo, tema, false, true)).length;  // + sábado da Isis e segunda da Renata
   for (const c of [casos[0], casos[2]]) ruins += (await caso(b, porta, c, 'relevo', 'light', true, true)).length;
   await b.close(); srv.close();
   console.log(ruins ? `\n${ruins} falha(s)` : `\ntodos passaram; capturas em ${CAPS}`);
