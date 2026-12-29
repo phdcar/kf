@@ -23,9 +23,9 @@ const bloco = trecho('// BEGIN horarios-possiveis', '// END horarios-possiveis')
 const js = ts.transpileModule(bloco, { compilerOptions: { target: 99, module: 99 } }).outputText;
 vm.runInContext(
   "const addDia = (s, n) => new Date(Date.parse(s + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);\n" +
-  js + '\n;this.horariosPossiveis=horariosPossiveis;this.leituraCompleta=leituraCompleta;',
+  js + '\n;this.horariosPossiveis=horariosPossiveis;this.leituraCompleta=leituraCompleta;this.podeOferecerHorario=podeOferecerHorario;',
   ctx);
-const { horariosPossiveis, leituraCompleta } = ctx;
+const { horariosPossiveis, leituraCompleta, podeOferecerHorario } = ctx;
 // resultados vêm de outro contexto (vm): converte para comparar
 const run = (...a) => JSON.parse(JSON.stringify(horariosPossiveis(...a)));
 
@@ -104,4 +104,24 @@ test('leitura com 100 itens e sem cursor é tratada como incompleta', () => {
   assert.strictEqual(leituraCompleta(cem, 'abc'), true);
   assert.strictEqual(leituraCompleta([{}, {}], null), true);
   assert.strictEqual(leituraCompleta(null, null), false);
+});
+
+// Sinal da IA (29/12): o servidor transforma os campos de triagem em verdadeiro/falso. Os três casos de conversa
+// (curso, preço sem interesse, "tem vaga sexta?") dependem do modelo: esta parte só confere a regra com as saídas.
+test('pedido de curso não oferece horário', () => {
+  assert.strictEqual(podeOferecerHorario({ assunto: 'curso', quer_agendar: 'sim' }), false);
+});
+
+test('preço sem interesse em marcar não oferece horário', () => {
+  assert.strictEqual(podeOferecerHorario({ assunto: 'consulta', quer_agendar: 'nao' }), false);
+});
+
+test('"tem vaga sexta?" oferece horário', () => {
+  assert.strictEqual(podeOferecerHorario({ assunto: 'consulta', quer_agendar: 'sim' }), true);
+});
+
+test('resposta sem o campo (versão antiga ou falha) é não', () => {
+  assert.strictEqual(podeOferecerHorario({ conduta: 'x', abordagens: [] }), false);
+  assert.strictEqual(podeOferecerHorario(null), false);
+  assert.strictEqual(podeOferecerHorario({ assunto: 'consulta', quer_agendar: 'talvez' }), false);
 });

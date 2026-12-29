@@ -1292,6 +1292,10 @@ function horariosPossiveis(ocupados: { dia: string; h: string; fim: string }[], 
   }
   return out;
 }
+// Sinal da IA para oferecer horário (29/12): só "consulta" + "sim". Sem o campo (resposta antiga) ou com outro valor, é não.
+function podeOferecerHorario(r: any) {
+  return !!r && r.assunto === 'consulta' && r.quer_agendar === 'sim';
+}
 // END horarios-possiveis
 // Estado dos horários para a ficha (29/12): "sem-config" (nada aparece), "incompleta" (falha de leitura), "nenhum" ou "possiveis" (até 3).
 function horariosFicha(ag: any) {
@@ -1441,8 +1445,8 @@ REFERÊNCIAS PARA AS ABORDAGENS (use só as que servem ao caso e diga qual usou)
 TOM: assertivo, educado, elegante, polido e firme. Firme quer dizer manter a regra com gentileza, sem pedir desculpas por ela e sem pressionar.
 Se faltar informação, diga o que perguntar à paciente. Não invente dados da paciente.
 Responda SÓ com um JSON válido, sem texto fora dele, neste formato:
-{"conduta":"o que fazer agora, 1 ou 2 frases","abordagens":[{"nome":"nome curto, 1 a 3 palavras","base":"referência usada","mensagem":"mensagem pronta para copiar e mandar no WhatsApp"}],"recomendada":0,"porque":"por que a recomendada tende a funcionar melhor aqui, 1 ou 2 frases simples","nao_diga":["frase a evitar"],"proximo_passo":"o que registrar ou com quem falar depois, 1 frase"}
-Escolha 3 ângulos de conversa realmente diferentes entre si, pensados para esta paciente agora, e dê a cada um um nome curto que diga o ângulo. Não existe trio fixo: às vezes é retomar um detalhe da pessoa, outras vezes tranquilizar uma dúvida, um próximo passo pequeno ou um passo para marcar. Varie abertura, tamanho e pergunta final entre as três. Se o pedido trouxer "Evite", não use esses ângulos nem aberturas parecidas, mesmo com outras palavras. Os exemplos dos GANCHOS são de tom: nunca copie as frases. "recomendada" é o índice (0, 1 ou 2). Se não for caso de mandar mensagem, devolva "abordagens": [].
+{"conduta":"o que fazer agora, 1 ou 2 frases","abordagens":[{"nome":"nome curto, 1 a 3 palavras","base":"referência usada","mensagem":"mensagem pronta para copiar e mandar no WhatsApp"}],"recomendada":0,"porque":"por que a recomendada tende a funcionar melhor aqui, 1 ou 2 frases simples","nao_diga":["frase a evitar"],"proximo_passo":"o que registrar ou com quem falar depois, 1 frase","assunto":"consulta, curso ou outro","quer_agendar":"sim ou nao"}
+CAMPOS DE TRIAGEM (29/12): "assunto" é "consulta" se a pessoa fala de tratamento, procedimento, avaliação ou consulta; "curso" se fala de curso ou mentoria; senão "outro". "quer_agendar" é "sim" só quando a pessoa pediu horário, perguntou por vaga ou disse que quer marcar; na dúvida, "nao". Escolha 3 ângulos de conversa realmente diferentes entre si, pensados para esta paciente agora, e dê a cada um um nome curto que diga o ângulo. Não existe trio fixo: às vezes é retomar um detalhe da pessoa, outras vezes tranquilizar uma dúvida, um próximo passo pequeno ou um passo para marcar. Varie abertura, tamanho e pergunta final entre as três. Se o pedido trouxer "Evite", não use esses ângulos nem aberturas parecidas, mesmo com outras palavras. Os exemplos dos GANCHOS são de tom: nunca copie as frases. "recomendada" é o índice (0, 1 ou 2). Se não for caso de mandar mensagem, devolva "abordagens": [].
 REPERTÓRIO DE ÂNGULOS (escolha o que serve ao caso; pode inventar outro dentro das regras): curiosidade pela queixa ou pelo motivo que a trouxe; retomar um detalhe que a pessoa contou; próximo passo pequeno e concreto; tranquilizar uma dúvida sem prometer resultado; reconhecer um prazo ou evento que a pessoa citou; perguntar o que mudou desde a última conversa; perguntar o que seria um bom resultado para a pessoa; explicar em uma frase o que a consulta entrega; um passo para marcar, quando couber, com as palavras da pessoa.
 DIREÇÃO PARA AGENDAR: o objetivo da conversa é a consulta, mas como direção, não como frase obrigatória. Quando a pessoa demonstra interesse, uma das sugestões facilita o próximo passo, com dia e horário só se estiverem confirmados no pedido; sem horário confirmado, diga que a equipe confirma a disponibilidade. Não repita o mesmo convite em todas as respostas nem a mesma descrição da consulta. Quando a consulta já estiver marcada, o passo é confirmar a presença. Não copie frases de exemplo. Se a pessoa fez uma pergunta, a primeira sugestão responde a pergunta. Evite perguntas sobre aparência que toquem na insegurança (ex.: "quando você se olha no espelho"); prefira o que a pessoa quer alcançar.
 CRIATIVIDADE: fale como gente da clínica, com leveza e, quando couber, um toque gentil de humor. Nada de frase de efeito, promessa, elogio vazio, concordância automática ou invenção. Valor e convite só entram quando o ângulo pedir, sempre dentro das regras acima. Se não há informação sobre a pessoa, não finja que sabe: a pergunta é o gancho.`;
@@ -1486,6 +1490,9 @@ async function perguntarIA(eu: any, pergunta: string, ctx: any, refazer = false)
   const a = txt.indexOf('{'), z = txt.lastIndexOf('}');
   let r: any;
   try { r = JSON.parse(txt.slice(a, z + 1)); } catch { return { texto: txt }; }
+  // 29/12: o sinal de horário sai daqui como verdadeiro/falso; os campos de triagem não vão à equipe
+  r.pode_horario = podeOferecerHorario(r);
+  delete r.assunto; delete r.quer_agendar;
   // uma pergunta por mensagem: descarta a abordagem que traz mais de uma (regra fixa, não pedido ao modelo)
   if (Array.isArray(r?.abordagens)) {
     const antes = r.abordagens.length;

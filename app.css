@@ -691,9 +691,11 @@ html[data-estilo=relevo] .gch .gch-ear{background:var(--coral-face);color:var(--
 .ag-dia time{font-variant-numeric:tabular-nums;color:var(--brown);font-weight:600}
 p.ag-dia{color:var(--soft)}
 .hist-fac{margin:0 0 8px;font-size:14px;color:var(--ink);line-height:1.45}
+.hor{margin:2px 0 14px;padding:14px 16px 12px;border-radius:18px;background:var(--lilbg)}
+.hor h3{margin:0 0 8px;font:600 12.5px Inter,sans-serif;color:var(--lil);letter-spacing:.01em}
 .hor-l{margin:0;padding:0;list-style:none;font-size:14.5px;color:var(--ink);line-height:1.5}
 .hor-x{margin:0;font-size:14px;color:var(--soft);line-height:1.45}
-.hor h3+.hor-l,.hor h3+.hor-x{margin-top:0}
+html[data-estilo=relevo] .hor{background:var(--bg);box-shadow:var(--r-lift)}
 .mot.mand{color:var(--lil)}
 .d-lil{background:var(--lil)}
 

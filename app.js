@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 174;
+const VERSAO = 175;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -312,13 +312,14 @@ function agendaDia(dia) {
 function horariosBloco(n, esp) {
   const h = (window.KF_TESTE && window.KF_TESTE.horarios) || F?.horarios;
   if (!h || h.estado === 'sem-config') return '';
+  if (gch?.r?.pode_horario !== true) return '';  // só depois da resposta da IA, com assunto consulta e quer agendar sim
   if (esp?.situacao?.janela?.aberta !== true) return '';  // sem janela aberta ou fora da espera: não oferece
   const hoje = F?.agenda?.hoje;
   if (F?.agenda && (F.agenda.itens || []).some(a => a.p && mesmoNome(a.p, n) && a.dia >= hoje && a.st !== 'faltou')) return '';  // já tem consulta futura
   const corpo = h.estado === 'incompleta' ? '<p class="hor-x">Não consegui ler a agenda do Faccia inteira agora. Confira no Faccia antes de oferecer.</p>'
     : h.estado === 'nenhum' ? '<p class="hor-x">Nenhum horário possível nos próximos dias. Confira no Faccia.</p>'
     : `<ul class="hor-l">${(h.itens || []).slice(0, 3).map(x => `<li>${esc(diaSemana(x.dia))} ${esc(dataCurta(x.dia))} às ${esc(x.h)}</li>`).join('')}</ul><p class="hor-x">Confirme no Faccia antes de oferecer.</p>`;
-  return `<section class="gch hor" aria-label="Horários possíveis"><h3>Horários possíveis</h3>${corpo}</section>`;
+  return `<div class="hor" role="region" aria-label="Horários possíveis"><h3>Horários possíveis</h3>${corpo}</div>`;
 }
 // no histórico: o que o Faccia mostra dela (próximos 7 dias) e os dados da casa vindos do plano
 const tokens = n => normTxt(String(n || '').replace(/\s*\(.*?\)\s*/g, ' ')).split(/\s+/).filter(x => x.length > 1 && !['da', 'de', 'do', 'das', 'dos'].includes(x));
@@ -510,7 +511,7 @@ function abrirHist(lead, n, auto, esp) {
   $('hh').innerHTML = `${esc(n || 'Histórico')}${iconesTipo(esp?.tp || null)}`;  // 23/12: ícones de tipo também no cabeçalho da ficha
   const espL = esp ? (() => { const m = minDesde(esp), j = esp.situacao?.janela; const txtJ = j ? (j.aberta ? `Restam ${fmtRestam(j.restaMin)} para responder` : 'Janela de 24 h fechada · use o modelo') : ''; return `<p class="hist-esp i-${corIdade(m)}"><i></i>Escreveu às ${hora(esp.desde)} e espera resposta há ${idadeEsp({ ...esp, minutos: m, horas: Math.floor(m / 60) })}${esp.etapa ? ` · ${esc(esp.etapa)}` : ''}</p>${j ? `<p class="jan-l ${j.aberta ? (j.restaMin <= 120 ? 'jan-urg' : 'jan-a') : 'jan-f'}">${txtJ}</p>` : ''}`; })() : '';
   // Transferir (Carlos, 23/12): a ficha mostra com quem está a paciente hoje e, de lá, leva à troca de lista
-  $('histc').innerHTML = `${espL}<div id="falasEsp"></div><p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div id="histT"></div><div id="arvac"></div><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead || ehPaciente(n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(lead, n))}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div>${horariosBloco(n, esp)}<div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
+  $('histc').innerHTML = `${espL}<div id="falasEsp"></div><p class="hist-sub">${lead ? `<a class="lead" href="${k}" target="_blank" rel="noopener">#${esc(lead)}</a> · ` : ''}Últimos 90 dias, em todas as listas.</p><div id="histT"></div><div id="arvac"></div><section class="gch" id="gch" aria-live="polite"></section>${facciaDe(n)}<div class="acoes hist-a">${lead || ehPaciente(n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(lead, n))}" target="_blank" rel="noopener">Abrir no Kommo</a>` : ''}<button class="link lil" data-a="hist-ia">Perguntar à IA</button></div><div id="histl"><div class="ia-load"><i></i><i></i><i></i></div></div><p class="vapp-r">Versão do aplicativo · v${VERSAO}</p>`;
   ligarSegurarTodos();
   renderHistT(); renderAcesso();
   janelaAbre($('hist'));
@@ -784,6 +785,7 @@ function desenharGanchos() {
   } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `Não consegui ler no Kommo o que ${nome} escreveu. Cole a mensagem aqui para a IA ler antes de responder.`}</p><div class="gch-txt"><textarea id="gchtxt" rows="3" maxlength="600" aria-label="Mensagem da pessoa" placeholder="Cole a mensagem da pessoa">${esc(gch.texto || '')}</textarea></div><div class="acoes gch-main"><button class="copy" data-a="gch-criar">Criar respostas</button></div><p class="ia-av">Pedido de curso ou mentoria? É um projeto previsto, a princípio, para 2027. Ofereça a lista de espera, sem prometer data, conteúdo nem preço.</p><div class="gch-sec">${falado}</div>`;
   // 26/12 (diagramação): a nota da IA vai ao pé da resposta, em tom de rodapé, depois de "Falado"
   if (ab.length && !fechada && !gch.carregando) h += `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA responde ao que a pessoa escreveu.' : ''}</p>`;
+  h += horariosBloco(gch.n, gch.esp);  // 29/12: depois da resposta da IA, nunca antes
   h += htmlQualificacao();
   el.innerHTML = h;
   // 25/12: com resposta pronta, o "Abrir no Kommo" da ficha some: a resposta já traz o botão de copiar e abrir
