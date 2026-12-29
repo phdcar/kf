@@ -1,6 +1,6 @@
 -- Falas na lista de espera (28/12, Carlos: ao abrir o app, a equipe já vê o que a pessoa disse).
 -- Acrescenta a hora, o lado e o tipo da mensagem ao cache (cache-conversas-texto.sql) e uma leitura de uma linha por conversa.
--- Depende de cache-conversas-texto.sql. NÃO aplicar sem OK do Carlos, pelo chat do projeto.
+-- Aplicada no banco em 28/12 (PR 142 mesclado com o "Publicar" do Carlos). Não reaplicar.
 
 alter table public.tarefas_srv_conversas add column if not exists em_msg bigint;      -- hora da mensagem (segundos desde a época)
 alter table public.tarefas_srv_conversas add column if not exists interna boolean not null default false;  -- resposta de quem da equipe

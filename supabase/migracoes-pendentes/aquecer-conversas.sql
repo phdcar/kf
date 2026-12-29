@@ -1,7 +1,7 @@
 -- Aquecer as conversas (28/12, Carlos: a conversa já lida quando a equipe abre o app).
 -- Trava de execução e ponto da última passada (eventos do Kommo), só para a rotina "aquecer" da função kf-tarefas.
 -- Depende de cache-conversas-texto.sql (tarefas_srv_conversas). Aplicada e agendada no banco em 28/12 (Carlos escolheu "Ligar e testar").
--- Horário: 8h às 19h (Brasília) = 11h às 22h UTC, dias úteis, a cada 5 min; e uma passada às 7h50 (Brasília) antes da abertura.
+-- Horário: todo o dia, a cada 5 min (Carlos pediu escuta também à noite e de madrugada).
 
 create table if not exists public.tarefas_srv_trava (
   nome text primary key,
@@ -43,6 +43,6 @@ grant execute on function public.tarefas_srv_trava_pegar(text, int) to service_r
 grant execute on function public.tarefas_srv_trava_visto(text) to service_role;
 grant execute on function public.tarefas_srv_trava_soltar(text, bigint) to service_role;
 
--- Rotinas. Mesmo formato das existentes (segredo em tarefas.config, chave 'cron').
-select cron.schedule('aquecer-conversas-antes', '50 10 * * 1-5', $c$ select net.http_post(url := 'https://jmaghjeoucunvidtqeke.supabase.co/functions/v1/kf-tarefas', headers := jsonb_build_object('Content-Type', 'application/json', 'x-kf-cron', (select v from tarefas.config where k = 'cron')), body := '{"acao":"aquecer"}'::jsonb) $c$);
-select cron.schedule('aquecer-conversas', '*/5 11-22 * * 1-5', $c$ select net.http_post(url := 'https://jmaghjeoucunvidtqeke.supabase.co/functions/v1/kf-tarefas', headers := jsonb_build_object('Content-Type', 'application/json', 'x-kf-cron', (select v from tarefas.config where k = 'cron')), body := '{"acao":"aquecer"}'::jsonb) $c$);
+-- Rotinas (como estão no banco desde 28/12, Carlos: escuta também de madrugada e à noite).
+-- A cada 5 minutos, o dia todo; timeout de 200 s no pedido, abaixo da trava de 240 s.
+select cron.schedule('aquecer-conversas', '*/5 * * * *', $c$ select net.http_post(url := 'https://jmaghjeoucunvidtqeke.supabase.co/functions/v1/kf-tarefas', headers := jsonb_build_object('Content-Type', 'application/json', 'x-kf-cron', (select v from tarefas.config where k = 'cron')), body := '{"acao":"aquecer"}'::jsonb, timeout_milliseconds := 200000) $c$);
