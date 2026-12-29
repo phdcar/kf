@@ -1851,8 +1851,14 @@ async function cruzarCopias(limite: number) {
         if (!cobreJanela(pag.length, menor, em)) cobre = false;
       }
       const enviadas = msgs.filter((m: any) => m.type === 'outgoing' && m.author && m.author.type === 'internal' && m.created_at >= em && m.created_at <= em + JANELA_ENVIO_H * 3600);
-      const resultado = resultadoCopia(String(c.texto || ''), enviadas.map((m: any) => String(m.text || '')));
+      // saída do envio: fixa uma vez, no dia seguinte à cópia (a janela de envio de 24 h já fechou); depois não muda
+      const resultado = c.envio_resultado || resultadoCopia(String(c.texto || ''), enviadas.map((m: any) => String(m.text || '')));
       const envio = ENVIADA(resultado) ? (melhorEnvio(String(c.texto || ''), enviadas.map((m: any) => ({ texto: String(m.text || ''), t: m.created_at }))) ?? em) : em;
+      if (!c.envio_resultado) {
+        await rpc('tarefas_srv_copia_envio', { p_id: Number(c.id), p_resultado: resultado, p_pergunta: perguntaSimples(String(c.texto || '')) });
+      }
+      // a conversa (respondeu e agendou) só é fechada aos 7 dias, para não contar a cópia duas vezes
+      if (!c.ciclo) { feitas++; continue; }
       const entradas = msgs.filter((m: any) => m.type === 'incoming').map((m: any) => Number(m.created_at));
       // agenda do Faccia: nome completo, pessoas distintas (id) e consulta depois do envio
       const lead: any = await kommo(`/api/v4/leads/${leadId}`);
@@ -1869,7 +1875,6 @@ async function cruzarCopias(limite: number) {
         p_id: Number(c.id), p_resultado: resultado, p_respondeu: respondeu,
         p_agendou: agendou, p_pagou: null, p_permitido: pesoPermitido(c.texto),  // pagamento: sem dado nesta etapa
       });
-      await rpc('tarefas_srv_copia_pergunta', { p_id: Number(c.id), p_pergunta: perguntaSimples(String(c.texto || '')) });
       feitas++;
     } catch (e) {
       falhas++;
