@@ -7,6 +7,7 @@
 // Implantar com "Verify JWT" desligado.
 import Anthropic from 'npm:@anthropic-ai/sdk@1.19.0';
 import webpush from 'npm:web-push@3.6.7';
+import { SERVICO_POR_HOST, classificar, criarAcumulador, textoAviso, linhaEquipe, type Acao } from './saude.ts';
 
 const env = (k: string) => Deno.env.get(k) || '';
 const URL_DB = env('SUPABASE_URL');
@@ -19,7 +20,7 @@ const IA_POR_DIA = 80;    // por pessoa
 const ETAPA_NEGOCIACAO_FUTURA = 98981603;  // funil Resgate, etapa "Negociação Futura" (ids do list_pipelines do Kommo, 22/12)
 
 async function rpc(fn: string, body: unknown) {
-  const r = await fetch(`${URL_DB}/rest/v1/rpc/${fn}`, {
+  const r = await vfetch(`${URL_DB}/rest/v1/rpc/${fn}`, {
     method: 'POST',
     headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -27,6 +28,48 @@ async function rpc(fn: string, body: unknown) {
   if (!r.ok) throw new Error(`db ${fn}: ${r.status} ${await r.text()}`);
   const t = await r.text();
   return t ? JSON.parse(t) : null;
+}
+
+// ---------- aviso de falha (29/12): cada acesso a Kommo, Faccia, IA e transcrição passa por aqui ----------
+// Só conta a resposta (código HTTP); o corpo é lido só para achar "cota esgotada" e nunca vai para o registro.
+// Regras em saude.ts. No fim do pedido, tudo é gravado de uma vez e só o Carlos recebe o aviso.
+const nativo = globalThis.fetch.bind(globalThis);
+const acumulado = criarAcumulador();
+async function vfetch(input: any, init?: any): Promise<Response> {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : String(input?.url || '');
+  const servico = SERVICO_POR_HOST.find(([h]) => url.includes(h))?.[1];
+  if (!servico) return nativo(input, init);
+  let r: Response;
+  try { r = await nativo(input, init); }
+  catch (e) { const c = classificar(servico, null, '', (e as any)?.name); acumulado.resultado(servico, c.r, c.c); throw e; }
+  const corpo = r.ok ? '' : await r.clone().text().catch(() => '');
+  const c = classificar(servico, r.status, corpo);
+  acumulado.resultado(servico, c.r, c.c);
+  return r;
+}
+// rotinas (pg_cron) deixam o próprio batimento; a falta dele é que o vigia vê (kf-vigia, a cada 15 min)
+const batimento = (rotina: string) => acumulado.batimento(rotina);
+
+async function gravarSaude() {
+  const eventos = acumulado.fechar();
+  if (!eventos.length) return;
+  try {
+    const acoes: Acao[] = (await rpc('tarefas_srv_saude_marcar', { p_eventos: eventos })) || [];
+    if (acoes.length) await avisarCarlos(acoes);
+  } catch (e) { console.error('kf-tarefas saude', String((e as Error)?.message || e).slice(0, 80)); }
+}
+// Só o Carlos recebe o aviso técnico (push nos aparelhos dele). A equipe vê uma linha gentil, em fontes.
+async function avisarCarlos(acoes: Acao[]) {
+  const d = await rpc('tarefas_srv_push_dono', {}).catch(() => null);
+  if (!d?.vapid_pub || !d?.vapid_priv || !(d.subs || []).length) { console.error('kf-tarefas aviso', 'sem aparelho ou chave de push'); return; }
+  webpush.setVapidDetails('https://phdcar.github.io/kf/', d.vapid_pub, d.vapid_priv);
+  for (const a of acoes) {
+    const t = textoAviso(a);
+    for (const sub of d.subs) {
+      try { await webpush.sendNotification(sub, JSON.stringify({ ...t, url: './#carlos', tag: 'kf-aviso-' + a.servico }), { TTL: 3600 }); }
+      catch (e) { console.error('kf-tarefas aviso', (e as any)?.statusCode); }
+    }
+  }
 }
 
 // ---------- datas no fuso da Bahia (UTC−3, sem horário de verão) ----------
@@ -54,7 +97,7 @@ async function comCache<T>(k: string, ttl: number, f: () => Promise<T>): Promise
 async function faccia(path: string) {
   const chave = env('FACCIA_API_KEY').trim();
   if (!chave) throw new Error('sem FACCIA_API_KEY');
-  const r = await fetch(FACCIA + path, { headers: { Authorization: `Bearer ${chave}`, Accept: 'application/json' } });
+  const r = await vfetch(FACCIA + path, { headers: { Authorization: `Bearer ${chave}`, Accept: 'application/json' } });
   if (!r.ok) {
     // 429 = limite de chamadas do Faccia: guarda o Retry-After para a montagem esperar o tempo pedido
     const e: any = new Error(`Faccia ${path.split('?')[0]}: ${r.status}`);
@@ -298,7 +341,7 @@ const OPCAO_RESPONSAVEL: Record<string, number> = { renata: 1011000, deise: 1011
 async function kommoPatch(path: string, corpo: unknown) {
   const tk = env('KOMMO_TOKEN').trim().replace(/^bearer\s+/i, '').replace(/^["']|["']$/g, '');
   if (!tk) throw new Error('sem KOMMO_TOKEN');
-  const r = await fetch(KOMMO + path, { method: 'PATCH', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(corpo) });
+  const r = await vfetch(KOMMO + path, { method: 'PATCH', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(corpo) });
   if (!r.ok) throw new Error(`Kommo PATCH ${path.split('?')[0]}: ${r.status}`);
   return r.json();
 }
@@ -306,13 +349,13 @@ async function kommo(path: string) {
   const tk = env('KOMMO_TOKEN').trim().replace(/^bearer\s+/i, '').replace(/^["']|["']$/g, '');
   if (!tk) throw new Error('sem KOMMO_TOKEN');
   const h = { Authorization: `Bearer ${tk}`, Accept: 'application/json' };
-  let r = await fetch(KOMMO + path, { headers: h });
+  let r = await vfetch(KOMMO + path, { headers: h });
   if (r.status === 401) {
     // o token traz o domínio de API da conta; tenta por ele antes de desistir
     let api = '';
     try { const b = tk.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); api = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))).api_domain || ''; } catch { /* */ }
     const corpo = (await r.text()).slice(0, 200);
-    if (api) { const r2 = await fetch(`https://${api}${path}`, { headers: h }); if (r2.status !== 401) r = r2; else console.error('kf-tarefas kommo 401', corpo, '| via api:', (await r2.text()).slice(0, 200)); }
+    if (api) { const r2 = await vfetch(`https://${api}${path}`, { headers: h }); if (r2.status !== 401) r = r2; else console.error('kf-tarefas kommo 401', corpo, '| via api:', (await r2.text()).slice(0, 200)); }
   }
   if (r.status === 204) return null;
   if (r.status === 401) {
@@ -758,7 +801,7 @@ async function baixarAudio(link: string): Promise<{ bytes: Uint8Array; tipo: str
   try { u = new URL(link, KOMMO); } catch { return null; }
   for (let salto = 0; salto < 3; salto++) {
     if (u.protocol !== 'https:' || !AUDIO_HOSTS.includes(u.hostname)) return null;
-    const r = await fetch(u.toString(), { redirect: 'manual', signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
+    const r = await vfetch(u.toString(), { redirect: 'manual', signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
     if (r.status >= 300 && r.status < 400) { const loc = r.headers.get('location'); try { await r.body?.cancel(); } catch { /* */ } if (!loc) return null; u = new URL(loc, u); continue; }
     if (!r.ok) { try { await r.body?.cancel(); } catch { /* */ } return null; }
     const tam = Number(r.headers.get('content-length') || 0);
@@ -778,7 +821,7 @@ async function transcrever(bytes: Uint8Array, tipo: string): Promise<string | nu
   corpo.append('model', OPENAI_MODELO);
   // Sem campo de idioma: a documentação de gpt-transcribe mostra "languages" só como extra_body (lista), formato não confirmado para form-data.
   // Sem o campo, o modelo detecta o idioma sozinho; o português é bem reconhecido. Não enviar "language" (campo não confirmado).
-  const r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${chave}` }, body: corpo, signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
+  const r = await vfetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${chave}` }, body: corpo, signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
   if (!r.ok) { console.error('kf-tarefas transcrição', r.status); return null; }  // só o código HTTP, nunca o conteúdo
   const j: any = await r.json().catch(() => null);
   const t = String(j?.text || '').trim();
@@ -787,7 +830,7 @@ async function transcrever(bytes: Uint8Array, tipo: string): Promise<string | nu
 // Cache do texto transcrito (uma vez por mensagem; só texto, sem áudio nem link). Sem a tabela aplicada, cai para a transcrição direta.
 async function cacheTranscricao(talk: number, id: string): Promise<string | null> {
   try {
-    const r = await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?talk_id=eq.${talk}&msg_id=eq.${encodeURIComponent(id)}&select=texto`, { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
+    const r = await vfetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?talk_id=eq.${talk}&msg_id=eq.${encodeURIComponent(id)}&select=texto`, { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
     if (!r.ok) return null;
     const j: any = await r.json();
     return j && j[0] ? String(j[0].texto || '') || null : null;
@@ -795,7 +838,7 @@ async function cacheTranscricao(talk: number, id: string): Promise<string | null
 }
 async function guardarTranscricao(talk: number, id: string, quem: string, texto: string) {
   try {
-    const r = await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
+    const r = await vfetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
       method: 'POST',
       headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
       body: JSON.stringify({ talk_id: talk, msg_id: id, quem: quem === 'incoming' ? 'paciente' : 'equipe', texto: textoParaCache(texto), transcrito: true }),
@@ -856,7 +899,7 @@ async function gravarFalas(talk: number, mensagens: any[]) {
   const envia = async (linhas: any[], resolucao: string) => {
     if (!linhas.length) return;
     try {
-      const r = await fetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
+      const r = await vfetch(`${URL_DB}/rest/v1/tarefas_srv_conversas?on_conflict=talk_id,msg_id`, {
         method: 'POST',
         headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': 'application/json', Prefer: `resolution=${resolucao}` },
         body: JSON.stringify(linhas),
@@ -971,7 +1014,7 @@ async function baixarParaArquivo(link) {
   try { u = new URL(link, KOMMO); } catch { return { motivo: 'link inválido' }; }
   for (let salto = 0; salto < 3; salto++) {
     if (u.protocol !== 'https:' || !AUDIO_HOSTS.includes(u.hostname)) return { motivo: 'domínio fora da lista' };
-    const r = await fetch(u.toString(), { redirect: 'manual', signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
+    const r = await vfetch(u.toString(), { redirect: 'manual', signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
     if (r.status >= 300 && r.status < 400) { const loc = r.headers.get('location'); try { await r.body?.cancel(); } catch { /* */ } if (!loc) return { motivo: 'redirecionamento sem destino' }; u = new URL(loc, u); continue; }
     if (!r.ok) { try { await r.body?.cancel(); } catch { /* */ } return { motivo: `download ${r.status}` }; }
     if (Number(r.headers.get('content-length') || 0) > ARQUIVO_MAX_BYTES_ARQUIVO) { try { await r.body?.cancel(); } catch { /* */ } return { motivo: 'acima de 5 MB' }; }
@@ -995,7 +1038,7 @@ async function transcreverArquivo(bytes, tipo) {
   const corpo = new FormData();
   corpo.append('file', new Blob([bytes], { type: tipo }), `audio.${ext}`);
   corpo.append('model', OPENAI_MODELO);
-  const r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${chave}` }, body: corpo, signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
+  const r = await vfetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${chave}` }, body: corpo, signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
   if (!r.ok) { try { await r.body?.cancel(); } catch { /* */ } return { status: r.status }; }
   const j = await r.json().catch(() => null);
   const t = String(j?.text || '').trim();
@@ -1039,7 +1082,7 @@ async function arquivarFila(orcamentoMs) {
           continue;
         }
         const caminho = caminhoArquivo(talk, it.msg_id, it.criado);
-        const up = await fetch(`${URL_DB}/storage/v1/object/${ARQUIVO_BUCKET}/${caminho}`, {
+        const up = await vfetch(`${URL_DB}/storage/v1/object/${ARQUIVO_BUCKET}/${caminho}`, {
           method: 'POST',
           headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, 'Content-Type': dl.tipo, 'x-upsert': 'true' },
           body: dl.bytes,
@@ -1057,7 +1100,7 @@ async function arquivarFila(orcamentoMs) {
       for (const x of sem) {
         if (Date.now() - inicio > orcamentoMs) break;
         try {
-          const g = await fetch(`${URL_DB}/storage/v1/object/${ARQUIVO_BUCKET}/${x.caminho}`, { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
+          const g = await vfetch(`${URL_DB}/storage/v1/object/${ARQUIVO_BUCKET}/${x.caminho}`, { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
           if (!g.ok) { await rpc('tarefas_srv_audios_texto', { p_msg_id: x.msg_id, p_texto: '' }); continue; }
           const bytes = new Uint8Array(await g.arrayBuffer());
           const t = await transcreverArquivo(bytes, g.headers.get('content-type') || 'audio/ogg');
@@ -1076,7 +1119,7 @@ async function apagarCaminhos(lista) {
   const saiu = [];
   let falhou = 0;
   for (const x of lista) {
-    const r = await fetch(`${URL_DB}/storage/v1/object/${ARQUIVO_BUCKET}/${x.caminho}`, { method: 'DELETE', headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
+    const r = await vfetch(`${URL_DB}/storage/v1/object/${ARQUIVO_BUCKET}/${x.caminho}`, { method: 'DELETE', headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
     if (r.ok) { saiu.push(x.msg_id); continue; }
     const corpo = await r.text().catch(() => '');
     if (r.status === 404 || APAGADO_RE.test(corpo)) saiu.push(x.msg_id); else falhou++;
@@ -1291,7 +1334,7 @@ async function qualificacao(eu: any, q: { talk: number; lead: number; nome: stri
   if (!conv.n) return { semTexto: true };
   const origem = l ? origemDeLead(l) : null;
   const faccia = await indicadorFaccia(q.nome).catch(() => null);
-  const client = new Anthropic({ apiKey: key });
+  const client = new Anthropic({ apiKey: key, fetch: vfetch });
   const msg: any = await (client.beta.messages as any).create({
     model: 'claude-opus-5-5',
     max_tokens: 1500,
@@ -1423,7 +1466,7 @@ async function perguntarIA(eu: any, pergunta: string, ctx: any, refazer = false)
     if (ctx.s) c += ` A pessoa tinha dito: ${s(ctx.s)}.`;
     if (ctx.i) c += ` Observação: ${s(ctx.i)}.`;
   }
-  const client = new Anthropic({ apiKey: key });
+  const client = new Anthropic({ apiKey: key, fetch: vfetch });
   const msg: any = await (client.beta.messages as any).create({
     model: 'claude-opus-5-5',
     max_tokens: 4000,
@@ -1516,7 +1559,7 @@ async function personalizarObjecao(eu: any, ob: any, ctx: any, evitar: any[]): P
     evit.length ? `Ângulos já usados em outras pacientes (evite): ${evit.join('; ')}.` : '',
     'Escreva as 3 abordagens só para esta paciente, no formato JSON do sistema, com "conduta" curta e "recomendada".',
   ].filter(Boolean).join('\n');
-  const client = new Anthropic({ apiKey: key });
+  const client = new Anthropic({ apiKey: key, fetch: vfetch });
   const msg: any = await (client.beta.messages as any).create({
     model: 'claude-opus-5-5',
     max_tokens: 3000,
@@ -1587,6 +1630,7 @@ async function lembrete(segredo: string, quando: string) {
     try { await webpush.sendNotification(s.sub, JSON.stringify({ titulo: 'Plano do dia', corpo, url: './', tag: 'kf-lembrete' }), { TTL: 3600 }); enviados++; }
     catch (e) { const st = (e as any)?.statusCode; if (st === 404 || st === 410) { await rpc('tarefas_srv_push_apagar', { p_segredo: segredo, p_endpoint: s.sub?.endpoint }).catch(() => null); removidos++; } else console.error('kf-tarefas push', st, String((e as Error)?.message || e).slice(0, 200)); }
   }
+  batimento('rotina-lembrete-' + quando);  // a rotina rodou (mesmo sem ninguém para avisar)
   return { enviados, removidos };
 }
 
@@ -1890,7 +1934,7 @@ const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const segundosDe = (iso: string) => Date.parse(iso) / 1000;
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-Deno.serve(async (req: Request) => {
+async function atender(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ erro: 'use POST' }, 405);
   try {
@@ -1898,15 +1942,19 @@ Deno.serve(async (req: Request) => {
     if (q.acao === 'lembrete') return json(await lembrete(req.headers.get('x-kf-cron') || '', String(q.quando || '')));
     if (q.acao === 'aquecer' && req.headers.get('x-kf-cron')) {  // rotina de 5 minutos (pg_cron), mesmo segredo dos lembretes
       if (await rpc('tarefas_srv_cron_valido', { p_segredo: req.headers.get('x-kf-cron') || '' }) !== true) return json({ erro: 'acesso negado' }, 403);
-      return json(await aquecerConversas());
+      const d = await aquecerConversas();
+      batimento('rotina-aquecer');
+      return json(d);
     }
     if (q.acao === 'cruzar_copias' && req.headers.get('x-kf-cron')) {  // rotina diária (pg_cron), com o mesmo segredo dos lembretes
       if (await rpc('tarefas_srv_cron_valido', { p_segredo: req.headers.get('x-kf-cron') || '' }) !== true) return json({ erro: 'acesso negado' }, 403);
-      return json(await cruzarCopias(30));
+      const d = await cruzarCopias(30);
+      batimento('rotina-cruzar');
+      return json(d);
     }
     if ((q.acao === 'descartar_audios' || q.acao === 'apagar_conversa' || q.acao === 'carga_audios') && req.headers.get('x-kf-cron')) {  // só pelo segredo das rotinas (28/12)
       if (await rpc('tarefas_srv_cron_valido', { p_segredo: req.headers.get('x-kf-cron') || '' }) !== true) return json({ erro: 'acesso negado' }, 403);
-      if (q.acao === 'descartar_audios') return json(await descartarAudios(365));
+      if (q.acao === 'descartar_audios') { const d = await descartarAudios(365); batimento('rotina-descartar'); return json(d); }
       if (q.acao === 'carga_audios') return json(await cargaAudios(q));
       const talk = Number(q.talk);
       if (!(talk > 0)) return json({ erro: 'informe a conversa (talk)' }, 400);
@@ -1985,6 +2033,9 @@ Deno.serve(async (req: Request) => {
         const comTipo = (arr: any[]) => (arr || []).filter(meu).map((x: any) => ({ ...x, tp: marcarTipo({ lead: { nome: x.nome }, origem: x.origem }, base) }));
         out.sinais = { semRetorno: comTipo(aplicaDono(v.semRetorno)), aguardando: comTipo(aplicaDono(v.aguardando)), semPasso: comTipo(aplicaDono(v.semPasso)), feitos: v.idade ? 0 : Number(v.feitos) || 0, em: v.em };
       } else console.error('kf-tarefas sinais', String((si.reason as Error)?.message || si.reason));
+      // aviso de falha (29/12): linha curta para a equipe quando um serviço está fora; sem números nem nomes técnicos
+      const fora: string[] = (await rpc('tarefas_srv_saude_ativa', {}).catch(() => [])) || [];
+      out.linhaEquipe = linhaEquipe(fora);
       return json(out);
     }
 
@@ -2050,4 +2101,10 @@ Deno.serve(async (req: Request) => {
     console.error('kf-tarefas', String((e as Error)?.message || e));
     return json({ erro: 'Erro no servidor. Tente de novo.' }, 500);
   }
+}
+
+Deno.serve(async (req: Request) => {
+  const r = await atender(req);
+  await gravarSaude();  // grava o que aconteceu com os serviços neste pedido e avisa o Carlos, se for o caso
+  return r;
 });

@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 174;
+const VERSAO = 173;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2064,11 +2064,17 @@ function pacbVerificar() {
 }
 setInterval(pacbVerificar, 15 * 1000);
 
+// Aviso de falha para a equipe (29/12): uma linha gentil quando o Kommo, o Faccia, a IA ou a transcrição está fora.
+// O texto vem do servidor (fontes.linhaEquipe). O aviso técnico vai só para o Carlos, no celular dele.
+function avisoEquipeHTML() {
+  return F?.linhaEquipe ? `<p class="saude-av" role="status">${esc(F.linhaEquipe)}</p>` : '';
+}
+
 function render() {
   if (adiaRedesenho()) return;
   const p = pessoa(aba);
   if (!p) return;
-  $('app').innerHTML = ehDono(p) ? telaCarlos(p) : telaEquipe(p);
+  $('app').innerHTML = avisoEquipeHTML() + (ehDono(p) ? telaCarlos(p) : telaEquipe(p));
   $('dia').innerHTML = `${esc(dataLonga(D.data))}${souDono() ? ` <span class="vapp" title="Versão do aplicativo"><i>· </i>v${VERSAO}</span>` : ''}`;
   tituloBase = document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {

@@ -446,6 +446,7 @@ h1::after{content:'';display:block;width:36px;height:4px;border-radius:2px;backg
 .radar .copy{text-align:left}
 .radar .link{align-self:flex-start}
 
+.saude-av{margin:10px 0 14px;padding:10px 14px;border-radius:14px;background:var(--ambbg);color:var(--ink);font-size:13.5px;line-height:1.45;text-wrap:pretty}
 .aviso-fechada{display:block;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--ambbg);color:var(--ink);font-size:13.5px;line-height:1.45}
 .aviso-fechada b{color:var(--amb)}
 .aviso-fechada i{font-style:normal;font-weight:600}
@@ -1326,7 +1327,7 @@ html[data-estilo=relevo]{
   --lilbg:color-mix(in srgb,var(--lil) 8%,var(--bg));
 }
 html[data-estilo=relevo] :is(.hero,.hero.feito,.hero.urg,.sos-box,.sos-box.ok,.radar,.emalerta,.adiar,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.tile,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.chip,.chip.zero,.pac-t,.pac-n,.nomes span,.nomes button,.ganchos button,.mini,.ghost,.filtro,.ia-ex button,.ia-pr-l button){border-color:transparent}
-html[data-estilo=relevo] :is(.hero,.hero.feito,.tile,.tile.zero,.chip,.chip.zero,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.adiar){box-shadow:var(--r-lift)}
+html[data-estilo=relevo] :is(.hero,.hero.feito,.tile,.tile.zero,.chip,.chip.zero,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.adiar,.saude-av){box-shadow:var(--r-lift)}
 html[data-estilo=relevo] .hero.urg{box-shadow:inset 4px 0 0 var(--coral-d),var(--r-lift)}
 html[data-estilo=relevo] .trilho .agora{background:var(--coral-d)}
 html[data-estilo=relevo] .sos-box{box-shadow:inset 4px 0 0 var(--red),var(--r-lift)}
