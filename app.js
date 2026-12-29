@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 173;
+const VERSAO = 175;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -305,6 +305,21 @@ function agendaDia(dia) {
   const it = F.agenda.itens.filter(a => a.dia === dia);
   if (!it.length) return `<p class="ag-dia">Faccia, ${esc(diaSemana(dia))} ${esc(dataCurta(dia))}: nada marcado ainda.</p>`;
   return `<div class="ag-dia"><p>Faccia, ${esc(diaSemana(dia))} ${esc(dataCurta(dia))}: ${it.length} marcado${it.length > 1 ? 's' : ''} (só leitura)</p><ul>${it.map(a => `<li><time>${esc(a.h)}${a.fim ? '–' + esc(a.fim) : ''}</time> ${esc(a.p === 'Reserva' ? 'Reserva' : a.tipo)}</li>`).join('')}</ul></div>`;
+}
+// Horários possíveis (29/12): a API do Faccia não mostra expediente nem bloqueio, então é "possível", nunca "livre".
+// Só aparece quando faz sentido oferecer: a pessoa está na espera com a janela de 24 h aberta, sem consulta futura no Faccia.
+// Sem expediente no servidor, nada aparece. KF_TESTE.horarios só para conferir as telas.
+function horariosBloco(n, esp) {
+  const h = (window.KF_TESTE && window.KF_TESTE.horarios) || F?.horarios;
+  if (!h || h.estado === 'sem-config') return '';
+  if (gch?.r?.pode_horario !== true) return '';  // só depois da resposta da IA, com assunto consulta e quer agendar sim
+  if (esp?.situacao?.janela?.aberta !== true) return '';  // sem janela aberta ou fora da espera: não oferece
+  const hoje = F?.agenda?.hoje;
+  if (F?.agenda && (F.agenda.itens || []).some(a => a.p && mesmoNome(a.p, n) && a.dia >= hoje && a.st !== 'faltou')) return '';  // já tem consulta futura
+  const corpo = h.estado === 'incompleta' ? '<p class="hor-x">Não consegui ler a agenda do Faccia inteira agora. Confira no Faccia antes de oferecer.</p>'
+    : h.estado === 'nenhum' ? '<p class="hor-x">Nenhum horário possível nos próximos dias. Confira no Faccia.</p>'
+    : `<ul class="hor-l">${(h.itens || []).slice(0, 3).map(x => `<li>${esc(diaSemana(x.dia))} ${esc(dataCurta(x.dia))} às ${esc(x.h)}</li>`).join('')}</ul><p class="hor-x">Confirme no Faccia antes de oferecer.</p>`;
+  return `<div class="hor" role="region" aria-label="Horários possíveis"><h3>Horários possíveis</h3>${corpo}</div>`;
 }
 // no histórico: o que o Faccia mostra dela (próximos 7 dias) e os dados da casa vindos do plano
 const tokens = n => normTxt(String(n || '').replace(/\s*\(.*?\)\s*/g, ' ')).split(/\s+/).filter(x => x.length > 1 && !['da', 'de', 'do', 'das', 'dos'].includes(x));
@@ -770,6 +785,7 @@ function desenharGanchos() {
   } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `Não consegui ler no Kommo o que ${nome} escreveu. Cole a mensagem aqui para a IA ler antes de responder.`}</p><div class="gch-txt"><textarea id="gchtxt" rows="3" maxlength="600" aria-label="Mensagem da pessoa" placeholder="Cole a mensagem da pessoa">${esc(gch.texto || '')}</textarea></div><div class="acoes gch-main"><button class="copy" data-a="gch-criar">Criar respostas</button></div><p class="ia-av">Pedido de curso ou mentoria? É um projeto previsto, a princípio, para 2027. Ofereça a lista de espera, sem prometer data, conteúdo nem preço.</p><div class="gch-sec">${falado}</div>`;
   // 26/12 (diagramação): a nota da IA vai ao pé da resposta, em tom de rodapé, depois de "Falado"
   if (ab.length && !fechada && !gch.carregando) h += `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA responde ao que a pessoa escreveu.' : ''}</p>`;
+  h += horariosBloco(gch.n, gch.esp);  // 29/12: depois da resposta da IA, nunca antes
   h += htmlQualificacao();
   el.innerHTML = h;
   // 25/12: com resposta pronta, o "Abrir no Kommo" da ficha some: a resposta já traz o botão de copiar e abrir

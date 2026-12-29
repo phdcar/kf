@@ -298,12 +298,13 @@ async function agenda() {
   const agora = Date.now(), hoje = ymd(agora), fim = addDia(hoje, 8);
   const out: any[] = [];
   let cur: string | null = null;
+  let completa = false;  // 29/12: leitura completa (sem corte por página cheia sem cursor nem por limite de páginas)
   for (let i = 0; i < 6; i++) {
     const j: any = await faccia(`/v1/appointments?from=${encodeURIComponent(hoje + 'T03:00:00Z')}&to=${encodeURIComponent(fim + 'T03:00:00Z')}&limit=500${cur ? `&cursor=${encodeURIComponent(cur)}` : ''}`);
     const a = Array.isArray(j) ? j : (j.data || j.items || j.appointments || []);
     out.push(...a);
     cur = Array.isArray(j) ? null : (j.next_cursor || null);
-    if (!cur) break;
+    if (!cur) { completa = leituraCompleta(a, null); break; }
   }
   const itens = out.map(a => {
     const t = a.appointment_type || {};
@@ -330,7 +331,7 @@ async function agenda() {
     if (Object.keys(vistos).length > 2000) { const ids = new Set(itens.map(x => x.id)); for (const k of Object.keys(vistos)) if (!ids.has(k)) delete vistos[k]; }
     await rpc('tarefas_srv_cache', { p_k: 'faccia-tipos-vistos', p_dados: { m: vistos } }).catch(() => null);
   }
-  return { hoje, itens: itens.map(({ t, id, pid, ...x }) => ({ ...x, ini: t })), em: agora };
+  return { hoje, itens: itens.map(({ t, id, pid, ...x }) => ({ ...x, ini: t })), em: agora, completa };
 }
 
 // ---------- Kommo (só GET) ----------
@@ -1297,6 +1298,57 @@ function sanearQualificacao(x) {
   return r;
 }
 // END qualificacao
+// BEGIN horarios-possiveis (29/12)
+// Horários que PODEM estar livres na agenda da Dra. Kamila (só leitura; nada grava na agenda).
+// A API do Faccia não mostra expediente, bloqueio, férias nem sala: vaga aqui é "possível", nunca "livre".
+// Único lugar a mudar quando o Carlos informar os dados. Com null, nada é sugerido.
+const HORARIOS_DRA: { dias: number[]; inicio: string; fim: string; duracaoMin: number; intervaloMin: number; antecedenciaMin: number; feriados: string[]; bloqueios: { de: string; ate: string; dias?: number[] }[] } | null = null;
+// feriados: 'AAAA-MM-DD' (móveis, ex.: Carnaval, Sexta-feira Santa) ou 'MM-DD' (fixos, ex.: '01-01'). Quem preenche é o Carlos.
+// 0 = domingo ... 6 = sábado. Horários no fuso da clínica (HH:MM). Bloqueios fixos (almoço, reunião) entram aqui.
+// Leitura do Faccia incompleta (página de 100 sem cursor, ou corte por limite) = falha: nenhum horário é mostrado.
+function leituraCompleta(a: any[], cursor: string | null) {
+  if (!Array.isArray(a)) return false;
+  if (a.length >= 100 && !cursor) return false;  // a API devolveu 100 itens sem cursor: pode ter cortado
+  return true;
+}
+const minDe = (h: string) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
+const hDe = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const diaDaSemana = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay();
+// ocupados: agendamentos do Faccia (sem cancelados e faltas). Sem fim conhecido, ocupa a duração da consulta.
+// antes: "AAAA-MM-DD HH:MM" mais cedo que pode ser oferecido (prazo para a equipe confirmar).
+function horariosPossiveis(ocupados: { dia: string; h: string; fim: string }[], de: string, ate: string, antes: string, cfg: typeof HORARIOS_DRA, max = 6, umPorDia = true) {
+  if (!cfg) return [];
+  const dur = cfg.duracaoMin, passo = dur + cfg.intervaloMin;
+  const out: { dia: string; h: string }[] = [];
+  for (let d = de; d <= ate && out.length < max; d = addDia(d, 1)) {
+    if (!cfg.dias.includes(diaDaSemana(d))) continue;
+    if (cfg.feriados.includes(d) || cfg.feriados.includes(d.slice(5))) continue;
+    const oc = ocupados.filter(o => o.dia === d).map(o => { const ini = minDe(o.h); return { ini, fim: o.fim ? minDe(o.fim) : ini + dur }; });
+    const bl = cfg.bloqueios.filter(b => !b.dias || b.dias.includes(diaDaSemana(d))).map(b => ({ ini: minDe(b.de), fim: minDe(b.ate) }));
+    for (let s = minDe(cfg.inicio); s + dur <= minDe(cfg.fim) && out.length < max; s += passo) {
+      const e = s + dur;
+      if (`${d} ${hDe(s)}` < antes) continue;
+      if ([...oc, ...bl].some(x => s < x.fim && x.ini < e)) continue;
+      out.push({ dia: d, h: hDe(s) });
+      if (umPorDia) break;  // uma opção por dia: as sugestões se espalham pela semana
+    }
+  }
+  return out;
+}
+// Sinal da IA para oferecer horário (29/12): só "consulta" + "sim". Sem o campo (resposta antiga) ou com outro valor, é não.
+function podeOferecerHorario(r: any) {
+  return !!r && r.assunto === 'consulta' && r.quer_agendar === 'sim';
+}
+// END horarios-possiveis
+// Estado dos horários para a ficha (29/12): "sem-config" (nada aparece), "incompleta" (falha de leitura), "nenhum" ou "possiveis" (até 3).
+function horariosFicha(ag: any) {
+  if (!HORARIOS_DRA) return { estado: 'sem-config' };
+  if (!ag || ag.completa !== true || !Array.isArray(ag.itens)) return { estado: 'incompleta' };
+  const agora = Date.now(), hoje = ymd(agora);
+  const antesMs = agora + HORARIOS_DRA.antecedenciaMin * 60e3;  // antecedência mínima: nada para daqui a minutos
+  const lista = horariosPossiveis(ag.itens, hoje, addDia(hoje, 6), ymd(antesMs) + ' ' + hm(antesMs), HORARIOS_DRA, 3);
+  return lista.length ? { estado: 'possiveis', itens: lista } : { estado: 'nenhum' };
+}
 // Cor da bolinha no Faccia (comercial e recepção), só do agendamento com este nome completo, único na agenda.
 const COR_FACCIA = { grn: 'verde', amb: 'amarelo', red: 'vermelho' };
 async function indicadorFaccia(nome: string) {
@@ -1436,8 +1488,8 @@ REFERÊNCIAS PARA AS ABORDAGENS (use só as que servem ao caso e diga qual usou)
 TOM: assertivo, educado, elegante, polido e firme. Firme quer dizer manter a regra com gentileza, sem pedir desculpas por ela e sem pressionar.
 Se faltar informação, diga o que perguntar à paciente. Não invente dados da paciente.
 Responda SÓ com um JSON válido, sem texto fora dele, neste formato:
-{"conduta":"o que fazer agora, 1 ou 2 frases","abordagens":[{"nome":"nome curto, 1 a 3 palavras","base":"referência usada","mensagem":"mensagem pronta para copiar e mandar no WhatsApp"}],"recomendada":0,"porque":"por que a recomendada tende a funcionar melhor aqui, 1 ou 2 frases simples","nao_diga":["frase a evitar"],"proximo_passo":"o que registrar ou com quem falar depois, 1 frase"}
-Escolha 3 ângulos de conversa realmente diferentes entre si, pensados para esta paciente agora, e dê a cada um um nome curto que diga o ângulo. Não existe trio fixo: às vezes é retomar um detalhe da pessoa, outras vezes tranquilizar uma dúvida, um próximo passo pequeno ou um passo para marcar. Varie abertura, tamanho e pergunta final entre as três. Se o pedido trouxer "Evite", não use esses ângulos nem aberturas parecidas, mesmo com outras palavras. Os exemplos dos GANCHOS são de tom: nunca copie as frases. "recomendada" é o índice (0, 1 ou 2). Se não for caso de mandar mensagem, devolva "abordagens": [].
+{"conduta":"o que fazer agora, 1 ou 2 frases","abordagens":[{"nome":"nome curto, 1 a 3 palavras","base":"referência usada","mensagem":"mensagem pronta para copiar e mandar no WhatsApp"}],"recomendada":0,"porque":"por que a recomendada tende a funcionar melhor aqui, 1 ou 2 frases simples","nao_diga":["frase a evitar"],"proximo_passo":"o que registrar ou com quem falar depois, 1 frase","assunto":"consulta, curso ou outro","quer_agendar":"sim ou nao"}
+CAMPOS DE TRIAGEM (29/12): "assunto" é "consulta" se a pessoa fala de tratamento, procedimento, avaliação ou consulta; "curso" se fala de curso ou mentoria; senão "outro". "quer_agendar" é "sim" só quando a pessoa pediu horário, perguntou por vaga ou disse que quer marcar; na dúvida, "nao". Escolha 3 ângulos de conversa realmente diferentes entre si, pensados para esta paciente agora, e dê a cada um um nome curto que diga o ângulo. Não existe trio fixo: às vezes é retomar um detalhe da pessoa, outras vezes tranquilizar uma dúvida, um próximo passo pequeno ou um passo para marcar. Varie abertura, tamanho e pergunta final entre as três. Se o pedido trouxer "Evite", não use esses ângulos nem aberturas parecidas, mesmo com outras palavras. Os exemplos dos GANCHOS são de tom: nunca copie as frases. "recomendada" é o índice (0, 1 ou 2). Se não for caso de mandar mensagem, devolva "abordagens": [].
 REPERTÓRIO DE ÂNGULOS (escolha o que serve ao caso; pode inventar outro dentro das regras): curiosidade pela queixa ou pelo motivo que a trouxe; retomar um detalhe que a pessoa contou; próximo passo pequeno e concreto; tranquilizar uma dúvida sem prometer resultado; reconhecer um prazo ou evento que a pessoa citou; perguntar o que mudou desde a última conversa; perguntar o que seria um bom resultado para a pessoa; explicar em uma frase o que a consulta entrega; um passo para marcar, quando couber, com as palavras da pessoa.
 DIREÇÃO PARA AGENDAR: o objetivo da conversa é a consulta, mas como direção, não como frase obrigatória. Quando a pessoa demonstra interesse, uma das sugestões facilita o próximo passo, com dia e horário só se estiverem confirmados no pedido; sem horário confirmado, diga que a equipe confirma a disponibilidade. Não repita o mesmo convite em todas as respostas nem a mesma descrição da consulta. Quando a consulta já estiver marcada, o passo é confirmar a presença. Não copie frases de exemplo. Se a pessoa fez uma pergunta, a primeira sugestão responde a pergunta. Evite perguntas sobre aparência que toquem na insegurança (ex.: "quando você se olha no espelho"); prefira o que a pessoa quer alcançar.
 CRIATIVIDADE: fale como gente da clínica, com leveza e, quando couber, um toque gentil de humor. Nada de frase de efeito, promessa, elogio vazio, concordância automática ou invenção. Valor e convite só entram quando o ângulo pedir, sempre dentro das regras acima. Se não há informação sobre a pessoa, não finja que sabe: a pergunta é o gancho.`;
@@ -1481,6 +1533,9 @@ async function perguntarIA(eu: any, pergunta: string, ctx: any, refazer = false)
   const a = txt.indexOf('{'), z = txt.lastIndexOf('}');
   let r: any;
   try { r = JSON.parse(txt.slice(a, z + 1)); } catch { return { texto: txt }; }
+  // 29/12: o sinal de horário sai daqui como verdadeiro/falso; os campos de triagem não vão à equipe
+  r.pode_horario = podeOferecerHorario(r);
+  delete r.assunto; delete r.quer_agendar;
   // uma pergunta por mensagem: descarta a abordagem que traz mais de uma (regra fixa, não pedido ao modelo)
   if (Array.isArray(r?.abordagens)) {
     const antes = r.abordagens.length;
@@ -2022,6 +2077,7 @@ async function atender(req: Request): Promise<Response> {
       const comDono = (x: any, k: string | null, lidoEm: number) => comResponsavel(x, k ? donos[k] : null, k ? mudou.get(k) : null, lidoEm);
       const chaveSin = (x: any) => x.id ? 'L' + x.id : 'N' + chaveNome(x.nome);
       if (ag.status === 'fulfilled') out.agenda = ag.value; else out.agendaErro = 'Não consegui ler a agenda do Faccia agora.';
+      out.horarios = horariosFicha(ag.status === 'fulfilled' ? ag.value : null);
       if (pe.status === 'fulfilled') {
         const v = pe.value as any;
         out.pendencias = { ...v, itens: v.itens.map((t: any) => comDono(t, t.lead ? 'L' + t.lead.id : null, v.em)).filter((t: any) => e_meu(t, eu)).map((t: any) => ({ ...t, tp: marcarTipo(t, base) })) };
