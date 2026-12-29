@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 173;
+const VERSAO = 174;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1300,16 +1300,41 @@ const fmtRestam = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? 
 const grupoJanela = x => x.situacao?.janela ? (x.situacao.janela.aberta ? 0 : 2) : 1;
 const ordemEspera = (a, b) => grupoJanela(a) - grupoJanela(b)
   || (grupoJanela(a) === 0 ? (a.situacao.janela.restaMin - b.situacao.janela.restaMin) : (grupoJanela(a) === 2 ? (a.situacao.horas - b.situacao.horas) : ((b.minutos ?? b.horas * 60) - (a.minutos ?? a.horas * 60))));
-// BEGIN passagem-fila (Carlos, 29/12): a Renata cuida da fila das 9h às 17h30 (Bahia); a Isis, do fim da tarde em diante.
-// Só muda o aviso e a ordem da espera: o responsável no Kommo não muda. Relógio do teste: KF_TESTE.agora (função que devolve ms).
-const FILA_RENATA = [9 * 60, 17 * 60 + 30];
+// BEGIN passagem-fila (Carlos, 29/12): a Renata cuida da fila de leads das 9h às 17h30 (Bahia); a Isis, do fim da tarde em diante.
+// Só muda o aviso e a ordem da espera de quem está na fila de leads (Renata e Isis). Deise e Carlos veem a lista como antes.
+// O responsável no Kommo não muda. Horário em um lugar só: troque aqui quando o Carlos confirmar.
+const FILA_RENATA = [9 * 60, 17 * 60 + 30];  // das 9h às 17h30; início da manhã a confirmar com o Carlos (o robô diz 8h30)
+const FILA_FIM_DE_SEMANA = 'renata';         // 'renata' = mesma regra; 'isis' = a Isis fica com a fila no sábado e no domingo (a confirmar)
+const FILA_FERIADOS = [];                    // dias 'AAAA-MM-DD' com a fila da Isis o dia todo (a confirmar)
+const FILA_QUEM_VE = ['renata', 'isis'];     // só a fila de leads; a Deise e o Carlos seguem a lista de antes
 const agoraFila = () => (window.KF_TESTE && window.KF_TESTE.agora ? window.KF_TESTE.agora() : Date.now());
 const minutoBahia = ms => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)); const v = t => Number(p.find(x => x.type === t).value); return (v('hour') % 24) * 60 + v('minute'); };
-// quem está com a fila neste instante (todo dia; fim de semana segue a mesma regra até o Carlos decidir)
-const filaDe = ms => { const m = minutoBahia(ms); return m >= FILA_RENATA[0] && m < FILA_RENATA[1] ? 'renata' : 'isis'; };
-// escrita fora do horário da Renata: antes das 9h ou a partir das 17h30
+const diaBahia = ms => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+const semanaBahia = ms => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(new Date(ms));
+// quem está com a fila neste instante
+const filaDe = ms => {
+  const fds = ['Sat', 'Sun'].includes(semanaBahia(ms));
+  if (FILA_FERIADOS.includes(diaBahia(ms)) || (fds && FILA_FIM_DE_SEMANA !== 'renata')) return 'isis';
+  const m = minutoBahia(ms);
+  return m >= FILA_RENATA[0] && m < FILA_RENATA[1] ? 'renata' : 'isis';
+};
+// escrita fora do horário da Renata: antes das 9h, a partir das 17h30, fim de semana e feriado (conforme a configuração acima)
 const foraDoExpediente = ms => filaDe(ms) !== 'renata';
 const foraDaEspera = x => { const t = Date.parse(x?.desde); return !Number.isNaN(t) && foraDoExpediente(t); };
+const hm = m => (m % 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m / 60}h`);
+const textoFila = ms => (filaDe(ms) === 'renata' ? `Agora com a Renata; às ${hm(FILA_RENATA[1])} passa para a Isis.` : `Agora com a Isis; a Renata retoma às ${hm(FILA_RENATA[0])}.`);
+// ordem da espera. Base: janelas abertas, depois sem informação, depois fechadas (o que já era). Para quem está na fila de leads
+// de manhã (Renata): dentro de cada grupo de janela aberta, primeiro quem tem menos de 2 h de janela, depois quem escreveu fora do horário.
+const ordenaFila = (l, viewerId, ms, base) => {
+  const manha = FILA_QUEM_VE.includes(viewerId) && filaDe(ms) === 'renata';
+  const chave = x => {
+    const j = x.situacao?.janela, g = j ? (j.aberta ? 0 : 2) : 1;
+    if (!manha || g !== 0) return [g, 9];
+    if (j.restaMin < 120) return [0, 0];
+    return [0, foraDaEspera(x) ? 1 : 2];
+  };
+  return [...l].sort((a, b) => { const ka = chave(a), kb = chave(b); return (ka[0] - kb[0]) || (ka[1] - kb[1]) || base(a, b); });
+};
 // END passagem-fila
 const esperandoDe = p => [...sinaisDe(p, 'aguardando'), ...sinaisDe(p, 'semRetorno')].sort(ordemEspera);
 // tarefas do Kommo que vencem hoje (da própria pessoa): também impedem o "tudo resolvido"
@@ -1321,14 +1346,14 @@ const idadeEsp = x => x.minutos != null && x.minutos < 60 ? `${Math.max(1, x.min
 // o nome abre a ficha com três respostas prontas e, de lá, o Kommo (Carlos, 11/12)
 const nomeEsp = x => `<button type="button" class="nk" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Responder ${esc(x.nome)}">${esc(x.nome)}</button>`;
 function blocoResponder(p, comDono) {
-  const it = ordEsp(esperandoDe(p));
+  const it = ordEsp(esperandoDe(p), p);
   if (!it.length) return '';
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
   let fechou = false;
-  const manha = filaDe(agoraFila()) === 'renata';
+  const manha = FILA_QUEM_VE.includes(p.id) && filaDe(agoraFila()) === 'renata', quem = FILA_QUEM_VE.includes(p.id) ? textoFila(agoraFila()) : '';
   const linhas = it.map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela, fo = manha && foraDaEspera(x); const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz pz-tocar" role="button" tabindex="0" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Abrir ${esc(x.nome)}"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}<span>${esc(x.nome)}</span></b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${fo ? ' · fora do horário' : ''}${j?.aberta ? ` · <b class="nw ${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div>${falaCartao(x)}</div></div></div>`; }).join('');
   const em = F?.sinais?.em && hora(F.sinais.em) ? `Kommo às ${hora(F.sinais.em)}.` : '';
-  return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} ${velhos === 1 ? 'espera' : 'esperam'} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p><p class="ctx fila-quem">${manha ? 'Agora com a Renata; às 17h30 passa para a Isis.' : 'Agora com a Isis; a Renata retoma às 9h.'}</p>${linhas}</section>`;
+  return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} ${velhos === 1 ? 'espera' : 'esperam'} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${quem ? `<p class="ctx fila-quem">${quem}</p>` : ''}${linhas}</section>`;
 }
 function blocoSinais(p) {
   if (!F?.sinais) return '';
@@ -1474,8 +1499,8 @@ const MAXQ = 4;
 const CHEV = '<svg class="chev" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const minLocal = iso => { const [h, m] = hora(iso).split(':').map(Number); return h * 60 + m; };
 const corIdade = m => m < AVISO_MIN ? 'l' : m < 120 ? 'a' : 'r';
-// de manhã (Renata), quem escreveu fora do horário dela vai para o topo; o resto segue a ordem da janela
-const ordEsp = l => { const manha = filaDe(agoraFila()) === 'renata'; return [...l].sort((a, b) => (manha ? (Number(foraDaEspera(b)) - Number(foraDaEspera(a))) : 0) || ordemEspera(a, b)); };  // janela aberta primeiro (menos tempo no topo), depois janela fechada
+// a espera de cada pessoa: quem está na fila de leads de manhã recebe a ordem da passagem; os outros, a de sempre
+const ordEsp = (l, p) => ordenaFila(l, p?.id, agoraFila(), ordemEspera);
 // linha de tarefa num quadro: nome, e à direita o prazo ou há quanto tempo
 function linhaT(t, k) {
   const feita = t.estado === 'feita', adiada = t.estado === 'adiada';
@@ -1630,7 +1655,7 @@ function quadrosEquipe(p) {
   const ob = ts.filter(t => t.obrig), kh = kommoHoje(p);
   const hoje = [...ob, ...doDia];
   const hojeAb = hoje.filter(aberta);
-  const esp = ordEsp(esperandoDe(p)), velhos = esp.filter(x => minDesde(x) >= 120).length;
+  const esp = ordEsp(esperandoDe(p), p), velhos = esp.filter(x => minDesde(x) >= 120).length;
   const al = alertasDe(p), sp = sinaisDe(p, 'semPasso'), alRed = al.some(a => (a.c || 'red') === 'red');
   const ag = F?.agenda ? F.agenda.itens.filter(a => a.dia === F.agenda.hoje) : [];
   const cf = CONFIRMA.includes(p.id) ? aConfirmar() : [];
@@ -1681,7 +1706,7 @@ const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, re
 
 function quadrosCarlos(p) {
   const eq = D.pessoas.filter(x => ehEquipe(x)), lido = kommoLido();
-  const av = D.avaliar || [], esp = ordEsp(esperandoDe(p)), al = alertasDe(p), sp = sinaisDe(p, 'semPasso');
+  const av = D.avaliar || [], esp = ordEsp(esperandoDe(p), p), al = alertasDe(p), sp = sinaisDe(p, 'semPasso');
   const alRed = al.some(a => (a.c || 'red') === 'red'), ts = lista(p);
   const ag = F?.agenda ? F.agenda.itens.filter(a => a.dia === F.agenda.hoje) : [];
   return [
