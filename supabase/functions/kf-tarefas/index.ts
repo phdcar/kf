@@ -255,12 +255,13 @@ async function agenda() {
   const agora = Date.now(), hoje = ymd(agora), fim = addDia(hoje, 8);
   const out: any[] = [];
   let cur: string | null = null;
+  let completa = false;  // 29/12: leitura completa (sem corte por página cheia sem cursor nem por limite de páginas)
   for (let i = 0; i < 6; i++) {
     const j: any = await faccia(`/v1/appointments?from=${encodeURIComponent(hoje + 'T03:00:00Z')}&to=${encodeURIComponent(fim + 'T03:00:00Z')}&limit=500${cur ? `&cursor=${encodeURIComponent(cur)}` : ''}`);
     const a = Array.isArray(j) ? j : (j.data || j.items || j.appointments || []);
     out.push(...a);
     cur = Array.isArray(j) ? null : (j.next_cursor || null);
-    if (!cur) break;
+    if (!cur) { completa = leituraCompleta(a, null); break; }
   }
   const itens = out.map(a => {
     const t = a.appointment_type || {};
@@ -287,7 +288,7 @@ async function agenda() {
     if (Object.keys(vistos).length > 2000) { const ids = new Set(itens.map(x => x.id)); for (const k of Object.keys(vistos)) if (!ids.has(k)) delete vistos[k]; }
     await rpc('tarefas_srv_cache', { p_k: 'faccia-tipos-vistos', p_dados: { m: vistos } }).catch(() => null);
   }
-  return { hoje, itens: itens.map(({ t, id, pid, ...x }) => ({ ...x, ini: t })), em: agora };
+  return { hoje, itens: itens.map(({ t, id, pid, ...x }) => ({ ...x, ini: t })), em: agora, completa };
 }
 
 // ---------- Kommo (só GET) ----------
@@ -1254,6 +1255,41 @@ function sanearQualificacao(x) {
   return r;
 }
 // END qualificacao
+// BEGIN horarios-possiveis (29/12)
+// Horários que PODEM estar livres na agenda da Dra. Kamila (só leitura; nada grava na agenda).
+// A API do Faccia não mostra expediente, bloqueio, férias nem sala: vaga aqui é "possível", nunca "livre".
+// Único lugar a mudar quando o Carlos informar os dados. Com null, nada é sugerido.
+const HORARIOS_DRA: { dias: number[]; inicio: string; fim: string; duracaoMin: number; intervaloMin: number; bloqueios: { de: string; ate: string; dias?: number[] }[] } | null = null;
+// 0 = domingo ... 6 = sábado. Horários no fuso da clínica (HH:MM). Bloqueios fixos (almoço, reunião) entram aqui.
+// Leitura do Faccia incompleta (página de 100 sem cursor, ou corte por limite) = falha: nenhum horário é mostrado.
+function leituraCompleta(a: any[], cursor: string | null) {
+  if (!Array.isArray(a)) return false;
+  if (a.length >= 100 && !cursor) return false;  // a API devolveu 100 itens sem cursor: pode ter cortado
+  return true;
+}
+const minDe = (h: string) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
+const hDe = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const diaDaSemana = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay();
+// ocupados: agendamentos do Faccia (sem cancelados e faltas). Sem fim conhecido, ocupa a duração da consulta.
+// antes: "AAAA-MM-DD HH:MM" mais cedo que pode ser oferecido (prazo para a equipe confirmar).
+function horariosPossiveis(ocupados: { dia: string; h: string; fim: string }[], de: string, ate: string, antes: string, cfg: typeof HORARIOS_DRA, max = 6) {
+  if (!cfg) return [];
+  const dur = cfg.duracaoMin, passo = dur + cfg.intervaloMin;
+  const out: { dia: string; h: string }[] = [];
+  for (let d = de; d <= ate && out.length < max; d = addDia(d, 1)) {
+    if (!cfg.dias.includes(diaDaSemana(d))) continue;
+    const oc = ocupados.filter(o => o.dia === d).map(o => { const ini = minDe(o.h); return { ini, fim: o.fim ? minDe(o.fim) : ini + dur }; });
+    const bl = cfg.bloqueios.filter(b => !b.dias || b.dias.includes(diaDaSemana(d))).map(b => ({ ini: minDe(b.de), fim: minDe(b.ate) }));
+    for (let s = minDe(cfg.inicio); s + dur <= minDe(cfg.fim) && out.length < max; s += passo) {
+      const e = s + dur;
+      if (`${d} ${hDe(s)}` < antes) continue;
+      if ([...oc, ...bl].some(x => s < x.fim && x.ini < e)) continue;
+      out.push({ dia: d, h: hDe(s) });
+    }
+  }
+  return out;
+}
+// END horarios-possiveis
 // Cor da bolinha no Faccia (comercial e recepção), só do agendamento com este nome completo, único na agenda.
 const COR_FACCIA = { grn: 'verde', amb: 'amarelo', red: 'vermelho' };
 async function indicadorFaccia(nome: string) {
