@@ -26,7 +26,7 @@ async function pagina(b, porta, op = {}) {
     if (!u.startsWith('https://mock.test')) return r.abort();
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
     const q = JSON.parse(r.request().postData() || '{}'); let o = {};
-    if (u.includes('tarefas_abrir')) o = plano(op.eu || 'renata'); else if (q.acao === 'fontes') o = { ...FONTES, ...(globalThis.KF_SINAIS ? { sinais: globalThis.KF_SINAIS } : {}), ...(op.linhaEquipe ? { linhaEquipe: op.linhaEquipe } : {}) };  // fila de espera e aviso de falha de teste (29/12)
+    if (u.includes('tarefas_abrir')) o = plano(op.eu || 'renata'); else if (q.acao === 'fontes') o = { ...(globalThis.KF_FONTES || FONTES), ...(globalThis.KF_SINAIS ? { sinais: globalThis.KF_SINAIS } : {}), ...(op.linhaEquipe ? { linhaEquipe: op.linhaEquipe } : {}) };  // fila de espera e aviso de falha de teste (29/12)
     else if (u.includes('historico')) o = [];
     else if (q.acao === 'copias_resumo' && globalThis.KF_COPIAS) o = globalThis.KF_COPIAS;  // painel das cópias (28/12): dados fictícios por caso
     else if (q.acao === 'ia' && globalThis.KF_IA) { await new Promise(s => setTimeout(s, globalThis.KF_IA_ESPERA || 0)); o = globalThis.KF_IA; }

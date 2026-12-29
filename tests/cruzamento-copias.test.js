@@ -147,6 +147,8 @@ test('perguntas simples: endereço, estacionamento, nota fiscal, como funciona; 
   assert.strictEqual(perguntaSimples('Qual o endereço da clínica?'), 'endereco');
   assert.strictEqual(perguntaSimples('Fica na Rua Waldemar Falcão, no Edifício Horto Office.'), 'endereco');
   assert.strictEqual(perguntaSimples('Tem estacionamento para a consulta?'), 'estacionamento');
+  assert.strictEqual(perguntaSimples('Temos uma vaga na quinta às 14h, serve para você?'), null);  // vaga de horário não é estacionamento
+  assert.strictEqual(perguntaSimples('Há vaga para carro no prédio.'), 'estacionamento');
   assert.strictEqual(perguntaSimples('Emite nota fiscal?'), 'nota_fiscal');
   assert.strictEqual(perguntaSimples('Como funciona a consulta com a Dra. Kamila?'), 'como_funciona');
   assert.strictEqual(perguntaSimples('Posso te mostrar um horário nesta semana?'), null);

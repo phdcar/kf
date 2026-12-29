@@ -1851,7 +1851,7 @@ function classeCopia(resultado) {
 function perguntaSimples(texto) {
   const t = normTxt(texto);
   if (/\b(endereco|onde fica|como chegar|localizacao|waldemar|horto office)\b/.test(t)) return 'endereco';
-  if (/\b(estacionamento|estacionar|vaga)\b/.test(t)) return 'estacionamento';
+  if (/\b(estacionamento|estacionar|vagas? (de|para|pro) (o )?(carro|estacionamento|veiculo))\b/.test(t)) return 'estacionamento';
   if (/\b(nota fiscal|nf)\b/.test(t)) return 'nota_fiscal';
   if (/\b(como funciona|como e a consulta|como e o atendimento)\b/.test(t)) return 'como_funciona';
   return null;
