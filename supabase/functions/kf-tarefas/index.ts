@@ -1912,13 +1912,6 @@ async function atender(req: Request): Promise<Response> {
       batimento('rotina-aquecer');
       return json(d);
     }
-    if (q.acao === 'vigiar' && req.headers.get('x-kf-cron')) {  // kf-vigia (pg_cron, a cada 15 min): rotina que não bateu no prazo
-      if (await rpc('tarefas_srv_cron_valido', { p_segredo: req.headers.get('x-kf-cron') || '' }) !== true) return json({ erro: 'acesso negado' }, 403);
-      const paradas: string[] = (await rpc('tarefas_srv_rotinas_paradas', {})) || [];
-      const acoes: Acao[] = paradas.length ? (await rpc('tarefas_srv_saude_marcar', { p_eventos: paradas.map(s => ({ s, ok: false, c: 'sem rodar', lim: 1 })) })) || [] : [];
-      if (acoes.length) await avisarCarlos(acoes);
-      return json({ paradas: paradas.length, avisos: acoes.length });
-    }
     if (q.acao === 'cruzar_copias' && req.headers.get('x-kf-cron')) {  // rotina diária (pg_cron), com o mesmo segredo dos lembretes
       if (await rpc('tarefas_srv_cron_valido', { p_segredo: req.headers.get('x-kf-cron') || '' }) !== true) return json({ erro: 'acesso negado' }, 403);
       const d = await cruzarCopias(30);

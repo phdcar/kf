@@ -74,3 +74,11 @@ test('linha da equipe: uma só, na ordem Kommo, Faccia, IA, transcrição; vazia
   const linha = linhaEquipe(['kommo', 'faccia', 'ia', 'transcricao']);
   assert.doesNotMatch(linha, /\d/);  // sem números
 });
+
+test('cota esgotada na OpenAI e na Anthropic diz o que fazer, sem dado de paciente', () => {
+  const o = textoAviso({ servico: 'transcricao', acao: 'falha', codigo: 'cota' });
+  assert.match(o.titulo, /sem saldo/);
+  assert.match(o.corpo, /Recarregue o crédito da OpenAI/);
+  const a = textoAviso({ servico: 'ia', acao: 'falha', codigo: 'cota' });
+  assert.match(a.corpo, /Recarregue o crédito da Anthropic/);
+});

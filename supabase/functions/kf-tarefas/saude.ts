@@ -91,6 +91,13 @@ export function textoAviso(a: Acao): { titulo: string; corpo: string } {
   if (a.servico.startsWith('rotina-')) {
     return { titulo: `Plano KF: ${nome} parou`, corpo: 'Não rodou no horário esperado. Confira o agendamento no pg_cron e o último retorno no pg_net.' };
   }
+  // cota esgotada: o que fazer, sem nenhum dado de paciente
+  if (a.codigo === 'cota' && a.servico === 'transcricao') {
+    return { titulo: 'Plano KF: transcrição (OpenAI) sem saldo', corpo: 'Recarregue o crédito da OpenAI (a chave kf-tarefas, segredo OPENAI_API_KEY). Enquanto isso, a ficha pede para escrever o áudio.' };
+  }
+  if (a.codigo === 'cota' && a.servico === 'ia') {
+    return { titulo: 'Plano KF: IA (Claude) sem saldo', corpo: 'Recarregue o crédito da Anthropic. Enquanto isso, a equipe segue pela abordagem de sempre.' };
+  }
   const cod = a.codigo ? ` (código ${a.codigo})` : '';
   return { titulo: `Plano KF: ${nome} parou`, corpo: `Sem resposta ou com erro${cod} em 3 tentativas seguidas. ${DICA[a.servico] || ''}`.trim() };
 }

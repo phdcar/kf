@@ -100,6 +100,6 @@ grant execute on function public.tarefas_srv_saude_ativa() to service_role;
 grant execute on function public.tarefas_srv_rotinas_paradas() to service_role;
 grant execute on function public.tarefas_srv_push_dono() to service_role;
 
--- 6) Vigia: a cada 15 min, pede à função que veja as rotinas paradas. Mesmo modelo das outras rotinas.
---    Se a própria função estiver fora do ar, este pedido também não chega: ver o aviso em pg_net (ver notas do PR).
-select cron.schedule('kf-vigia', '*/15 * * * *', $c$ select net.http_post(url := 'https://jmaghjeoucunvidtqeke.supabase.co/functions/v1/kf-tarefas', headers := jsonb_build_object('Content-Type', 'application/json', 'x-kf-cron', (select v from tarefas.config where k = 'cron')), body := '{"acao":"vigiar"}'::jsonb, timeout_milliseconds := 30000) $c$);
+-- 6) Vigia (função própria kf-vigia, separada da kf-tarefas): a cada 15 min confere os batimentos gravados no banco
+--    e avisa o Carlos sozinha. Timeout de 30 s (o padrão de 5 s não basta). Segredo do cron só no banco.
+select cron.schedule('kf-vigia', '*/15 * * * *', $c$ select net.http_post(url := 'https://jmaghjeoucunvidtqeke.supabase.co/functions/v1/kf-vigia', headers := jsonb_build_object('Content-Type', 'application/json', 'x-kf-cron', (select v from tarefas.config where k = 'cron')), body := '{}'::jsonb, timeout_milliseconds := 30000) $c$);
