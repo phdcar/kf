@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 172;
+const VERSAO = 173;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1300,6 +1300,17 @@ const fmtRestam = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? 
 const grupoJanela = x => x.situacao?.janela ? (x.situacao.janela.aberta ? 0 : 2) : 1;
 const ordemEspera = (a, b) => grupoJanela(a) - grupoJanela(b)
   || (grupoJanela(a) === 0 ? (a.situacao.janela.restaMin - b.situacao.janela.restaMin) : (grupoJanela(a) === 2 ? (a.situacao.horas - b.situacao.horas) : ((b.minutos ?? b.horas * 60) - (a.minutos ?? a.horas * 60))));
+// BEGIN passagem-fila (Carlos, 29/12): a Renata cuida da fila das 9h às 17h30 (Bahia); a Isis, do fim da tarde em diante.
+// Só muda o aviso e a ordem da espera: o responsável no Kommo não muda. Relógio do teste: KF_TESTE.agora (função que devolve ms).
+const FILA_RENATA = [9 * 60, 17 * 60 + 30];
+const agoraFila = () => (window.KF_TESTE && window.KF_TESTE.agora ? window.KF_TESTE.agora() : Date.now());
+const minutoBahia = ms => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)); const v = t => Number(p.find(x => x.type === t).value); return (v('hour') % 24) * 60 + v('minute'); };
+// quem está com a fila neste instante (todo dia; fim de semana segue a mesma regra até o Carlos decidir)
+const filaDe = ms => { const m = minutoBahia(ms); return m >= FILA_RENATA[0] && m < FILA_RENATA[1] ? 'renata' : 'isis'; };
+// escrita fora do horário da Renata: antes das 9h ou a partir das 17h30
+const foraDoExpediente = ms => filaDe(ms) !== 'renata';
+const foraDaEspera = x => { const t = Date.parse(x?.desde); return !Number.isNaN(t) && foraDoExpediente(t); };
+// END passagem-fila
 const esperandoDe = p => [...sinaisDe(p, 'aguardando'), ...sinaisDe(p, 'semRetorno')].sort(ordemEspera);
 // tarefas do Kommo que vencem hoje (da própria pessoa): também impedem o "tudo resolvido"
 const kommoHoje = p => ehDono(p) ? [] : pendDe(p).filter(t => t.atraso === 0);
@@ -1314,9 +1325,10 @@ function blocoResponder(p, comDono) {
   if (!it.length) return '';
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
   let fechou = false;
-  const linhas = it.map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz pz-tocar" role="button" tabindex="0" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Abrir ${esc(x.nome)}"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}<span>${esc(x.nome)}</span></b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="nw ${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div>${falaCartao(x)}</div></div></div>`; }).join('');
+  const manha = filaDe(agoraFila()) === 'renata';
+  const linhas = it.map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela, fo = manha && foraDaEspera(x); const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz pz-tocar" role="button" tabindex="0" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Abrir ${esc(x.nome)}"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}<span>${esc(x.nome)}</span></b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${fo ? ' · fora do horário' : ''}${j?.aberta ? ` · <b class="nw ${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div>${falaCartao(x)}</div></div></div>`; }).join('');
   const em = F?.sinais?.em && hora(F.sinais.em) ? `Kommo às ${hora(F.sinais.em)}.` : '';
-  return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}</section>`;
+  return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} ${velhos === 1 ? 'espera' : 'esperam'} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p><p class="ctx fila-quem">${manha ? 'Agora com a Renata; às 17h30 passa para a Isis.' : 'Agora com a Isis; a Renata retoma às 9h.'}</p>${linhas}</section>`;
 }
 function blocoSinais(p) {
   if (!F?.sinais) return '';
@@ -1462,7 +1474,8 @@ const MAXQ = 4;
 const CHEV = '<svg class="chev" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const minLocal = iso => { const [h, m] = hora(iso).split(':').map(Number); return h * 60 + m; };
 const corIdade = m => m < AVISO_MIN ? 'l' : m < 120 ? 'a' : 'r';
-const ordEsp = l => [...l].sort(ordemEspera);  // janela aberta primeiro (menos tempo no topo), depois janela fechada
+// de manhã (Renata), quem escreveu fora do horário dela vai para o topo; o resto segue a ordem da janela
+const ordEsp = l => { const manha = filaDe(agoraFila()) === 'renata'; return [...l].sort((a, b) => (manha ? (Number(foraDaEspera(b)) - Number(foraDaEspera(a))) : 0) || ordemEspera(a, b)); };  // janela aberta primeiro (menos tempo no topo), depois janela fechada
 // linha de tarefa num quadro: nome, e à direita o prazo ou há quanto tempo
 function linhaT(t, k) {
   const feita = t.estado === 'feita', adiada = t.estado === 'adiada';

@@ -1011,6 +1011,7 @@ html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:none}
 .modelo-n b{flex:1 1 100%;overflow-wrap:anywhere}
 .modelo-n .mini{white-space:nowrap}
 .pz-sep{margin:14px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
+.emalerta .fila-quem{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--soft)}
 .selo{display:inline-flex;align-items:center;min-height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft);font-size:12px;font-weight:600;white-space:nowrap}
 /* líquido no carregamento (22/12): enche a caixa na cor dela até a fonte responder; o nível (--nv) vem do app.js */
 .liq{position:absolute;inset:0;z-index:0;border-radius:inherit;overflow:hidden;pointer-events:none;--cor:light-dark(#4aa3e6,#7cc4ff);--la:26%;--lb:13%;contain:strict}
