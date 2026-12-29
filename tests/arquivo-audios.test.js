@@ -67,9 +67,9 @@ function montar(o = {}) {
   const transcrever = async () => null;  // a função do arquivo usa transcreverArquivo (com status), testada pelo fetch da OpenAI
   const talkDoEvento = (e) => e.talk;
   const env = (k) => (k === 'OPENAI_API_KEY' ? (o.semOpenAI ? '' : 'chave') : '');
-  const f = new Function('rpc', 'fetch', 'kommo', 'URL_DB', 'SRK', 'KOMMO', 'AUDIO_HOSTS', 'AUDIO_TIMEOUT_MS', 'OPENAI_MODELO', 'FormData', 'Blob', 'cacheTranscricao', 'transcrever', 'talkDoEvento', 'env', 'textoParaCache', 'console',
+  const f = new Function('rpc', 'fetch', 'vfetch', 'kommo', 'URL_DB', 'SRK', 'KOMMO', 'AUDIO_HOSTS', 'AUDIO_TIMEOUT_MS', 'OPENAI_MODELO', 'FormData', 'Blob', 'cacheTranscricao', 'transcrever', 'talkDoEvento', 'env', 'textoParaCache', 'console',
     `${bloco}; return { enfileirarAudios, arquivarFila, apagarCaminhos, descartarAudios, apagarConversa, cargaAudios, ARQUIVO_POR_PASSADA };`);
-  const api = f(rpc, fetch, kommo, 'https://x.supabase.co', 'chave', 'https://kfclnc979.kommo.com', ['drive-c.kommo.com', 'storage.googleapis.com'], 12000, 'gpt-transcribe', FormData, Blob, cacheTranscricao, transcrever, talkDoEvento, env, textoParaCache, { error() {} });
+  const api = f(rpc, fetch, fetch, kommo, 'https://x.supabase.co', 'chave', 'https://kfclnc979.kommo.com', ['drive-c.kommo.com', 'storage.googleapis.com'], 12000, 'gpt-transcribe', FormData, Blob, cacheTranscricao, transcrever, talkDoEvento, env, textoParaCache, { error() {} });
   return { ...api, log, fila, audios, excluidas, storage };
 }
 
