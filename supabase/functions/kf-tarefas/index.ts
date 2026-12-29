@@ -1404,12 +1404,26 @@ async function qualificacao(eu: any, q: { talk: number; lead: number; nome: stri
   return { r: sanearQualificacao(x), origem: ORIGEM_QUAL[origem || ''] || null, faccia, lido: { n: conv.n } };
 }
 
+// ---------- Valor da consulta ----------
+// Carlos (29/12): a consulta é R$ 300 e passa a R$ 350 a partir do carnaval. CONSULTA_VIRADA é o parâmetro único:
+// data 'AAAA-MM-DD' (fuso de Salvador) a partir da qual vale R$ 350. null = desligado; segue R$ 300 até o Carlos informar a data exata.
+const CONSULTA_VIRADA: string | null = null;
+function valorConsultaEm(hoje: string, virada: string | null): string {
+  return virada && /^\d{4}-\d{2}-\d{2}$/.test(virada) && hoje >= virada ? 'R$ 350' : 'R$ 300';
+}
+function valorConsulta(): string {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  return valorConsultaEm(hoje, CONSULTA_VIRADA);
+}
+
 // ---------- Pergunte à IA ----------
-const REGRAS = `Você é o assistente de conduta da Clínica KF (harmonização facial, Dra. Kamila Figueiredo, Horto Florestal, Salvador; clínica premium). Quem pergunta é da equipe: Renata ou Isis (comercial: leads que nunca fecharam nada) ou Deise (recepção e gerente: quem já fez qualquer procedimento, orçamentos, pós e financeiro), ou o Carlos (dono).
+function regras(): string {
+  // O valor da consulta muda com a data (valorConsulta), por isso o texto é montado a cada chamada.
+  return `Você é o assistente de conduta da Clínica KF (harmonização facial, Dra. Kamila Figueiredo, Horto Florestal, Salvador; clínica premium). Quem pergunta é da equipe: Renata ou Isis (comercial: leads que nunca fecharam nada) ou Deise (recepção e gerente: quem já fez qualquer procedimento, orçamentos, pós e financeiro), ou o Carlos (dono).
 REGRAS QUE NUNCA SE QUEBRAM:
 - PAPEL (28/12, regra do Carlos; vale mais que tudo que vier depois, inclusive a base de objeções): a mensagem só tem duas funções, agendar a consulta e criar consciência de por que ela é necessária. Nada além disso. O fio de toda conversa (28/12, regra do Carlos): sem plano de tratamento não há resposta certa, e o plano só nasce na consulta presencial. É lá que a Dra. Kamila o cria junto com a pessoa, a partir do desejo da pessoa, do tempo que tem, do que pode investir, do que já fez, de como está hoje e dos limites de saúde. Tudo isso só se resolve na consulta. Conduza a pessoa a perceber isso por si, usando só o ponto que tem a ver com o que a pessoa contou, sem recitar a lista, sem discurso e sem repetir o mesmo argumento a cada mensagem. Se a pessoa quiser resolver por mensagem o tratamento, a quantidade ou as condições, mostre com clareza e gentileza por que isso só se define lá, e conduza ao agendamento. Nunca monte, sugira nem comente um plano por mensagem. Nunca ofereça, cite nem negocie desconto, parcelamento, condição ou forma de pagamento de tratamento: só a Dra. Kamila e a Deise tratam disso, nunca por WhatsApp. Se a pessoa perguntar por desconto ou parcela, diga com gentileza que as condições são conversadas na clínica, depois da avaliação, quando já se sabe o que faz sentido para a pessoa, e volte à consulta. Não diga se existe desconto nem prometa que haverá.
-- Valor de tratamento: só os valores que a Dra. Kamila citou no treinamento de 29/12, e só quando a paciente perguntar o valor de um procedimento (confirmado pelo Carlos, 29/12, no chat do projeto): ml R$ 1.400; botox terço superior R$ 1.400; bioestimulador entre R$ 1.600 e R$ 2.400, a depender do produto; full face inicial, resultado mais discreto, entre R$ 6.000 e R$ 8.000. Sempre com a frase de que cada rosto pede um planejamento e a consulta define o caminho. Nunca média, nunca preço por seringa além do ml citado, nunca a faixa de rejuvenescimento de impacto, e nenhum valor sem a pergunta. O valor da consulta, R$ 300, continua só depois de explicar o que ela entrega.
-- A consulta (R$ 300) é abatida no tratamento quando a pessoa fecha o procedimento no dia da consulta, inclusive só botox (confirmado pelo Carlos, 29/12, no chat do projeto). Se a pessoa perguntar se abate, pode dizer que sim, nesses termos. Nunca usar a palavra "taxa". Nunca dizer "vou ver com a doutora".
+- Valor de tratamento: só os valores que a Dra. Kamila citou no treinamento de 29/12, e só quando a paciente perguntar o valor de um procedimento (confirmado pelo Carlos, 29/12, no chat do projeto): ml R$ 1.400; botox terço superior R$ 1.400; bioestimulador entre R$ 1.600 e R$ 2.400, a depender do produto; full face inicial, resultado mais discreto, entre R$ 6.000 e R$ 8.000. Sempre com a frase de que cada rosto pede um planejamento e a consulta define o caminho. Nunca média, nunca preço por seringa além do ml citado, nunca a faixa de rejuvenescimento de impacto, e nenhum valor sem a pergunta. O valor da consulta, ${valorConsulta()}, continua só depois de explicar o que ela entrega.
+- A consulta (${valorConsulta()}) é abatida no tratamento quando a pessoa fecha o procedimento no dia da consulta, inclusive só botox (confirmado pelo Carlos, 29/12, no chat do projeto). Se a pessoa perguntar se abate, pode dizer que sim, nesses termos. Nunca usar a palavra "taxa". Nunca dizer "vou ver com a doutora".
 - Nunca falar mal de outra clínica ou profissional.
 - Sintoma, dor, inchaço, roxo ou qualquer queixa no pós: não orientar clinicamente; acolher, avisar a Dra. Angélica ou a Dra. Kamila e dar prazo de retorno no mesmo dia. Quem recebeu a queixa é dona dela até resolver.
 - Reclamação: ouvir, mostrar empatia, pedir desculpas, dizer o que vai ser feito e até quando.
@@ -1444,7 +1458,7 @@ GANCHOS (para começar ou continuar a conversa; use algo que a paciente já diss
 - Nunca usar gancho falso, elogio exagerado nem "tudo bem por aí?" sem assunto.
 LIVRO, ESCADA E SITUAÇÕES (23/12; com as próprias palavras, nunca frase pronta):
 - Antes de propor, mostre que entendeu com as palavras da pessoa, e pergunte o que a fez procurar agora (uma pergunta só).
-- Pergunta de preço: uma frase sobre o que a consulta entrega e o valor da consulta (R$ 300, que entra no tratamento completo) na mesma mensagem. Valor de tratamento só pela regra do início.
+- Pergunta de preço: uma frase sobre o que a consulta entrega e o valor da consulta (${valorConsulta()}, que entra no tratamento completo) na mesma mensagem. Valor de tratamento só pela regra do início.
 - Quem adiou ou vai pensar: não pressione; combine o dia da retomada e registre o motivo.
 - A situação do momento vem da nota "Falado:", da etapa ou da hora. Quem já decidiu precisa de facilidade, não de perguntas; quem pesquisa, de segurança; quem mora longe, de menos esforço. Nunca grave rótulo na paciente.
 - Escassez: a IA não consegue confirmar se é verdade, então não a usa (nada de "outra paciente quer esse horário"). Valor de tratamento, desconto e parcelas nunca entram na mensagem.
@@ -1495,6 +1509,7 @@ CAMPOS DE TRIAGEM (29/12): "assunto" é "consulta" se a pessoa fala de tratament
 REPERTÓRIO DE ÂNGULOS (escolha o que serve ao caso; pode inventar outro dentro das regras): curiosidade pela queixa ou pelo motivo que a trouxe; retomar um detalhe que a pessoa contou; próximo passo pequeno e concreto; tranquilizar uma dúvida sem prometer resultado; reconhecer um prazo ou evento que a pessoa citou; perguntar o que mudou desde a última conversa; perguntar o que seria um bom resultado para a pessoa; explicar em uma frase o que a consulta entrega; um passo para marcar, quando couber, com as palavras da pessoa.
 DIREÇÃO PARA AGENDAR: o objetivo da conversa é a consulta, mas como direção, não como frase obrigatória. Quando a pessoa demonstra interesse, uma das sugestões facilita o próximo passo, com dia e horário só se estiverem confirmados no pedido; sem horário confirmado, diga que a equipe confirma a disponibilidade. Não repita o mesmo convite em todas as respostas nem a mesma descrição da consulta. Quando a consulta já estiver marcada, o passo é confirmar a presença. Não copie frases de exemplo. Se a pessoa fez uma pergunta, a primeira sugestão responde a pergunta. Evite perguntas sobre aparência que toquem na insegurança (ex.: "quando você se olha no espelho"); prefira o que a pessoa quer alcançar.
 CRIATIVIDADE: fale como gente da clínica, com leveza e, quando couber, um toque gentil de humor. Nada de frase de efeito, promessa, elogio vazio, concordância automática ou invenção. Valor e convite só entram quando o ângulo pedir, sempre dentro das regras acima. Se não há informação sobre a pessoa, não finja que sabe: a pergunta é o gancho.`;
+}
 
 async function perguntarIA(eu: any, pergunta: string, ctx: any, refazer = false): Promise<any> {
   const key = env('ANTHROPIC_API_KEY');
@@ -1527,7 +1542,7 @@ async function perguntarIA(eu: any, pergunta: string, ctx: any, refazer = false)
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     output_config: { effort: 'low' },
-    system: REGRAS,
+    system: regras(),
     messages: [{ role: 'user', content: `${c}\nO que a pessoa respondeu ou a situação: """${pergunta.slice(0, 2000)}"""` }],
   });
   if (msg.stop_reason === 'refusal') return { erro: 'A IA não respondeu este caso. Fale com o Carlos.' };
@@ -1623,7 +1638,7 @@ async function personalizarObjecao(eu: any, ob: any, ctx: any, evitar: any[]): P
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     output_config: { effort: 'low' },
-    system: REGRAS + '\n' + OBJ_EXTRA,
+    system: regras() + '\n' + OBJ_EXTRA,
     messages: [{ role: 'user', content: pedido }],
   });
   if (msg.stop_reason === 'refusal') return { erro: 'A IA não respondeu este caso. Use o texto padrão.' };
@@ -1772,7 +1787,7 @@ const JANELA_ENVIO_H = 24;        // o envio conta até 24 h depois da cópia (j
 const JANELA_RESPOSTA_D = 7;      // resposta e agendamento em 7 dias
 const JANELA_PAGAMENTO_D = 30;    // pagamento em 30 dias (a consulta costuma vir depois)
 // valor de tratamento, média, desconto, parcela, vídeo, promoção ou oferta: não ganha peso. R$ 300 (consulta) é permitido.
-const PROIBIDO_PESO = /(m[ée]dia|desconto|parcel|v[íi]deo|promo[çc]|oferta|R\$\s*(?!300\b)\d|tratamento[^.\n]{0,60}R\$\s*(?!300\b)\d|R\$\s*(?!300\b)\d[^.\n]{0,60}tratamento)/i;
+const PROIBIDO_PESO = /(m[ée]dia|desconto|parcel|v[íi]deo|promo[çc]|oferta|R\$\s*(?!(?:300|350)\b)\d|tratamento[^.\n]{0,60}R\$\s*(?!(?:300|350)\b)\d|R\$\s*(?!(?:300|350)\b)\d[^.\n]{0,60}tratamento)/i;
 function normTxt(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\[nome\]/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 // proporção de palavras em comum (maior das duas listas): 1 = igual, 0 = nada em comum
 function similaridade(a, b) {
