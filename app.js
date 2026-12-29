@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 173;
+const VERSAO = 174;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1523,8 +1523,17 @@ function copiasCorpo() {
   return `<div class="mapa-v">
     <p class="leg-c"><span>Taxas só com ${minimo} ou mais sugestões enviadas no grupo. Pagamento: sem dado nesta etapa.</span></p>
     <div class="mapa-tab-w"><table class="mapa-t copias-t">${cab}<tbody>${linhas}</tbody></table></div>
+    ${classesHtml(copiasV.classes)}
     <p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-atualizar">Atualizar</button></p>
   </div>`;
+}
+// como as sugestões cruzadas saíram (29/12, só o Carlos): contagem; porcentagem só com o mínimo no total
+function classesHtml(c) {
+  if (!c || !c.total) return '';
+  const linha = (rot, x) => `<tr><th scope="row">${rot}</th><td data-l="Casos"><span>${x.n}${c.porcentagem ? ` <small>(${Math.round(x.n / c.total * 100)}%)</small>` : ''}</span></td><td data-l="Perguntas simples">${x.simples}</td></tr>`;
+  return `<h4 class="mapa-h">Como as sugestões saíram</h4>
+    <div class="mapa-tab-w"><table class="mapa-t copias-t"><thead><tr><th scope="col">Saída</th><th scope="col">Casos</th><th scope="col">Perguntas simples</th></tr></thead><tbody>${linha('Enviada igual', c.igual)}${linha('Enviada com ajuste', c.ajuste)}${linha('Não enviada', c.nao_enviada)}</tbody></table></div>
+    <p class="leg-c"><span>${c.porcentagem ? 'Porcentagem com ' + c.minimo + ' ou mais cruzadas.' : 'Só a contagem: porcentagem a partir de ' + c.minimo + ' cruzadas.'} Perguntas simples: endereço, estacionamento, nota fiscal e como funciona.</span></p>`;
 }
 // END copias-painel
 function mapaHtml() {

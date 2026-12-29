@@ -1741,6 +1741,34 @@ function melhorEnvio(copiada, enviadas) {
   for (const m of enviadas || []) { const c = cobertura(copiada, m.texto).cov; if (c > nota || (c === nota && melhor !== null && m.t < melhor)) { nota = c; melhor = m.t; } }
   return melhor;
 }
+// Classificação das cópias (29/12): sem correção, com ajuste ou não enviada; e as perguntas simples (só para o Carlos).
+function classeCopia(resultado) {
+  if (resultado === 'usada') return 'igual';
+  if (resultado === 'editada') return 'ajuste';
+  if (resultado === 'nao_usada' || resultado === 'nao_enviada') return 'nao_enviada';
+  return null;
+}
+// perguntas simples que a equipe responde sempre igual; o texto nunca sai daqui, só a categoria
+function perguntaSimples(texto) {
+  const t = normTxt(texto);
+  if (/\b(endereco|onde fica|como chegar|localizacao|waldemar|horto office)\b/.test(t)) return 'endereco';
+  if (/\b(estacionamento|estacionar|vaga)\b/.test(t)) return 'estacionamento';
+  if (/\b(nota fiscal|nf)\b/.test(t)) return 'nota_fiscal';
+  if (/\b(como funciona|como e a consulta|como e o atendimento)\b/.test(t)) return 'como_funciona';
+  return null;
+}
+// agrega as linhas do banco (classe, pergunta, n). Porcentagem só com 30 ou mais no total; senão, só a contagem.
+function resumoClasses(rows) {
+  const out = { igual: { n: 0, simples: 0 }, ajuste: { n: 0, simples: 0 }, nao_enviada: { n: 0, simples: 0 }, total: 0, minimo: MIN_GRUPO, porcentagem: false };
+  for (const r of rows || []) {
+    const c = classeCopia(r.resultado); if (!c) continue;
+    const n = Number(r.n) || 0;
+    out[c].n += n; if (r.pergunta) out[c].simples += n;
+    out.total += n;
+  }
+  out.porcentagem = out.total >= MIN_GRUPO;
+  return out;
+}
 // END cruzamento-copias
 // mensagens da conversa do lead (já lidas do Kommo): enviadas pela equipe e recebidas, com o tempo em segundos
 function mensagensDaConversa(j) { return (j && j._embedded && j._embedded.messages) || (j && j.messages) || (Array.isArray(j) ? j : []); }
@@ -1823,8 +1851,14 @@ async function cruzarCopias(limite: number) {
         if (!cobreJanela(pag.length, menor, em)) cobre = false;
       }
       const enviadas = msgs.filter((m: any) => m.type === 'outgoing' && m.author && m.author.type === 'internal' && m.created_at >= em && m.created_at <= em + JANELA_ENVIO_H * 3600);
-      const resultado = resultadoCopia(String(c.texto || ''), enviadas.map((m: any) => String(m.text || '')));
+      // saída do envio: fixa uma vez, no dia seguinte à cópia (a janela de envio de 24 h já fechou); depois não muda
+      const resultado = c.envio_resultado || resultadoCopia(String(c.texto || ''), enviadas.map((m: any) => String(m.text || '')));
       const envio = ENVIADA(resultado) ? (melhorEnvio(String(c.texto || ''), enviadas.map((m: any) => ({ texto: String(m.text || ''), t: m.created_at }))) ?? em) : em;
+      if (!c.envio_resultado) {
+        await rpc('tarefas_srv_copia_envio', { p_id: Number(c.id), p_resultado: resultado, p_pergunta: perguntaSimples(String(c.texto || '')) });
+      }
+      // a conversa (respondeu e agendou) só é fechada aos 7 dias, para não contar a cópia duas vezes
+      if (!c.ciclo) { feitas++; continue; }
       const entradas = msgs.filter((m: any) => m.type === 'incoming').map((m: any) => Number(m.created_at));
       // agenda do Faccia: nome completo, pessoas distintas (id) e consulta depois do envio
       const lead: any = await kommo(`/api/v4/leads/${leadId}`);
@@ -1917,7 +1951,7 @@ Deno.serve(async (req: Request) => {
     }
     if (q.acao === 'copias_resumo') {  // só o Carlos; grupos com tamanho, sem texto e sem lead
       if (eu.papel !== 'dono') return json({ erro: 'acesso negado' }, 403);
-      return json({ grupos: resumoGrupos(((await rpc('tarefas_srv_copias_resumo', {})) || []) as any[]), minimo: MIN_GRUPO });
+      return json({ grupos: resumoGrupos(((await rpc('tarefas_srv_copias_resumo', {})) || []) as any[]), minimo: MIN_GRUPO, classes: resumoClasses(((await rpc('tarefas_srv_copias_classes', {})) || []) as any[]) });
     }
 
     if (q.acao === 'contagem_niveis') {  // só o Carlos; só números, para a aba dele
