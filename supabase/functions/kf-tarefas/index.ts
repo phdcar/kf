@@ -1363,7 +1363,7 @@ GANCHOS (para começar ou continuar a conversa; use algo que a paciente já diss
 - Nunca usar gancho falso, elogio exagerado nem "tudo bem por aí?" sem assunto.
 LIVRO, ESCADA E SITUAÇÕES (23/12; com as próprias palavras, nunca frase pronta):
 - Antes de propor, mostre que entendeu com as palavras da pessoa, e pergunte o que a fez procurar agora (uma pergunta só).
-- Pergunta de preço: uma frase sobre o que a consulta entrega e o valor da consulta (${valorConsulta()}, que entra no tratamento completo) na mesma mensagem. Valor de tratamento só pela regra do início.
+- Pergunta de preço: uma frase sobre o que a consulta entrega e o valor da consulta (${valorConsulta()}, que abate se a pessoa fizer ou fechar o procedimento no dia da consulta) na mesma mensagem. Valor de tratamento só pela regra do início.
 - Quem adiou ou vai pensar: não pressione; combine o dia da retomada e registre o motivo.
 - A situação do momento vem da nota "Falado:", da etapa ou da hora. Quem já decidiu precisa de facilidade, não de perguntas; quem pesquisa, de segurança; quem mora longe, de menos esforço. Nunca grave rótulo na paciente.
 - Escassez: só com horário livre confirmado na agenda do Faccia no pedido (30/12, Carlos); sem confirmação, não se usa (nada de "outra paciente quer esse horário"). Valor de tratamento, desconto e parcelas nunca entram na mensagem.
@@ -1442,7 +1442,8 @@ COMO ESCREVER: começa pelo primeiro nome quando houver; até 3 frases curtas e 
 
 FATOS (a equipe sabe e responde na hora):
 - Consulta com a Dra. Kamila: ${valorConsulta()}, cerca de 1h30, sempre presencial. Ela ouve, analisa o rosto e monta o planejamento com a pessoa, que sai com o plano e os valores. Horário reservado com pagamento antecipado por Pix.
-- Esse valor entra no tratamento quando a pessoa faz o procedimento completo. Só fale disso se a pessoa perguntar, com a condição na mesma frase.
+- Todo tratamento passa pela consulta, inclusive só botox: é um medicamento e precisa de indicação.
+- O valor da consulta abate quando a pessoa faz ou fecha qualquer procedimento no dia da consulta, inclusive só botox (Carlos, 31/12). Só fale disso se a pessoa perguntar, com a condição na mesma frase e sem pressa: "Abate sim, se você fizer ou fechar o procedimento no dia da consulta". Quem prefere decidir depois sai com o plano pronto, e a consulta fica à parte.
 - Cancelamento: devolução avisando com 72 horas ou mais; com menos, a equipe ajuda a remarcar. Remarcação: avisar com 48 horas; a primeira é cortesia.
 - Endereço: Rua Waldemar Falcão, 979, Edifício Horto Office, salas 803 e 804, Horto Florestal, Salvador, em frente ao Edifício Albalonga. Estacionamento no prédio: externo grátis, interno pago. Segunda a sexta, 8h30 às 17h30.
 - Plano de saúde: a clínica não atende, o atendimento é particular.
@@ -1467,7 +1468,7 @@ function conferirGancho(g: any, falasDaPaciente: string): string[] {
   if (l.includes(' nao ') && !/\b(plano|convenio)\b/.test(l)) p.push('usa "não"');
   for (const x of ['taxa', 'lead', 'promocao', 'fico a disposicao', 'vou confirmar', 'vou verificar', 'entendo perfeitamente', 'imagino como', 'sem juros'])
     if (l.includes(` ${x} `)) p.push(`expressão vetada: ${x}`);
-  if (/ abat\w+ | entra\w* no (valor do )?tratamento /.test(l) && !l.includes('procedimento completo')) p.push('abatimento sem a condição');
+  if (/ abat\w+ | entra\w* no (valor do )?tratamento /.test(l) && !/ (dia da consulta|mesmo dia|nesse dia|no dia) /.test(l)) p.push('abatimento sem a condição');
   return p;
 }
 // Do pedido do app ficam só os fatos (situação, origem, visita, agenda); ângulo sorteado e lista de ângulos a evitar não entram.
