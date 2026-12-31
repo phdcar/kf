@@ -26,7 +26,9 @@ test('cada mensagem tem no máximo uma pergunta, tamanho de WhatsApp e só termo
   for (const [k, m] of mensagens) {
     assert.ok((m.match(/\?/g) || []).length <= 1, `${k}: mais de uma pergunta`);
     assert.ok(m.length <= 330, `${k}: ${m.length} caracteres`);
-    assert.ok(!/desconto|parcel|12 ?x|8 ?%/i.test(m), `${k}: desconto ou parcela`);
+    // 31/12 (Carlos): só quem perguntou recebe a condição (tcond), e só 8% à vista ou até 12x, nunca "sem juros"
+    if (k === 'tcond') assert.ok(/8% de desconto à vista ou em até 12x no cartão/.test(m) && !/sem juros/i.test(m), 'tcond: condição diferente da regra');
+    else assert.ok(!/desconto|parcel|12 ?x|8 ?%/i.test(m), `${k}: desconto ou parcela`);
     assert.ok(!/\btaxa\b|cr[ée]dito|promoç|—|\bquerida\b|bem-vinda|\bgarant/i.test(m), `${k}: termo proibido`);
     for (const c of camposDe(m)) assert.ok(CAMPOS[c], `${k}: campo ${c}`);
   }
