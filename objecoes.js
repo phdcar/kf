@@ -1,7 +1,7 @@
 // Saídas prontas para as objeções das pacientes (Clínica KF).
 // Mesmo formato da resposta do "Pergunte à IA": conduta, abordagens (nome, base, mensagem), recomendada, porque, nao_diga, proximo_passo.
 // [Nome] vira o primeiro nome da paciente quando há uma paciente no contexto. [dia A], [dia B] e [hora] são horários livres reais do Faccia.
-// Base: regras do manual (por mensagem só o valor da consulta, depois de explicar o que ela entrega; valor de tratamento só na avaliação, com a Dra. Kamila (Carlos, 28/12); consulta de R$ 300 paga antes, que entra no tratamento completo e não abate de procedimento avulso (Carlos, 04/12), sem "taxa"; desconto e parcela só se a pessoa perguntar: 8% à vista ou até 12x no cartão, nunca "sem juros" (Carlos, 31/12)),
+// Base: regras do manual (por mensagem só o valor da consulta, depois de explicar o que ela entrega; valor de tratamento só na avaliação, com a Dra. Kamila (Carlos, 28/12); consulta de R$ 300 paga antes, que abate se a pessoa fizer ou fechar qualquer procedimento no dia da consulta, inclusive só botox (Carlos, 31/12), sem "taxa"; desconto e parcela só se a pessoa perguntar: 8% à vista ou até 12x no cartão, nunca "sem juros" (Carlos, 31/12)),
 // Cada fala de quem ainda não veio tem uma resposta só, no Caminho até a consulta (arvore-textos.js, 23/12): arvore = passo de lá.
 // so_consulta = os textos ficam só lá, e aqui restam a conduta e os limites que a IA usa; sem ele, os textos daqui servem à lista da Deise.
 // arquivo 03-objecoes-respostas-kf (29/11) e as referências do Pergunte à IA. Textos revisados com a Humanizer.
@@ -46,21 +46,21 @@ window.OBJECOES = [
       { nome: 'Firme', base: 'Regra KF' },
     ],
     recomendada: 0,
-    porque: 'Quem esperava avaliação grátis ainda não sabe o que a consulta entrega. Falar das 1h30, das fotos e do plano antes do valor muda a comparação. Se ainda houver hesitação, diga que os R$ 300 entram no tratamento completo.',
-    nao_diga: ['"Taxa de avaliação"', '"É política da clínica"', '"Abate de qualquer procedimento"', 'Mandar o Pix e aceitar o não sem dizer que o valor entra no tratamento completo'],
+    porque: 'Quem esperava avaliação grátis ainda não sabe o que a consulta entrega. Falar das 1h30, das fotos e do plano antes do valor muda a comparação. Se ainda houver hesitação, diga que os R$ 300 abatem se a pessoa fizer ou fechar o procedimento no dia da consulta.',
+    nao_diga: ['"Taxa de avaliação"', '"É política da clínica"', '"Abate", sem dizer a condição', 'Mandar o Pix e aceitar o não sem dizer quando o valor abate'],
     proximo_passo: 'Se a pessoa recusar o valor, registre o motivo "Não quis pagar a consulta" e deixe a porta aberta.',
   },
   {
     id: 'abate', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Os R$ 300 abatem do tratamento?', arvore: 'abate', so_consulta: true,
     falas: ['abate', 'abatid', 'desconta', 'credito', 'crédito', 'entra no tratamento', 'usado no tratamento'],
-    conduta: 'Resposta curta: os R$ 300 entram se a pessoa fizer o tratamento completo que a Dra. montar; em procedimento avulso, não.',
+    conduta: 'Resposta curta: abate se a pessoa fizer ou fechar qualquer procedimento no dia da consulta, inclusive só botox. Quem prefere decidir depois sai com o plano, e a consulta fica à parte.',
     abordagens: [
       { nome: 'Firme', base: 'Regra KF' },
       { nome: 'Valor', base: 'Dixon e Toman: mostrar o que a pessoa recebe' },
     ],
     recomendada: 0,
     porque: 'Uma resposta curta e sem rodeio passa segurança. Emendar com dois horários leva a conversa para a decisão.',
-    nao_diga: ['"Abate de qualquer procedimento"', '"Vira crédito para o que você quiser"', '"É só uma taxa"'],
+    nao_diga: ['"Abate", sem dizer a condição', 'Usar o prazo para apressar a decisão', '"Vira crédito para o que você quiser"', '"É só uma taxa"'],
     proximo_passo: 'Promessa antiga de abatimento, feita antes de 19/11, é honrada. Nesse caso avise a Dra. Kamila.',
   },
   {

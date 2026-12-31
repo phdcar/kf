@@ -98,7 +98,7 @@ test('a mesma pergunta não volta logo em seguida, nem com outra explicação', 
 });
 
 test('abatimento: resposta direta, com as duas situações, a um toque de onde se fala do valor', () => {
-  assert.match(NOS.abate.m, /sim: .*tratamento completo.*procedimento avulso/);
+  assert.match(NOS.abate.m, /sim: .*fizer ou fechar o procedimento no dia da consulta.*abatido.*decidir com calma/);
   for (const g of ['Valor da consulta', 'Valor do tratamento']) assert.ok(INICIO.find(x => x[0] === g)[1].some(i => i[1] === 'abate'), g);
   for (const [k, n] of Object.entries(NOS)) for (const m of [n.m, n.m2, n.m3]) assert.ok(!/consulta é separada/i.test(m || ''), k);
 });

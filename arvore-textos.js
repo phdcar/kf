@@ -401,9 +401,9 @@
 
     abate: { f: 'Os R$ 300 abatem do tratamento?',
       r: 'Você explicou quando o valor entra no tratamento',
-      m: '{nome}, sim: o valor da consulta entra no tratamento completo que a Dra. montar para você. Se a escolha for um procedimento avulso, a consulta fica à parte. O que você gostaria de mudar primeiro?',
+      m: '{nome}, sim: se você fizer ou fechar o procedimento no dia da consulta, o valor da consulta é abatido, mesmo que seja só um botox. Se preferir decidir com calma, você já sai com o plano pronto. O que você gostaria de mudar primeiro?',
       p: 'A regra inteira de uma vez, com as duas situações. Quem ouve só metade volta a perguntar, ou se sente enganado depois.',
-      n: ['“A consulta é separada do tratamento”', '“Vira crédito”', '“Abate de qualquer procedimento”'],
+      n: ['“Abate”, sem dizer a condição', '“Vira crédito”', 'Usar o prazo para apressar a decisão'],
       o: [['Contou o que incomoda', 'contou'], ['Quero só um procedimento', 'avulso'], ['E se eu não fizer o tratamento?', 'senao'], ['Quero marcar', 'marcar']] },
 
     avulso: { f: 'Quero só um procedimento',
