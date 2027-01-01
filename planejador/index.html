@@ -104,7 +104,7 @@ dialog::backdrop{background:var(--veu)}dialog[open]{animation:sobe .45s cubic-be
 @property --raio{syntax:"<angle>";inherits:false;initial-value:0deg}
 .card{position:relative}.card::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--raio),var(--feixe));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.75;animation:raio 7s linear var(--atraso,0s) infinite paused}.card.vista::after{animation-play-state:running}
 @keyframes raio{to{--raio:360deg}}body:has(dialog[open]) .card::after,.arrasta .card::after{animation-play-state:paused}@media(prefers-reduced-motion:reduce){.card::after{animation:none;background:var(--feixe-parado)}}
-.btn{position:relative}.tique{position:absolute!important;inset:0;z-index:1;border-radius:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.pega{position:relative}.trilho{position:absolute;inset:0;overflow:clip;opacity:.01;pointer-events:none;border-radius:inherit}.trilho input{position:absolute;top:0;width:400%;height:100%;margin:0;direction:ltr;pointer-events:auto;touch-action:none}.fixo{position:fixed;top:0;left:0;margin:0;opacity:0;pointer-events:none;z-index:-1}.vib+p{font-size:13px;line-height:1.4;color:var(--soft)}
+.btn{position:relative}.tique{position:absolute!important;inset:0;z-index:1;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.pega{position:relative}.trilho{position:absolute;inset:0;overflow:clip;opacity:.01;pointer-events:none;border-radius:inherit}.trilho input{position:absolute;top:0;width:400%;height:100%;margin:0;direction:ltr;pointer-events:auto;touch-action:none}.acoes .tique{inset:-6px -3px}.topo .btn .tique{inset:-4px}#versao .tique{inset:-6px -14px -12px}.tira .tique{inset:-9px}.card>.tique{z-index:0;cursor:inherit;touch-action:pan-x pan-y}.card .pega,.card .acoes{position:relative;z-index:1}.x,.mais1,#aviso button{position:relative}.quando .x{position:absolute}.fixo{position:fixed;top:0;left:0;margin:0;opacity:0;pointer-events:none;z-index:-1}.vib+p{font-size:13px;line-height:1.4;color:var(--soft)}
 .ops span.tom{display:flex;gap:8px;padding-left:8px}.tom i{width:22px;height:22px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px #00000026}.tom [data-tom=claro]{background:linear-gradient(135deg,#e3e9e5 50%,#ea7350 50%)}.tom [data-tom=escuro]{background:linear-gradient(135deg,#1c211f 50%,#ee7f5e 50%)}.tom [data-tom=marrom]{background:linear-gradient(135deg,#dbc8b3 50%,#7a4729 50%)}
 .vib{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:15px}.vib input{flex:none}
 .tirado{display:none!important}#extras,#v-extras{display:contents}
@@ -171,7 +171,7 @@ ol.passos{list-style:none;margin:0;padding:0}ol.passos li{display:grid;grid-temp
 
 <script>
 {
-const VERSAO='4.1',$=id=>document.getElementById(id),novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const VERSAO='4.2',$=id=>document.getElementById(id),novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const ETAPAS=[['ideias','Ideias'],['producao','Em produção'],['prontos','Prontos para postar']],ESPERA='Aguardando aprovação de Kamila',APROVADO='Aprovado por Kamila';
 /* botões que a equipe pode mudar. v: valor guardado no post, nunca muda; n: nome na tela; x: removido */
 const PADRAO={formato:['Reels','Carrossel','Foto'],tipo:['Tela Dividida','React','Teses e Ganchos','Caixinha de Pergunta','Conteúdo de Respiro'],funil:['Topo','Meio','Fundo'],status:['Em produção','A gravar','Gravando',ESPERA,APROVADO]},GRUPOS={formato:'Formato',tipo:'Tipo de Reels',funil:'Estratégia',status:'Status de produção'},LIGS={objetivo:'Objetivo',intencao:'Intenção',metrica:'Métrica'},TODOS={...GRUPOS,...LIGS},FIXOS={formato:['Reels'],funil:['Topo','Meio','Fundo'],status:[ESPERA,APROVADO]};
@@ -578,7 +578,7 @@ $('k-fecha').onclick=()=>$('conta').close();$('conta').onclick=ev=>{if(ev.target
 
 /* vibração ao tocar. O iPhone só vibra quando o dedo aciona um interruptor nativo. Uma etiqueta invisível cobre cada botão e
    está ligada a um interruptor fixo (um na página e um em cada janela), que não some quando a tela se redesenha. O botão age depois. */
-const ehIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,ALVOS='button.btn,.ops label:not(.tique)';
+const ehIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,ALVOS='button.btn,button.x,#versao,#aviso button,.mais1,.tira,.card,.ops label:not(.tique)';
 let vibra=true,espera1=null,ultimo=0;try{vibra=localStorage.getItem('kf-vibra')!=='0'}catch{}
 const raizes=[document.body,...document.querySelectorAll('dialog')];
 function repassa(){
@@ -588,7 +588,7 @@ function repassa(){
 if(ehIOS)raizes.forEach((r,k)=>{const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.id='vib-'+k;i.className='fixo';i.tabIndex=-1;i.setAttribute('aria-hidden','true');
   i.addEventListener('click',ev=>ev.stopPropagation());i.addEventListener('input',ev=>ev.stopPropagation());
   /* "Nova ideia" abre o teclado, e o iPhone só deixa dentro do próprio toque; os outros esperam a vibração sair */
-  i.addEventListener('change',ev=>{ev.stopPropagation();if(espera1?.b.id==='nova')repassa();else setTimeout(repassa)});r.append(i)});
+  i.addEventListener('change',ev=>{ev.stopPropagation();if(espera1?.b.matches('#nova,.mais1'))repassa();else setTimeout(repassa)});r.append(i)});
 function cobre(raiz){if(!ehIOS||!vibra)return;for(const b of raiz.querySelectorAll(ALVOS))if(!b.querySelector(':scope>.tique')){const l=document.createElement('label');l.className='tique';l.htmlFor='vib-'+raizes.indexOf(b.closest('dialog')||document.body);l.setAttribute('aria-hidden','true');b.append(l)}for(const h of raiz.querySelectorAll('.pega'))if(!h.querySelector('.trilho'))alcaVibra(h)}
 if(ehIOS){let marcado=0;new MutationObserver(()=>{if(!marcado)marcado=requestAnimationFrame(()=>{marcado=0;cobre(document)})}).observe(document.body,{childList:true,subtree:true});cobre(document)}
 /* vibração enquanto arrasta pela alça: o interruptor nativo fica debaixo do dedo e, a cada troca de posição, a outra metade dele
@@ -609,7 +609,7 @@ function alcaVibra(h){
 function tremeArrasto(){if(!vibra||!arr)return;if(ehIOS)ALCAS.get(arr.c.querySelector('.pega'))?.();else navigator.vibrate?.(10)}
 document.addEventListener('click',ev=>{
   const t=ev.target;
-  if(t.classList?.contains('tique')){ev.stopPropagation();const b=t.parentElement;clearTimeout(espera1?.t);espera1={b,t:setTimeout(repassa,90)};return}
+  if(t.classList?.contains('tique')){ev.stopPropagation();const b=t.parentElement;if(espera1)repassa();espera1={b,t:setTimeout(repassa,90)};return}
   /* o navegador pode acionar o botão também por conta própria: vale só uma vez */
   if(ehIOS&&ev.isTrusted&&performance.now()-ultimo<120&&t.matches?.('.ops input')){ev.preventDefault();ev.stopImmediatePropagation();return}
   if(vibra&&!ehIOS&&ev.isTrusted&&t.closest?.(ALVOS))navigator.vibrate?.(8);
