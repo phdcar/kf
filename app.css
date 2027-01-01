@@ -920,7 +920,7 @@ body.comnav .pacb{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 .ql{flex:1;font:600 13.5px/1.2 Inter,system-ui,sans-serif;color:var(--soft);white-space:normal;min-width:0}
 .q-red .ql{color:var(--red)}
 .qh .chev{width:7px;height:12px;color:var(--soft);opacity:.7;flex:none}
-.qh .pulsa{width:8px;height:8px;border-radius:50%;background:var(--red);flex:none;animation:pzq 1.6s ease-out infinite}
+.qh .pulsa{width:8px;height:8px;border-radius:50%;background:var(--red);flex:none}  /* parado: nenhuma caixa pulsa (Carlos, 1/1) */
 @keyframes pzq{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red) 55%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
 .q ul{list-style:none;margin:4px 0 0;padding:0}
 .q li>button{display:flex;align-items:center;gap:7px;width:100%;min-height:28px;padding:0;border:0;background:none;text-align:left;cursor:pointer;font:500 13.5px/1.2 Inter,system-ui,sans-serif;color:var(--ink)}
@@ -981,9 +981,8 @@ html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:none}
 /* radar no quadro Esperando (v43): as duas ondas da v34 saindo do quadro enquanto alguém espera resposta.
    Fica numa camada própria para não apagar a sombra do vidro */
 .q{position:relative}
-.qonda{position:absolute;inset:0;border-radius:inherit;pointer-events:none;--rc:var(--red);animation:onda 2.6s ease-out infinite}
+.qonda{position:absolute;inset:0;border-radius:inherit;pointer-events:none;--rc:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--rc) 30%,transparent)}
 .qonda.onda-amb{--rc:var(--amb)}
-@media(prefers-reduced-motion:reduce){.qonda{animation:none!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--rc) 30%,transparent)}}
 /* Sem próximo passo e Panorama (v50, Carlos 15/12): uma linha por paciente, nome e etapa lado a lado; texto longo corta ou quebra dentro da caixa */
 .sp-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
 .sp-row:first-child{border-top:0}
