@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 173;
+const VERSAO = 182;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -305,6 +305,21 @@ function agendaDia(dia) {
   const it = F.agenda.itens.filter(a => a.dia === dia);
   if (!it.length) return `<p class="ag-dia">Faccia, ${esc(diaSemana(dia))} ${esc(dataCurta(dia))}: nada marcado ainda.</p>`;
   return `<div class="ag-dia"><p>Faccia, ${esc(diaSemana(dia))} ${esc(dataCurta(dia))}: ${it.length} marcado${it.length > 1 ? 's' : ''} (só leitura)</p><ul>${it.map(a => `<li><time>${esc(a.h)}${a.fim ? '–' + esc(a.fim) : ''}</time> ${esc(a.p === 'Reserva' ? 'Reserva' : a.tipo)}</li>`).join('')}</ul></div>`;
+}
+// Horários possíveis (29/12): a API do Faccia não mostra expediente nem bloqueio, então é "possível", nunca "livre".
+// Só aparece quando faz sentido oferecer: a pessoa está na espera com a janela de 24 h aberta, sem consulta futura no Faccia.
+// Sem expediente no servidor, nada aparece. KF_TESTE.horarios só para conferir as telas.
+function horariosBloco(n, esp) {
+  const h = (window.KF_TESTE && window.KF_TESTE.horarios) || F?.horarios;
+  if (!h || h.estado === 'sem-config') return '';
+  if (gch?.r?.pode_horario !== true) return '';  // só depois da resposta da IA, com assunto consulta e quer agendar sim
+  if (esp?.situacao?.janela?.aberta !== true) return '';  // sem janela aberta ou fora da espera: não oferece
+  const hoje = F?.agenda?.hoje;
+  if (F?.agenda && (F.agenda.itens || []).some(a => a.p && mesmoNome(a.p, n) && a.dia >= hoje && a.st !== 'faltou')) return '';  // já tem consulta futura
+  const corpo = h.estado === 'incompleta' ? '<p class="hor-x">Não consegui ler a agenda do Faccia inteira agora. Confira no Faccia antes de oferecer.</p>'
+    : h.estado === 'nenhum' ? '<p class="hor-x">Nenhum horário possível nos próximos dias. Confira no Faccia.</p>'
+    : `<ul class="hor-l">${(h.itens || []).slice(0, 3).map(x => `<li>${esc(diaSemana(x.dia))} ${esc(dataCurta(x.dia))} às ${esc(x.h)}</li>`).join('')}</ul><p class="hor-x">Confirme no Faccia antes de oferecer.</p>`;
+  return `<div class="hor" role="region" aria-label="Horários possíveis"><h3>Horários possíveis</h3>${corpo}</div>`;
 }
 // no histórico: o que o Faccia mostra dela (próximos 7 dias) e os dados da casa vindos do plano
 const tokens = n => normTxt(String(n || '').replace(/\s*\(.*?\)\s*/g, ' ')).split(/\s+/).filter(x => x.length > 1 && !['da', 'de', 'do', 'das', 'dos'].includes(x));
@@ -770,6 +785,7 @@ function desenharGanchos() {
   } else h += `<p class="gch-s">${gch.erro ? esc(gch.erro) : `Não consegui ler no Kommo o que ${nome} escreveu. Cole a mensagem aqui para a IA ler antes de responder.`}</p><div class="gch-txt"><textarea id="gchtxt" rows="3" maxlength="600" aria-label="Mensagem da pessoa" placeholder="Cole a mensagem da pessoa">${esc(gch.texto || '')}</textarea></div><div class="acoes gch-main"><button class="copy" data-a="gch-criar">Criar respostas</button></div><p class="ia-av">Pedido de curso ou mentoria? É um projeto previsto, a princípio, para 2027. Ofereça a lista de espera, sem prometer data, conteúdo nem preço.</p><div class="gch-sec">${falado}</div>`;
   // 26/12 (diagramação): a nota da IA vai ao pé da resposta, em tom de rodapé, depois de "Falado"
   if (ab.length && !fechada && !gch.carregando) h += `<p class="ia-av">Sugestão da IA com as regras da KF. Leia antes de enviar.${gch.esp ? ' A IA responde ao que a pessoa escreveu.' : ''}</p>`;
+  h += horariosBloco(gch.n, gch.esp);  // 29/12: depois da resposta da IA, nunca antes
   h += htmlQualificacao();
   el.innerHTML = h;
   // 25/12: com resposta pronta, o "Abrir no Kommo" da ficha some: a resposta já traz o botão de copiar e abrir
@@ -1179,7 +1195,7 @@ function resumoTopo(p) {
   const feito = [fe && pl(fe, 'feita', 'feitas'), ad && pl(ad, 'adiada', 'adiadas')].filter(Boolean).join(' e ');
   // "Tudo resolvido" só depois de conferir o Kommo (regra de 10/12)
   // sem plano gravado para hoje (equipe), não há o que resolver: não dizer "Tudo resolvido" (Isis, 17/12)
-  const frase1 = lista1 ? `${lista1}.` : !semPlano(p) && (ehDono(p) || kommoLido()) ? '<span class="g">Tudo resolvido.</span>' : semPlano(p) ? '<span class="g">O plano de hoje ainda não chegou.</span>' : '<span class="g">Plano feito. Conferindo o Kommo…</span>';
+  const frase1 = lista1 ? `${lista1}.` : !semPlano(p) && (ehDono(p) || kommoLido()) ? '<span class="g">Tudo resolvido.</span>' : semPlano(p) ? '<span class="g">O plano de hoje ainda não chegou.</span>' : '<span class="g">Plano feito. Lendo o Kommo…</span>';
   return `<p class="rtopo">${frase1}${feito ? ` <span class="rs-f">${feito}.</span>` : ''}</p>`;
 }
 
@@ -1246,20 +1262,20 @@ function heroi(p) {
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
   if (!pr && !esp.length && kh.length) return `<article class="hero"><span class="hero-k">Plano feito · falta o Kommo de hoje</span><h3>${kh.length} ${kh.length > 1 ? 'tarefas do Kommo vencem' : 'tarefa do Kommo vence'} hoje</h3><p class="hero-x">${esc(listaNomes(kh.map(t => t.lead?.nome || t.texto).filter(Boolean)))}.</p><div class="hero-a"><button class="copy" data-pv-ir="hoje">Ver no Panorama</button></div></article>`;
   if (!pr && esp.length) return `<article class="hero urg"><span class="hero-k">Plano feito · falta responder</span><h3>${esp.length} ${esp.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta</h3><p class="hero-x">${esc(listaNomes(esp.map(x => x.nome).filter(Boolean)))}. ${esp.length > 1 ? 'Escreveram e ainda não tiveram' : 'Escreveu e ainda não teve'} resposta no Kommo.</p><div class="hero-a"><button class="copy" data-vai="responder">${esp.length > 1 ? 'Ver quem são' : 'Ver quem é'}</button></div></article>`;
-  if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Conferindo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
+  if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Lendo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
   if (!pr && semPlano(p)) return `<article class="hero"><span class="hero-k">Plano de hoje</span><h3>O plano de hoje ainda não chegou.</h3><p class="hero-x">Quando o plano for gravado, as tarefas aparecem aqui. ${esc(p.nome)}, veja com o Carlos se ele não aparecer até o início do dia.</p></article>`;
   if (!pr && !lista(p).length) return `<article class="hero"><span class="hero-k">Sem tarefas hoje</span><h3>Nada marcado para você hoje.</h3><p>Quando algo chegar, aparece aqui.</p></article>`;
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
   const [t, g] = pr, m = t.m || '';
   const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? t.recebida?.quem === 'Kommo' ? 'trocada no Kommo' : `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
   const marca = podeMarcar(p);
-  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? `<div class="bandeja">${t.lead || ehPaciente(t.n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(t.lead, t.n))}" target="_blank" rel="noopener" data-cop="proxima" data-ideia="modelo">Copiar e abrir no Kommo</a>` : '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>'}` : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}</div><button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
+  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}">${g.c === 'red' ? '' : `<span class="hero-k">Próxima · ${esc(at)}</span>`}<h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? `<div class="bandeja">${t.lead || ehPaciente(t.n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(t.lead, t.n))}" target="_blank" rel="noopener" data-cop="proxima" data-ideia="modelo">Copiar e abrir no Kommo</a>` : '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>'}` : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}</div><button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
 }
 
 function frase(p) {
   const at = atrasadas(p).length, f = faltam(p).length;
   if (at) return `${at === 1 ? 'Uma coisa espera' : at + ' coisas esperam'} desde ontem ou antes. Comece por ${at === 1 ? 'esta pessoa' : 'estas pessoas'}.`;
-  if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : !kommoLido() ? 'O plano da manhã está feito. Conferindo o Kommo…' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
+  if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : !kommoLido() ? 'O plano da manhã está feito. Lendo o Kommo…' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
   return p.plano?.sub || '';
 }
 
@@ -1300,6 +1316,46 @@ const fmtRestam = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? 
 const grupoJanela = x => x.situacao?.janela ? (x.situacao.janela.aberta ? 0 : 2) : 1;
 const ordemEspera = (a, b) => grupoJanela(a) - grupoJanela(b)
   || (grupoJanela(a) === 0 ? (a.situacao.janela.restaMin - b.situacao.janela.restaMin) : (grupoJanela(a) === 2 ? (a.situacao.horas - b.situacao.horas) : ((b.minutos ?? b.horas * 60) - (a.minutos ?? a.horas * 60))));
+// BEGIN passagem-fila (Carlos, 29/12): a Renata cuida da fila de leads das 9h às 17h30 (Bahia); a Isis, do fim da tarde em diante.
+// Só muda o aviso e a ordem da espera de quem está na fila de leads (Renata e Isis). Deise e Carlos veem a lista como antes.
+// O responsável no Kommo não muda. Horário em um lugar só: troque aqui quando o Carlos confirmar.
+const FILA_RENATA = [9 * 60, 17 * 60 + 30];  // das 9h às 17h30; início da manhã a confirmar com o Carlos (o robô diz 8h30)
+const FILA_FIM_DE_SEMANA = 'isis';           // sábado e domingo com a Isis (Carlos, 29/12); 'renata' = mesma regra dos dias úteis
+const FILA_FERIADOS = [];                    // dias 'AAAA-MM-DD' com a fila da Isis o dia todo; vazio até o Carlos informar feriados
+const FILA_QUEM_VE = ['renata', 'isis'];     // só a fila de leads; a Deise e o Carlos seguem a lista de antes
+const agoraFila = () => (window.KF_TESTE && window.KF_TESTE.agora ? window.KF_TESTE.agora() : Date.now());
+const minutoBahia = ms => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)); const v = t => Number(p.find(x => x.type === t).value); return (v('hour') % 24) * 60 + v('minute'); };
+const diaBahia = ms => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+const semanaBahia = ms => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(new Date(ms));
+// quem está com a fila neste instante
+const filaDe = ms => {
+  const fds = ['Sat', 'Sun'].includes(semanaBahia(ms));
+  if (FILA_FERIADOS.includes(diaBahia(ms)) || (fds && FILA_FIM_DE_SEMANA !== 'renata')) return 'isis';
+  const m = minutoBahia(ms);
+  return m >= FILA_RENATA[0] && m < FILA_RENATA[1] ? 'renata' : 'isis';
+};
+// escrita fora do horário da Renata: antes das 9h, a partir das 17h30, fim de semana e feriado (conforme a configuração acima)
+const foraDoExpediente = ms => filaDe(ms) !== 'renata';
+const foraDaEspera = x => { const t = Date.parse(x?.desde); return !Number.isNaN(t) && foraDoExpediente(t); };
+const hm = m => (m % 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m / 60}h`);
+// quando a Renata volta de fato (fim de semana, feriado ou noite: pode ser só na segunda)
+const proximaRenata = ms => { for (let t = ms; t < ms + 8 * 864e5; t += 15 * 6e4) if (filaDe(t) === 'renata') return t; return ms; };
+const diaNome = d => ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][new Date(d + 'T12:00:00Z').getUTCDay()];
+const quandoRenata = ms => { const t = proximaRenata(ms), d = diaBahia(t); if (d === diaBahia(ms)) return `às ${hm(FILA_RENATA[0])}`; if (d === diaBahia(ms + 864e5)) return `amanhã às ${hm(FILA_RENATA[0])}`; return `na ${diaNome(d)} às ${hm(FILA_RENATA[0])}`; };
+const textoFila = ms => (filaDe(ms) === 'renata' ? `Agora com a Renata; às ${hm(FILA_RENATA[1])} passa para a Isis.` : `Agora com a Isis; a Renata retoma ${quandoRenata(ms)}.`);
+// ordem da espera. Base: janelas abertas, depois sem informação, depois fechadas (o que já era). Para quem está na fila de leads
+// de manhã (Renata): dentro de cada grupo de janela aberta, primeiro quem tem menos de 2 h de janela, depois quem escreveu fora do horário.
+const ordenaFila = (l, viewerId, ms, base) => {
+  const manha = FILA_QUEM_VE.includes(viewerId) && filaDe(ms) === 'renata';
+  const chave = x => {
+    const j = x.situacao?.janela, g = j ? (j.aberta ? 0 : 2) : 1;
+    if (!manha || g !== 0) return [g, 9];
+    if (j.restaMin < 120) return [0, 0];
+    return [0, foraDaEspera(x) ? 1 : 2];
+  };
+  return [...l].sort((a, b) => { const ka = chave(a), kb = chave(b); return (ka[0] - kb[0]) || (ka[1] - kb[1]) || base(a, b); });
+};
+// END passagem-fila
 const esperandoDe = p => [...sinaisDe(p, 'aguardando'), ...sinaisDe(p, 'semRetorno')].sort(ordemEspera);
 // tarefas do Kommo que vencem hoje (da própria pessoa): também impedem o "tudo resolvido"
 const kommoHoje = p => ehDono(p) ? [] : pendDe(p).filter(t => t.atraso === 0);
@@ -1310,13 +1366,14 @@ const idadeEsp = x => x.minutos != null && x.minutos < 60 ? `${Math.max(1, x.min
 // o nome abre a ficha com três respostas prontas e, de lá, o Kommo (Carlos, 11/12)
 const nomeEsp = x => `<button type="button" class="nk" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Responder ${esc(x.nome)}">${esc(x.nome)}</button>`;
 function blocoResponder(p, comDono) {
-  const it = ordEsp(esperandoDe(p));
+  const it = ordEsp(esperandoDe(p), p);
   if (!it.length) return '';
   const velhos = it.filter(x => (x.minutos ?? x.horas * 60) >= 120).length;
   let fechou = false;
-  const linhas = it.map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela; const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz pz-tocar" role="button" tabindex="0" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Abrir ${esc(x.nome)}"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}<span>${esc(x.nome)}</span></b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${j?.aberta ? ` · <b class="nw ${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div>${falaCartao(x)}</div></div></div>`; }).join('');
-  const em = F?.sinais?.em && hora(F.sinais.em) ? `Kommo às ${hora(F.sinais.em)}.` : '';
-  return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${linhas}</section>`;
+  const manha = FILA_QUEM_VE.includes(p.id) && filaDe(agoraFila()) === 'renata', quem = FILA_QUEM_VE.includes(p.id) ? textoFila(agoraFila()) : '';
+  const linhas = it.map(x => { const m = x.minutos ?? x.horas * 60, j = x.situacao?.janela, fo = manha && foraDaEspera(x); const sep = j && !j.aberta && !fechou ? (fechou = true, '<p class="pz-sep">Janela fechada · Modelo Meta</p>') : ''; return `${sep}<div class="pz pz-tocar" role="button" tabindex="0" data-hist="${esc(x.id || '')}" data-hn="${esc(x.nome)}" data-esp="${esc(chaveEsp(x))}" aria-label="Abrir ${esc(x.nome)}"><div class="pz-r pz-s">${idadeEsp(x) ? `<span class="idade${m >= 120 ? (x.horas >= 24 ? ' velha' : ' media') : ' nova'}">${idadeEsp(x)}</span>` : ''}<div><div class="pz-n"><b>${iconesTipo(x.tp)}<span>${esc(x.nome)}</span></b>${x.novo ? ' <span class="tag c-lil">novo</span>' : ''}</div><div class="ctx">${comDono ? esc(QUEM[x.dono] || x.dono) + ' · ' : ''}${x.etapa ? esc(x.etapa) + ' · ' : ''}escreveu às ${hora(x.desde)}${fo ? ' · fora do horário' : ''}${j?.aberta ? ` · <b class="nw ${j.restaMin <= 120 ? 'jan-urg' : ''}">resta ${fmtRestam(j.restaMin)}</b>` : ''}</div>${falaCartao(x)}</div></div></div>`; }).join('');
+  const em = F?.sinais?.em && hora(F.sinais.em) ? `Dados do Kommo às ${hora(F.sinais.em)}.` : '';
+  return `<section class="emalerta responder${velhos ? ' vivo' : ''}" id="g-responder"><h2><span class="nv">${velhos ? '<i class="pulso"></i>' : ''}Responder agora</span><span class="cont">${it.length}</span></h2><p class="d">Mandaram mensagem e ainda não tiveram resposta${velhos ? `; ${velhos} ${velhos === 1 ? 'espera' : 'esperam'} há 2 horas ou mais` : ''}. Some daqui quando alguém responder no Kommo. ${esc(em)}</p>${quem ? `<p class="ctx fila-quem">${quem}</p>` : ''}${linhas}</section>`;
 }
 function blocoSinais(p) {
   if (!F?.sinais) return '';
@@ -1462,7 +1519,8 @@ const MAXQ = 4;
 const CHEV = '<svg class="chev" viewBox="0 0 7 12" aria-hidden="true"><path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const minLocal = iso => { const [h, m] = hora(iso).split(':').map(Number); return h * 60 + m; };
 const corIdade = m => m < AVISO_MIN ? 'l' : m < 120 ? 'a' : 'r';
-const ordEsp = l => [...l].sort(ordemEspera);  // janela aberta primeiro (menos tempo no topo), depois janela fechada
+// a espera de cada pessoa: quem está na fila de leads de manhã recebe a ordem da passagem; os outros, a de sempre
+const ordEsp = (l, p) => ordenaFila(l, p?.id, agoraFila(), ordemEspera);
 // linha de tarefa num quadro: nome, e à direita o prazo ou há quanto tempo
 function linhaT(t, k) {
   const feita = t.estado === 'feita', adiada = t.estado === 'adiada';
@@ -1523,8 +1581,17 @@ function copiasCorpo() {
   return `<div class="mapa-v">
     <p class="leg-c"><span>Taxas só com ${minimo} ou mais sugestões enviadas no grupo. Pagamento: sem dado nesta etapa.</span></p>
     <div class="mapa-tab-w"><table class="mapa-t copias-t">${cab}<tbody>${linhas}</tbody></table></div>
+    ${classesHtml(copiasV.classes)}
     <p class="leg-c"><button type="button" class="mapa-btn" data-a="copias-atualizar">Atualizar</button></p>
   </div>`;
+}
+// como as sugestões cruzadas saíram (29/12, só o Carlos): contagem; porcentagem só com o mínimo no total
+function classesHtml(c) {
+  if (!c || !c.total) return '';
+  const linha = (rot, x) => `<tr><th scope="row">${rot}</th><td data-l="Casos"><span>${x.n}${c.porcentagem ? ` <small>(${Math.round(x.n / c.total * 100)}%)</small>` : ''}</span></td><td data-l="Perguntas simples">${x.simples}</td></tr>`;
+  return `<h4 class="mapa-h">Como as sugestões saíram</h4>
+    <div class="mapa-tab-w"><table class="mapa-t copias-t"><thead><tr><th scope="col">Saída</th><th scope="col">Casos</th><th scope="col">Perguntas simples</th></tr></thead><tbody>${linha('Enviada igual', c.igual)}${linha('Enviada com ajuste', c.ajuste)}${linha('Não enviada', c.nao_enviada)}</tbody></table></div>
+    <p class="leg-c"><span>${c.porcentagem ? 'Porcentagem com ' + c.minimo + ' ou mais cruzadas.' : 'Só a contagem: porcentagem a partir de ' + c.minimo + ' cruzadas.'} Perguntas simples: endereço, estacionamento, nota fiscal e como funciona.</span></p>`;
 }
 // END copias-painel
 function mapaHtml() {
@@ -1555,7 +1622,7 @@ function legendaTipo(dono) {
   if (dono && contagemNiv) {
     if (contagemNiv.erro) c = '<p class="leg-c">Não consegui contar agora.</p>';
     else if (contagemNiv.pronta === false) c = '<p class="leg-c">A base do Faccia ainda está sendo montada.</p>';
-    else c = `<p class="leg-c"><span>Faccia desde dez/25, só você vê:</span> <span>${iconeTipo('vip')} ${contagemNiv.vip} VIP</span> <span>${iconeTipo('queen')} ${contagemNiv.queen} Queen</span> <span>${iconeTipo('casa')} ${contagemNiv.da_casa} da casa</span> <span>de ${contagemNiv.pacientes} pacientes</span></p>`;
+    else c = `<p class="leg-c"><span>Faccia desde dez/25, só você vê:</span> <span>${iconeTipo('vip')} ${contagemNiv.vip} VIP</span> <span>${iconeTipo('queen')} ${contagemNiv.queen} Queen</span> <span class="nowrap">${iconeTipo('casa')} ${contagemNiv.da_casa} da casa de ${contagemNiv.pacientes} pacientes</span></p>`;
   }
   return `<div class="leg-tipo"><p class="leg-l">${itens}</p>${c}</div>`;
 }
@@ -1617,7 +1684,7 @@ function quadrosEquipe(p) {
   const ob = ts.filter(t => t.obrig), kh = kommoHoje(p);
   const hoje = [...ob, ...doDia];
   const hojeAb = hoje.filter(aberta);
-  const esp = ordEsp(esperandoDe(p)), velhos = esp.filter(x => minDesde(x) >= 120).length;
+  const esp = ordEsp(esperandoDe(p), p), velhos = esp.filter(x => minDesde(x) >= 120).length;
   const al = alertasDe(p), sp = sinaisDe(p, 'semPasso'), alRed = al.some(a => (a.c || 'red') === 'red');
   const ag = F?.agenda ? F.agenda.itens.filter(a => a.dia === F.agenda.hoje) : [];
   const cf = CONFIRMA.includes(p.id) ? aConfirmar() : [];
@@ -1626,11 +1693,11 @@ function quadrosEquipe(p) {
   const agFut = F?.agenda ? F.agenda.itens.filter(a => a.dia > F.agenda.hoje && a.p && a.p !== 'Reserva') : [];
   return [
     { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (velhos ? 'red' : 'amb') : 'ok', vivo: true,
-      rows: esp.map(x => linhaEsp(x, comDono)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando resposta',
-      html: () => { if (comDono) pedirContagem(); return legendaTipo(comDono) + (blocoResponder(p, comDono) || vazioQ(lido ? 'Ninguém esperando resposta no Kommo 🌷' : 'Conferindo o Kommo…')); } },
+      rows: esp.map(x => linhaEsp(x, comDono)), vazio: !lido ? 'Lendo o Kommo…' : 'Ninguém esperando resposta',
+      html: () => { if (comDono) pedirContagem(); return legendaTipo(comDono) + (blocoResponder(p, comDono) || vazioQ(lido ? 'Ninguém esperando resposta no Kommo 🌷' : 'Lendo o Kommo…')); } },
     { k: 'atr', l: 'Atrasadas', t: 'Atrasadas', n: atr.length, st: atr.length ? 'red' : 'ok',
-      rows: atr.map(t => linhaT(t, 'atr')), vazio: 'Nada ficou para trás',
-      html: () => secao(p, gAtr, ts) || vazioQ('Nada ficou para trás. Obrigado 🌷') },
+      rows: atr.map(t => linhaT(t, 'atr')), vazio: 'Nada ficou para trás. Obrigado 🌷',
+      html: () => secao(p, gAtr, ts) || '' },
     { k: 'hoje', l: 'Para hoje', t: 'Para hoje', n: hojeAb.length + kh.length, st: hojeAb.some(t => t.nivel === 'agora' || (t.obrig && diaEncerrado())) ? 'red' : hojeAb.length + kh.length ? 'amb' : 'ok',
       rows: [...hojeAb.map(t => linhaT(t, 'hoje')), ...kh.map(linhaPendQ), ...hoje.filter(t => !aberta(t)).map(t => linhaT(t, 'hoje'))], vazio: ts.length ? 'Tudo feito' : 'Plano ainda não gravado',
       html: () => (D.data > D.hoje ? '<p class="aviso">Este é o plano de amanhã.</p>' : '') + blocoEncerrar(p, ts) + ['recebidas', 'agora', 'hoje'].map(g => secao(p, grupoId(g), ts)).join('') + blocoKommo(kh, 'Do Kommo, vencem hoje', 'Tarefas abertas no Kommo com prazo para hoje. Toque no código para abrir o card.', comDono) + (comDono ? '' : blocoMandadas(p)) + (hoje.length || kh.length ? '' : vazioQ(ts.length ? 'O que era de hoje está feito 🌷' : 'O plano deste dia ainda não foi gravado.')) },
@@ -1658,17 +1725,17 @@ function quadroCad() {
 }
 function blocoCad() {
   const it = l => l.map(x => `<li>${esc(x)}</li>`).join('');
-  return `<section class="cad"><h2>Cinco regras</h2><p class="d">O que mais aparece nas conversas que viraram consulta.</p><ol class="cad-r">${CAD.regras.map(r => `<li><b>${esc(r.curta)}</b><br>${esc(r.x)}</li>`).join('')}</ol></section>
-<section class="cad"><h2>Perguntas que mais fecham</h2><p class="d">Troque o que estiver entre colchetes por horários livres do Faccia.</p><ul class="if">${CAD.perguntas.map(q => `<li><span data-txt>${esc(q)}</span> <button class="mini" data-a="cad-copiar">Copiar</button></li>`).join('')}</ul></section>
-<section class="cad"><h2>Onde o lead esfria</h2><ul class="cad-l">${it(CAD.esfria)}</ul></section>
-<section class="cad"><h2>Ticket alto</h2><p class="d">${esc(CAD.ticket)}</p></section>`;
+  return `<section class="cad"><h2>Cinco passos</h2><p class="d">Como conduzir a conversa até a consulta presencial.</p><ol class="cad-r">${CAD.regras.map(r => `<li><b>${esc(r.curta)}</b><br>${esc(r.x)}</li>`).join('')}</ol></section>
+<section class="cad"><h2>Perguntas para abrir a conversa</h2><p class="d">Uma por vez. Troque o que estiver entre colchetes pelo horário confirmado pela equipe.</p><ul class="if">${CAD.perguntas.map(q => `<li><span data-txt>${esc(q)}</span> <button class="mini" data-a="cad-copiar">Copiar</button></li>`).join('')}</ul></section>
+<section class="cad"><h2>Onde a conversa para</h2><ul class="cad-l">${it(CAD.esfria)}</ul></section>
+<section class="cad"><h2>Tratamento</h2><p class="d">${esc(CAD.tratamento)}</p></section>`;
 }
 // linhas que a IA recebe junto do pedido, para as sugestões seguirem a mesma cadência
-const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que a pessoa disse, valor da consulta cedo junto com o que a consulta entrega, um passo para marcar, quando couber, reservar a vaga com o Pix, e toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
+const REGRAS_CAD = 'Siga a cadência da KF: uma pergunta aberta por mensagem, responder primeiro ao que a pessoa disse, explicar o que a consulta presencial entrega antes de qualquer valor, dizer o valor só da consulta quando perguntado, e oferecer dois horários concretos quando houver interesse. Valor de tratamento, desconto e parcela não entram por mensagem. Toda mensagem termina com uma pergunta. Não peça foto do rosto nem mande perguntas de roteiro em bloco.';
 
 function quadrosCarlos(p) {
   const eq = D.pessoas.filter(x => ehEquipe(x)), lido = kommoLido();
-  const av = D.avaliar || [], esp = ordEsp(esperandoDe(p)), al = alertasDe(p), sp = sinaisDe(p, 'semPasso');
+  const av = D.avaliar || [], esp = ordEsp(esperandoDe(p), p), al = alertasDe(p), sp = sinaisDe(p, 'semPasso');
   const alRed = al.some(a => (a.c || 'red') === 'red'), ts = lista(p);
   const ag = F?.agenda ? F.agenda.itens.filter(a => a.dia === F.agenda.hoje) : [];
   return [
@@ -1680,7 +1747,7 @@ function quadrosCarlos(p) {
       vazio: F ? 'Nada fora do lugar' : 'Lendo o Kommo e o Faccia…',
       html: () => (blocoAlertas(p) || '') + blocoSemPasso(p) || vazioQ('Nada fora do lugar agora.') },
     { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (esp.some(x => minDesde(x) >= 120) ? 'red' : 'amb') : 'ok', vivo: true,
-      rows: esp.map(x => linhaEsp(x, true)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando',
+      rows: esp.map(x => linhaEsp(x, true)), vazio: !lido ? 'Lendo o Kommo…' : 'Ninguém esperando',
       html: () => { pedirContagem(); return legendaTipo(true) + (blocoResponder(p, true) || vazioQ('Ninguém esperando resposta no Kommo 🌷')); } },
     { k: 'equipe', l: 'Equipe', t: 'Equipe', n: eq.reduce((s, x) => s + lista(x).filter(t => t.estado === 'feita').length, 0), de: eq.reduce((s, x) => s + lista(x).length, 0), st: eq.some(x => atrasadas(x).length) ? 'red' : 'azul',
       rows: eq.map(x => { const l = lista(x), a = atrasadas(x).length; return { n: x.nome, h: a ? pl(a, 'atrasada', 'atrasadas') : `${l.filter(t => t.estado === 'feita').length} de ${l.length} feitas`, c: a ? 'r' : 'g', hc: a ? 'r' : '', at: 'data-qa="equipe"' }; }),
@@ -1702,38 +1769,35 @@ const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe
 const PESO_Q = { red: 0, amb: 1, esp: 1, neu: 2, ok: 3 };
 const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (PESO_Q[a.q.st] ?? 2) - (PESO_Q[b.q.st] ?? 2) || ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
 
-// ---------- líquido no carregamento (Carlos, 22/12) ----------
-// Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa se enche devagar com um líquido na própria cor.
-// Não existe porcentagem real: o nível sobe desacelerando até 90% e só completa quando a fonte daquela caixa responde.
-// O líquido é só pintura por cima do vidro da caixa: nada espera por ele, e os dados aparecem assim que chegam.
+// ---------- carregamento (Carlos, 22/12; trocado por linhas que respiram em 1/1) ----------
+// Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa que depende de uma fonte mostra duas linhas
+// estáticas, na cor dela. Sem nível subindo, sem onda e sem brilho: nada finge progresso nem se mexe na abertura.
+// As linhas são só pintura por cima do vidro da caixa: nada espera por elas, e os dados aparecem assim que chegam.
 // Vale só para a primeira leitura; nas atualizações em segundo plano o conteúdo fica como está.
-// Se a fonte falha ou passa de 30 segundos, o líquido escoa e a caixa mostra o aviso dela ("Faccia fora do ar" etc.).
+// Quando a fonte responde, falha ou passa de 30 segundos, as linhas somem de uma vez (sem movimento); a caixa mostra o aviso dela se falhou.
 const LIQ = { lida: { D: false, F: false }, est: new Map(), raf: 0, t: 0 };
-const LIQ_PARADO = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 const FONTE_Q = { atr: 'D', meu: 'D', aval: 'D', equipe: 'D', cad: 'D' };  // as outras caixas dependem do Faccia ou do Kommo
 const COR_Q = { red: 'red', amb: 'amb', ok: 'grn' };  // sem cor de alerta: azul-claro
-// Enquanto carrega, a caixa ainda não sabe a cor de hoje: enche em azul-claro e só ganha a cor dela no fim (Carlos, 22/12).
+// Enquanto carrega, a caixa ainda não sabe a cor de hoje: as linhas são azul-claro e a caixa ganha a cor dela no fim (Carlos, 22/12).
 const liqCor = (el, e) => e.fase === 'carga' ? 'azul' : el.dataset.cor || 'azul';
 function liqFim(fonte, falhou) {
   LIQ.lida[fonte] = true;
-  for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e, falhou);
+  for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e);
   liqLigar();
 }
-function liqSoltar(e, falhou) {
-  if (falhou) { e.fase = 'seca'; e.alvo = -0.08; e.taxa = 1.5; }
-  else { e.fase = 'fim'; e.alvo = 1.12; e.taxa = 2.4; }
-}
-// depois de cada desenho: põe o líquido nas caixas que ainda esperam a fonte, no nível em que ele já estava
+// sem movimento na abertura: quando a fonte responde (ou falha, ou passa de 30 s), as linhas somem de uma vez
+function liqSoltar(e) { e.fase = 'sai'; e.sai = 0; }
+// depois de cada desenho: põe as linhas nas caixas que ainda esperam a fonte
 function liqSync() {
   document.querySelectorAll('[data-lq]').forEach(el => {
     const k = el.dataset.lq, fonte = el.dataset.fonte;
     let e = LIQ.est.get(k);
-    if (!e && !LIQ.lida[fonte]) { e = { n: 0, alvo: 0.9, taxa: 0.3, fonte, fase: 'carga', t0: performance.now(), sai: 0 }; LIQ.est.set(k, e); }
+    if (!e && !LIQ.lida[fonte]) { e = { fonte, fase: 'carga', t0: performance.now(), sai: 0 }; LIQ.est.set(k, e); }
     if (!e) return;
     let l = el.querySelector(':scope > .liq');
     if (!l) {
       l = document.createElement('div'); l.className = 'liq'; l.setAttribute('aria-hidden', 'true');
-      l.innerHTML = '<div class="liq-c"><div class="liq-s"><i></i><i></i></div></div>';
+      l.innerHTML = '<div class="esq"><i></i><i></i></div>';
       el.prepend(l); el.classList.add('liqd');
     }
     l.dataset.lk = k; l.dataset.cor = liqCor(el, e);
@@ -1742,18 +1806,14 @@ function liqSync() {
   liqLigar();
 }
 function liqPintar(l, e, t) {
-  l.style.setProperty('--nv', Math.max(0, Math.min(1, e.n)).toFixed(4));
   l.style.opacity = e.fase === 'sai' ? Math.max(0, (e.sai - t) / 700).toFixed(3) : '';
 }
 function liqLigar() { if (!LIQ.raf && LIQ.est.size) { LIQ.t = performance.now(); LIQ.raf = requestAnimationFrame(liqQuadro); } }
 function liqQuadro(t) {
-  const dt = Math.min(0.1, Math.max(0, (t - LIQ.t) / 1000)); LIQ.t = t; LIQ.raf = 0;
+  LIQ.t = t; LIQ.raf = 0;
   for (const [k, e] of LIQ.est) {
-    if (e.fase === 'carga' && t - e.t0 > 30000) liqSoltar(e, true);
-    if (LIQ_PARADO.matches) { if (e.fase === 'carga') e.n = 0.5; else LIQ.est.delete(k); continue; }  // sem movimento: nível fixo e some de uma vez
-    if (e.fase !== 'sai') e.n += (e.alvo - e.n) * (1 - Math.exp(-e.taxa * dt));
-    if (e.fase === 'fim' && e.n >= 0.995) { e.fase = 'sai'; e.sai = t + 700; }
-    if ((e.fase === 'sai' && t >= e.sai) || (e.fase === 'seca' && e.n <= 0)) LIQ.est.delete(k);
+    if (e.fase === 'carga' && t - e.t0 > 30000) liqSoltar(e);  // passou de 30 s: some como se a fonte tivesse respondido
+    if (e.fase === 'sai' && t >= e.sai) LIQ.est.delete(k);
   }
   document.querySelectorAll('.liq').forEach(l => {
     const e = LIQ.est.get(l.dataset.lk);
@@ -1768,7 +1828,7 @@ function quadroHTML(q) {
   // enquanto o Faccia e o Kommo não respondem, a caixa vazia diz que está lendo; não afirma "nada" nem "tudo certo" antes da hora
   const lendo = !F && (FONTE_Q[q.k] || 'F') === 'F' && !q.rows.length;
   const st = lendo && q.st === 'ok' ? 'esp' : q.st === 'ok' && !q.n ? 'esp' : q.st;
-  const vazio = lendo && !/^(Lendo|Conferindo)/.test(q.vazio) ? 'Lendo o Kommo e o Faccia…' : q.vazio;
+  const vazio = lendo && !/^Lendo/.test(q.vazio) ? 'Lendo o Kommo e o Faccia…' : q.vazio;
   const n = q.n === '…' || lendo ? '…' : q.st === 'ok' && !q.n ? '0' : q.n;
   const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
   const onda = q.k === 'esp' && (q.st === 'red' || q.st === 'amb') ? `<i class="qonda${q.st === 'amb' ? ' onda-amb' : ''}" aria-hidden="true"></i>` : '';
@@ -2017,11 +2077,17 @@ function pacbVerificar() {
 }
 setInterval(pacbVerificar, 15 * 1000);
 
+// Aviso de falha para a equipe (29/12): uma linha gentil quando o Kommo, o Faccia, a IA ou a transcrição está fora.
+// O texto vem do servidor (fontes.linhaEquipe). O aviso técnico vai só para o Carlos, no celular dele.
+function avisoEquipeHTML() {
+  return F?.linhaEquipe ? `<p class="saude-av" role="status">${esc(F.linhaEquipe)}</p>` : '';
+}
+
 function render() {
   if (adiaRedesenho()) return;
   const p = pessoa(aba);
   if (!p) return;
-  $('app').innerHTML = ehDono(p) ? telaCarlos(p) : telaEquipe(p);
+  $('app').innerHTML = avisoEquipeHTML() + (ehDono(p) ? telaCarlos(p) : telaEquipe(p));
   $('dia').innerHTML = `${esc(dataLonga(D.data))}${souDono() ? ` <span class="vapp" title="Versão do aplicativo"><i>· </i>v${VERSAO}</span>` : ''}`;
   tituloBase = document.title = `Plano do dia · ${p.nome}`;
   if (souDono()) {
@@ -2054,7 +2120,7 @@ const FADE_ABA = { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both
 let telaSai = [], telaEntra = null;
 function trocaTela(fn) {
   const app = $('app');
-  if (menosMov.matches || /gota-/.test(app.className)) return fn();  // durante a entrada, a gota cuida da tela
+  if (menosMov.matches) return fn();
   const y = rolY(), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1, antigos = [...app.childNodes], op = +getComputedStyle(app).opacity;
   const anims = app.getAnimations({ subtree: true }).filter(a => a !== telaEntra).map(a => [a.effect.target, a.effect.pseudoElement, a.animationName, a.currentTime]);
   const rolados = [...app.querySelectorAll('.mapa-tab-w,.ia-ex')].map(e => [e, e.scrollLeft]);
@@ -2141,7 +2207,7 @@ async function carregar(silencioso) {
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = `ao vivo · ${hora(novo.agora)}`;
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
-    if (primeira) { gotaIntro(() => { render(); restaurarTela(); }); carregarFontes(); return; }
+    if (primeira) { render(); restaurarTela(); carregarFontes(); return; }  // entrada sem movimento (Carlos, 1/1)
     if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); rolar(0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
@@ -2281,7 +2347,7 @@ function escorregar(de, a) {
   lenteX = para;
   lenteAnim = lente.animate([
     { transform: `translate3d(${de}px,0,0) scale(1,1)`, easing: 'cubic-bezier(.45,0,.55,1)' },
-    { transform: `translate3d(${meio}px,0,0) scale(${estica},${2 - estica})`, offset: .45, easing: 'cubic-bezier(.2,.9,.3,1.25)' },
+    { transform: `translate3d(${meio}px,0,0) scale(${estica},${2 - estica})`, offset: .45, easing: 'cubic-bezier(.16,1,.3,1)' },
     { transform: `translate3d(${para}px,0,0) scale(.96,1.04)`, offset: .8, easing: 'ease-out' },
     { transform: `translate3d(${para}px,0,0) scale(1,1)` }
   ], { duration: 560 });
@@ -2772,166 +2838,6 @@ carregar();
 }
 
 
-// ---------- gota do Relevo ----------
-// Movimento do estudo "tela de foco líquida" (Carlos, 25/12): as peças sobem e se fundem numa gota no centro; a peça maior
-// encolhe por último e vira a gota grande, que balança; dois pingos sobem para a massa e um pingo pende embaixo; a gota
-// reabre na peça maior e as outras saem dela; o conteúdo volta do borrão. Campo de distância com fusão suave, pintado na
-// placa de vídeo (WebGL) com luz pela inclinação da borda; sem WebGL, o mesmo campo em grade grossa no processador.
-// A gota não recebe toque (pointer-events:none). Só na entrada do aplicativo: abas e janelas trocam com fade (Carlos, 28/12).
-const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const gotaEscuro = () => { const ap = document.documentElement.dataset.aparencia; return ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches); };
-const gotaApp = () => document.getElementById('app');
-// relógio da gota: o tempo real, ou o do teste (KF_TESTE.relogio) para fotografar cada passo
-const gotaAgora = () => (window.KF_TESTE && window.KF_TESTE.relogio ? window.KF_TESTE.relogio() : performance.now());
-const gotaLimite = v => Math.max(0, Math.min(1, v));
-const gotaE = (t, a, b) => { const x = gotaLimite((t - a) / (b - a)); return x * x * (3 - 2 * x); };
-function gotaRets(els) {
-  return [...els].map(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width / 2, h: r.height / 2, r: Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 24, r.height / 2, r.width / 2) }; })
-    .filter(q => q.w > 8 && q.h > 8 && q.y - q.h < innerHeight && q.y + q.h > 0).slice(0, 12);
-}
-const GOTA_N = 16;
-// a cor da massa é a do fundo do Relevo (--bg), lida da página, para a gota não mudar de tom ao entregar a tela
-function gotaCores(esc) {
-  // mercúrio: MD = chão escuro refletido, MH = céu claro refletido, CO = coral do Relevo refletido no horizonte
-  const c = esc ? { F: [40, 46, 48], SB: [4, 6, 5], SA: .8, LA: .2, luz: 2.6, MD: [12, 14, 16], MH: [206, 212, 216], CO: [237, 160, 132] }
-    : { F: [211, 219, 214], SB: [112, 132, 122], SA: .62, LA: 1, luz: .55, MD: [70, 76, 80], MH: [246, 248, 249], CO: [237, 160, 132] };
-  try {
-    const e = document.createElement('i'); e.style.cssText = 'position:fixed;visibility:hidden;background:var(--bg)'; document.body.append(e);
-    const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); e.remove();
-    if (m && m.length >= 3 && (m.length < 4 || +m[3] === 1)) c.F = m.slice(0, 3).map(Number);
-  } catch (e) {}
-  return c;
-}
-// pintor na placa de vídeo: devolve pinta(formas, k) ou null. formas: [x, y, meia largura, meia altura, raio] em px de tela
-// mercúrio (28/12, mercurio.js, do coordenador): uma só placa WebGL, reaproveitada em todas as gotas; sem WebGL ou com o
-// contexto perdido, fica a reserva no processador (gotaCPU)
-let gotaM = null;
-function gotaGL() {
-  if (gotaM === false || !window.Mercurio) return null;
-  if (!gotaM) {
-    const cv = document.createElement('canvas'), m = window.Mercurio(cv);
-    if (!m) { gotaM = false; return null; }
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gotaM = false; });
-    gotaM = { cv, m };
-  }
-  const { cv, m } = gotaM;
-  return { cv, pinta(L, k, t, escuro) {
-    // f[5] é o tipo da peça: 2 gota, 5 cartão; a peça vai virando cartão ao assentar
-    m.quadro({ pecas: L.map(f => ({ x: f[0], y: f[1], w: f[2], h: f[3], q: f[5] || 2 })), escuro, t, alfa: 1, dpr: Math.min(devicePixelRatio || 1, 1.5) });
-  } };
-}
-// reserva sem WebGL: o mesmo campo em grade grossa (1/3 ou 1/4 da tela), no processador
-function gotaCPU(W, H, cor) {
-  const P = W > 900 ? 4 : 3, w = Math.ceil(W / P), hh = Math.ceil(H / P), cv = document.createElement('canvas');
-  cv.width = w; cv.height = hh;
-  const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh), { F, SB, SA, LA, MD, MH } = cor;
-  for (let i = 3; i < px.length; i += 4) px[i] = 255;
-  return { cv, pinta(L0, k) {
-    const L = L0.map(f => f.map(v => v / P)), km = Math.max(.01, k / P);
-    for (let y = 0, i = 0; y < hh; y++) for (let x = 0; x < w; x++, i++) {
-      let d = 1e3;
-      for (let j = 0; j < L.length; j++) {
-        const f = L[j], ax = Math.abs(x - f[0]) - f[2] + f[4], ay = Math.abs(y - f[1]) - f[3] + f[4];
-        const e = (ax > 0 && ay > 0 ? Math.sqrt(ax * ax + ay * ay) : ax > ay ? ax : ay) - f[4];
-        const dif = Math.abs(d - e);
-        if (dif < km) { const m = (km - dif) / km; d = (d < e ? d : e) - m * m * km * .25; } else if (e < d) d = e;
-      }
-      D[i] = d;
-    }
-    for (let y = 0, i = 0, c4 = 0; y < hh; y++) for (let x = 0; x < w; x++, i++, c4 += 4) {
-      const c = D[i]; let r = F[0], gg = F[1], b = F[2];
-      if (c < .5) {
-        // mercúrio na reserva: o tom segue a inclinação da borda, como na placa (mais claro embaixo)
-        const dn = D[(y < hh - 1 ? y + 1 : y) * w + x] - D[(y > 0 ? y - 1 : y) * w + x], t = Math.min(1, Math.max(0, .5 + dn * .35));
-        r = MD[0] + (MH[0] - MD[0]) * t; gg = MD[1] + (MH[1] - MD[1]) * t; b = MD[2] + (MH[2] - MD[2]) * t;
-      }
-      if (c > -.5) {
-        const m = c < .5 ? c + .5 : 1, s = D[(y > 2 ? y - 3 : 0) * w + (x > 1 ? x - 2 : 0)], l = D[(y < hh - 2 ? y + 2 : hh - 1) * w + (x < w - 2 ? x + 2 : w - 1)];
-        let a = 1 - (s + 2) / 7; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * (a > 1 ? 1 : a) * SA * m; r += (SB[0] - r) * a; gg += (SB[1] - gg) * a; b += (SB[2] - b) * a;
-        a = 1 - (l + 2) / 5; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * LA * m; r += (255 - r) * a; gg += (255 - gg) * a; b += (255 - b) * a;
-      }
-      px[c4] = r; px[c4 + 1] = gg; px[c4 + 2] = b;
-    }
-    g.putImageData(im, 0, 0);
-  } };
-}
-// A: formas de partida; B(): formas de chegada (medidas quando a gota começa a reabrir)
-// o: { IN, pausa, OUT, pingos, direto }. Resolve com a tela pronta ainda coberta; só então o canvas some.
-let gotaLarga = null;  // a placa é uma só: gota nova encerra na hora a anterior, inclusive a que ainda está sumindo
-function gotaCampo(A, B, o) {
-  return new Promise(resolve => {
-    gotaLarga?.();
-    const W = innerWidth, H = innerHeight, esc = gotaEscuro(), cor = gotaCores(esc);
-    const pintor = (window.KF_TESTE && window.KF_TESTE.semGL ? null : gotaGL()) || gotaCPU(W, H, cor), cv = pintor.cv;
-    cv.setAttribute('aria-hidden', 'true');
-    cv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:30;pointer-events:none;opacity:${o.direto ? 1 : 0};transition:opacity .09s linear`;
-    document.body.append(cv);
-    const sc = Math.max(.55, Math.min(1, W / 720)), RG = 100 * sc, RP = 45 * sc, KM = 30 * sc;
-    const CX = W / 2, CY = H * .4;
-    const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa, ep = o.pausa / 900;
-    // de cima para baixo, com a peça maior na frente: é ela que vira a gota grande e reabre primeiro
-    const ordem = fs => { const l = [...fs].sort((a, b) => a.y - b.y); let m = 0; l.forEach((f, i) => { if (f.w * f.h > l[m].w * l[m].h) m = i; }); l.unshift(l.splice(m, 1)[0]); return l; };
-    const AO = ordem(A), t0 = gotaAgora();
-    let raf = 0, tira = 0, Bx = null, feito = false;
-    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); resolve(); raf = requestAnimationFrame(() => { cv.style.transition = 'opacity .18s linear'; cv.style.opacity = '0'; }); tira = setTimeout(() => cv.remove(), 240); };
-    gotaLarga = () => { feito = true; cancelAnimationFrame(raf); clearTimeout(tira); cv.remove(); resolve(); };
-    setTimeout(fim, 6000);
-    const quadro = () => {
-      if (feito) return;
-      const now = gotaAgora(), t = now - t0, h = t - IN;
-      let forms, k;
-      if (t < solta) {
-        forms = AO;
-        k = i => { if (i === 0) return gotaE(t, IN * .57, IN); const d = Math.min(i, 6) * IN * .045; return gotaE(t, d, d + IN * .7); };
-      } else {
-        if (!Bx) { Bx = ordem(B()); if (!Bx.length) return fim(); }
-        forms = Bx;
-        const u = t - solta;
-        if (u > OUT) return fim();
-        k = i => { if (i === 0) return 1 - gotaE(u, 0, OUT * .4); const d = Math.min(i, 6) * OUT * .012; return 1 - gotaE(u, OUT * .22 + d, OUT * .92 + d); };
-      }
-      const bal = h > 0 ? Math.sin(h / 500 * Math.PI * 2) * .1 * Math.exp(-h / 1100) * (1 - gotaE(t, solta, solta + OUT * .4)) : 0;
-      const L = forms.map((f, i) => {
-        const p = k(i), q = 1 - p, gw = i ? RP : RG * (1 + bal), gh = i ? RP : RG * (1 - bal * .8), gy = i ? CY - 25 * sc : CY;
-        const w = f.w * q + gw * p; let hh = f.h * q + gh * p;
-        if (p > .15 && p < .95) hh = Math.min(hh, 100 * sc);  // no movimento, nada de placa: a altura fica até ~100 px
-        return [f.x * q + CX * p, f.y * q + gy * p, w, hh, Math.min(f.r * q + Math.min(gw, gh) * p, w, hh), 2 + 1.2 * (1 - p)];
-      });
-      if (o.pingos && h > 0) {
-        // dois pingos que nascem embaixo e sobem para a massa; um pingo que pende sob a gota
-        [[-60, 170, 70, 400, 1100], [60, 182, 58, 500, 1200]].forEach(([dx, dy, s, a, b]) => {
-          a *= ep; b *= ep;
-          const g = gotaE(h, a, a + 300 * ep) - gotaE(h, b - 200 * ep, b), p = gotaE(h, a + 100 * ep, b), r = s * sc / 2 * gotaLimite(g);
-          if (r > .5) L.push([CX + dx * sc * (1 - p), CY + (dy * (1 - p) - 70 * p) * sc, r, r, r, 2]);
-        });
-        const tl = Math.sin(gotaLimite((h - 300 * ep) / (700 * ep)) * Math.PI) * (1 - gotaE(h, 900 * ep, 1300 * ep));
-        if (tl > .02) L.push([CX, CY + 62 * sc, 26 * sc * tl, 40 * sc * tl, 26 * sc * tl, 2]);
-      }
-      pintor.pinta(L, .5 + (KM - .5) * gotaLimite(gotaE(t, 0, IN * .3) - gotaE(t, solta + OUT * .62, solta + OUT)), t0 ? (now - t0) / 1000 : 0, esc);
-      raf = requestAnimationFrame(quadro);
-    };
-    quadro();
-    if (!o.direto) requestAnimationFrame(() => { cv.style.opacity = '1'; });
-  });
-}
-// o conteúdo volta do borrão, dentro das peças já no lugar
-function gotaConteudo(app, espera) {
-  app.classList.add('gota-vazio');
-  app.classList.remove('gota-entra');
-  setTimeout(() => { app.classList.add('gota-fim'); app.classList.remove('gota-vazio'); setTimeout(() => app.classList.remove('gota-fim'), 560); }, espera);
-}
-// entrada: as caixas do carregamento se fundem na gota; fn() monta a tela escondida; a gota reabre nos cartões
-function gotaIntro(fn) {
-  const app = gotaApp();
-  if (!gotaOn() || !app) { fn(); return; }
-  const sk = gotaRets(app.querySelectorAll('.sk .q'));
-  app.classList.add('gota-entra');
-  fn();
-  const A = gotaRets(app.children);
-  if (!A.length) { app.classList.remove('gota-entra'); return; }
-  const P0 = sk.length ? sk : [{ x: innerWidth / 2, y: innerHeight * .4, w: 0, h: 0, r: 0 }];   // sem as caixas, a bola nasce do nada, no centro
-  gotaCampo(P0, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: 700, pausa: 900, OUT: 800, pingos: true, direto: true }).then(() => { gotaConteudo(app, 240); });
-}
 // ---------- elástico nas bordas (Rubber Band, Carlos 26/12) ----------
 // Arrastar ou rolar além do fim do conteúdo: a tela cede com resistência crescente e, ao soltar, volta com mola para o limite.
 // Só age quando o dedo está na borda e puxa para fora; o resto da rolagem é do navegador. Os botões de segurar, o pop-up
