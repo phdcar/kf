@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 176;
+const VERSAO = 177;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2134,7 +2134,7 @@ async function carregar(silencioso) {
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = `ao vivo · ${hora(novo.agora)}`;
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
-    if (primeira) { $('app').classList.add('abre'); render(); restaurarTela(); carregarFontes(); return; }  // entrada: só um fade (Carlos, 1/1)
+    if (primeira) { $('app').classList.add('abre'); setTimeout(() => $('app').classList.remove('abre'), 500); render(); restaurarTela(); carregarFontes(); return; }  // entrada: só um fade (Carlos, 1/1); a classe sai ao fim, sem deixar animação na tela
     if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); rolar(0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
