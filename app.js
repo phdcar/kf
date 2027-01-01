@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 179;
+const VERSAO = 180;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1269,7 +1269,7 @@ function heroi(p) {
   const [t, g] = pr, m = t.m || '';
   const at = t.atraso ? quando(t.atraso) : g.id === 'recebidas' ? t.recebida?.quem === 'Kommo' ? 'trocada no Kommo' : `mandada ${t.recebida ? (t.recebida.quem === 'Carlos' ? 'pelo ' : 'pela ') + t.recebida.quem : 'para você'}` : g.id === 'agora' ? 'agora' : g.id === 'encerrar' ? 'antes de encerrar' : 'hoje';
   const marca = podeMarcar(p);
-  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}"><span class="hero-k">Próxima · ${esc(at)}</span><h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? `<div class="bandeja">${t.lead || ehPaciente(t.n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(t.lead, t.n))}" target="_blank" rel="noopener" data-cop="proxima" data-ideia="modelo">Copiar e abrir no Kommo</a>` : '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>'}` : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}</div><button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
+  return `<article class="hero ${g.c === 'red' ? 'urg' : ''}" data-hero="${t.id}">${g.c === 'red' ? '' : `<span class="hero-k">Próxima · ${esc(at)}</span>`}<h3>${esc(t.n)}</h3><p class="hero-x">${esc(t.x)}</p>${m ? `<p class="hero-m">${esc(m)}</p>` : ''}<div class="hero-a">${m ? `<div class="bandeja">${t.lead || ehPaciente(t.n) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(t.lead, t.n))}" target="_blank" rel="noopener" data-cop="proxima" data-ideia="modelo">Copiar e abrir no Kommo</a>` : '<button class="copy" data-a="copiar-hero">Copiar mensagem</button>'}` : ''}${marca ? `<button class="ghost" data-a="feito-hero">Feito</button>` : ''}</div><button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button></div></article>`;
 }
 
 function frase(p) {
@@ -2354,7 +2354,7 @@ function escorregar(de, a) {
   lenteX = para;
   lenteAnim = lente.animate([
     { transform: `translate3d(${de}px,0,0) scale(1,1)`, easing: 'cubic-bezier(.45,0,.55,1)' },
-    { transform: `translate3d(${meio}px,0,0) scale(${estica},${2 - estica})`, offset: .45, easing: 'cubic-bezier(.2,.9,.3,1.25)' },
+    { transform: `translate3d(${meio}px,0,0) scale(${estica},${2 - estica})`, offset: .45, easing: 'cubic-bezier(.16,1,.3,1)' },
     { transform: `translate3d(${para}px,0,0) scale(.96,1.04)`, offset: .8, easing: 'ease-out' },
     { transform: `translate3d(${para}px,0,0) scale(1,1)` }
   ], { duration: 560 });
