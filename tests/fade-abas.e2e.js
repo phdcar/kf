@@ -1,4 +1,4 @@
-// Fade das abas (Carlos, 28/12): Hoje, Panorama, Mais e os nomes trocam só com opacidade, nos dois desenhos; a gota fica só na entrada.
+// Fade das abas (Carlos, 28/12): Hoje, Panorama, Mais e os nomes trocam só com opacidade, nos dois desenhos; não há gota (Carlos, 1/1).
 // Dados inventados. Uso: node tests/fade-abas.e2e.js   (Playwright com Chromium)
 const { chromium } = require('playwright');
 const { pagina, srv } = require('./abrir-kommo.e2e.js');
@@ -22,7 +22,7 @@ async function caso(b, porta, estilo, eu, computador) {
     await pg.evaluate(e => localStorage.setItem('kf-plano-prefs', JSON.stringify({ estilo: e })), estilo);
     await pg.addInitScript(() => { window.viuGota = false; const an = Element.prototype.animate; Element.prototype.animate = function (...x) { const a = an.apply(this, x); if (window.segura) a.pause(); return a; }; const o = new MutationObserver(() => { if (document.querySelector('body > canvas')) window.viuGota = true; }); o.observe(document, { childList: true, subtree: true }); });
     await pg.reload(); await pg.waitForTimeout(700); await quieto(pg);
-    quer(await pg.evaluate(() => window.viuGota) === (estilo === 'relevo'), 'gota da entrada mudou');
+    quer(!(await pg.evaluate(() => window.viuGota)), 'apareceu gota na entrada');
     await pg.evaluate(() => { window.viuGota = false; });
     const abas = pg.locator('#app .abas button'), n = await abas.count();
     quer(n >= 2, `abas: ${n}`);

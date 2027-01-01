@@ -1264,10 +1264,6 @@ html[data-estilo=relevo] .abas button{transition:background-color .45s cubic-bez
 .seg.desenho{padding:6px;gap:6px}
 .seg.desenho button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:98px;padding:12px 6px 10px;font-size:14px}
 .seg.desenho svg{width:50px;height:50px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
-/* gota da entrada no Relevo (app.js, gotaIntro): o conteúdo aparece depois dela */
-html[data-estilo=relevo] #app.gota-fim > * > *,html[data-estilo=relevo] #app.gota-fim > :not(:has(> *)){animation:gota-aparece .5s cubic-bezier(.3,.7,.3,1) both}
-@keyframes gota-aparece{from{opacity:0;filter:blur(9px)}to{opacity:1;filter:blur(0)}}
-@media (prefers-reduced-motion: reduce){html[data-estilo=relevo] #app.gota-fim *{animation:none!important;opacity:1}}
 /* enchimento líquido (estudo de foco, 25/12): a frente do preenchimento de segurar é uma onda que corre, como na pílula do estudo.
    A peça passa 16px da borda direita, para a onda sair de cena quando enche; o tempo e o toque continuam só no app.js. */
 html[data-estilo=relevo] :is(.hold,.segurar,.pac-n,.pacb-c) .seg-f{right:-16px;-webkit-mask:linear-gradient(#000,#000) left/calc(100% - 15px) 100% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='28' viewBox='0 0 16 28'%3E%3Cpath d='M0 0H8Q16 7 8 14Q0 21 8 28H0Z'/%3E%3C/svg%3E") right 0/16px 28px repeat-y;mask:linear-gradient(#000,#000) left/calc(100% - 15px) 100% no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='28' viewBox='0 0 16 28'%3E%3Cpath d='M0 0H8Q16 7 8 14Q0 21 8 28H0Z'/%3E%3C/svg%3E") right 0/16px 28px repeat-y}
@@ -1309,10 +1305,10 @@ html[data-estilo=relevo] .mapa-t.copias-t thead th:first-child{text-align:left}
   html[data-estilo=relevo] .mapa-t.copias-t tr{padding:14px 0}
   html[data-estilo=relevo] .mapa-t.copias-t th{border-bottom:0}
 }
-/* entrada do Relevo (gotaIntro): conteúdo escondido enquanto a gota entra; depois cartões vazios, só o relevo, e o texto volta */
-html[data-estilo=relevo] #app.gota-entra > *{visibility:hidden}
-html[data-estilo=relevo] #app.gota-vazio{pointer-events:none}
-html[data-estilo=relevo] #app.gota-vazio > * > *,html[data-estilo=relevo] #app.gota-vazio > :not(:has(> *)){opacity:0}
+/* entrada da tela: um fade de opacidade (Carlos, 1/1); sem gota, sem movimento de peças */
+#app.abre{animation:abre-entra .4s ease-out both}
+@keyframes abre-entra{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){#app.abre{animation:none}}
 
 /* ---------- Relevo completo (24/12, captura do iPhone do Carlos) ----------
    Todas as superfícies, não só as de algumas telas: base única, saltada com a sombra dupla; campos e trilhos afundados.

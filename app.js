@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 173;
+const VERSAO = 174;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -2054,7 +2054,7 @@ const FADE_ABA = { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both
 let telaSai = [], telaEntra = null;
 function trocaTela(fn) {
   const app = $('app');
-  if (menosMov.matches || /gota-/.test(app.className)) return fn();  // durante a entrada, a gota cuida da tela
+  if (menosMov.matches) return fn();
   const y = rolY(), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1, antigos = [...app.childNodes], op = +getComputedStyle(app).opacity;
   const anims = app.getAnimations({ subtree: true }).filter(a => a !== telaEntra).map(a => [a.effect.target, a.effect.pseudoElement, a.animationName, a.currentTime]);
   const rolados = [...app.querySelectorAll('.mapa-tab-w,.ia-ex')].map(e => [e, e.scrollLeft]);
@@ -2141,7 +2141,7 @@ async function carregar(silencioso) {
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = `ao vivo · ${hora(novo.agora)}`;
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
-    if (primeira) { gotaIntro(() => { render(); restaurarTela(); }); carregarFontes(); return; }
+    if (primeira) { $('app').classList.add('abre'); render(); restaurarTela(); carregarFontes(); return; }  // entrada: só um fade (Carlos, 1/1)
     if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); rolar(0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
@@ -2772,166 +2772,6 @@ carregar();
 }
 
 
-// ---------- gota do Relevo ----------
-// Movimento do estudo "tela de foco líquida" (Carlos, 25/12): as peças sobem e se fundem numa gota no centro; a peça maior
-// encolhe por último e vira a gota grande, que balança; dois pingos sobem para a massa e um pingo pende embaixo; a gota
-// reabre na peça maior e as outras saem dela; o conteúdo volta do borrão. Campo de distância com fusão suave, pintado na
-// placa de vídeo (WebGL) com luz pela inclinação da borda; sem WebGL, o mesmo campo em grade grossa no processador.
-// A gota não recebe toque (pointer-events:none). Só na entrada do aplicativo: abas e janelas trocam com fade (Carlos, 28/12).
-const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const gotaEscuro = () => { const ap = document.documentElement.dataset.aparencia; return ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches); };
-const gotaApp = () => document.getElementById('app');
-// relógio da gota: o tempo real, ou o do teste (KF_TESTE.relogio) para fotografar cada passo
-const gotaAgora = () => (window.KF_TESTE && window.KF_TESTE.relogio ? window.KF_TESTE.relogio() : performance.now());
-const gotaLimite = v => Math.max(0, Math.min(1, v));
-const gotaE = (t, a, b) => { const x = gotaLimite((t - a) / (b - a)); return x * x * (3 - 2 * x); };
-function gotaRets(els) {
-  return [...els].map(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width / 2, h: r.height / 2, r: Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 24, r.height / 2, r.width / 2) }; })
-    .filter(q => q.w > 8 && q.h > 8 && q.y - q.h < innerHeight && q.y + q.h > 0).slice(0, 12);
-}
-const GOTA_N = 16;
-// a cor da massa é a do fundo do Relevo (--bg), lida da página, para a gota não mudar de tom ao entregar a tela
-function gotaCores(esc) {
-  // mercúrio: MD = chão escuro refletido, MH = céu claro refletido, CO = coral do Relevo refletido no horizonte
-  const c = esc ? { F: [40, 46, 48], SB: [4, 6, 5], SA: .8, LA: .2, luz: 2.6, MD: [12, 14, 16], MH: [206, 212, 216], CO: [237, 160, 132] }
-    : { F: [211, 219, 214], SB: [112, 132, 122], SA: .62, LA: 1, luz: .55, MD: [70, 76, 80], MH: [246, 248, 249], CO: [237, 160, 132] };
-  try {
-    const e = document.createElement('i'); e.style.cssText = 'position:fixed;visibility:hidden;background:var(--bg)'; document.body.append(e);
-    const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); e.remove();
-    if (m && m.length >= 3 && (m.length < 4 || +m[3] === 1)) c.F = m.slice(0, 3).map(Number);
-  } catch (e) {}
-  return c;
-}
-// pintor na placa de vídeo: devolve pinta(formas, k) ou null. formas: [x, y, meia largura, meia altura, raio] em px de tela
-// mercúrio (28/12, mercurio.js, do coordenador): uma só placa WebGL, reaproveitada em todas as gotas; sem WebGL ou com o
-// contexto perdido, fica a reserva no processador (gotaCPU)
-let gotaM = null;
-function gotaGL() {
-  if (gotaM === false || !window.Mercurio) return null;
-  if (!gotaM) {
-    const cv = document.createElement('canvas'), m = window.Mercurio(cv);
-    if (!m) { gotaM = false; return null; }
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gotaM = false; });
-    gotaM = { cv, m };
-  }
-  const { cv, m } = gotaM;
-  return { cv, pinta(L, k, t, escuro) {
-    // f[5] é o tipo da peça: 2 gota, 5 cartão; a peça vai virando cartão ao assentar
-    m.quadro({ pecas: L.map(f => ({ x: f[0], y: f[1], w: f[2], h: f[3], q: f[5] || 2 })), escuro, t, alfa: 1, dpr: Math.min(devicePixelRatio || 1, 1.5) });
-  } };
-}
-// reserva sem WebGL: o mesmo campo em grade grossa (1/3 ou 1/4 da tela), no processador
-function gotaCPU(W, H, cor) {
-  const P = W > 900 ? 4 : 3, w = Math.ceil(W / P), hh = Math.ceil(H / P), cv = document.createElement('canvas');
-  cv.width = w; cv.height = hh;
-  const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh), { F, SB, SA, LA, MD, MH } = cor;
-  for (let i = 3; i < px.length; i += 4) px[i] = 255;
-  return { cv, pinta(L0, k) {
-    const L = L0.map(f => f.map(v => v / P)), km = Math.max(.01, k / P);
-    for (let y = 0, i = 0; y < hh; y++) for (let x = 0; x < w; x++, i++) {
-      let d = 1e3;
-      for (let j = 0; j < L.length; j++) {
-        const f = L[j], ax = Math.abs(x - f[0]) - f[2] + f[4], ay = Math.abs(y - f[1]) - f[3] + f[4];
-        const e = (ax > 0 && ay > 0 ? Math.sqrt(ax * ax + ay * ay) : ax > ay ? ax : ay) - f[4];
-        const dif = Math.abs(d - e);
-        if (dif < km) { const m = (km - dif) / km; d = (d < e ? d : e) - m * m * km * .25; } else if (e < d) d = e;
-      }
-      D[i] = d;
-    }
-    for (let y = 0, i = 0, c4 = 0; y < hh; y++) for (let x = 0; x < w; x++, i++, c4 += 4) {
-      const c = D[i]; let r = F[0], gg = F[1], b = F[2];
-      if (c < .5) {
-        // mercúrio na reserva: o tom segue a inclinação da borda, como na placa (mais claro embaixo)
-        const dn = D[(y < hh - 1 ? y + 1 : y) * w + x] - D[(y > 0 ? y - 1 : y) * w + x], t = Math.min(1, Math.max(0, .5 + dn * .35));
-        r = MD[0] + (MH[0] - MD[0]) * t; gg = MD[1] + (MH[1] - MD[1]) * t; b = MD[2] + (MH[2] - MD[2]) * t;
-      }
-      if (c > -.5) {
-        const m = c < .5 ? c + .5 : 1, s = D[(y > 2 ? y - 3 : 0) * w + (x > 1 ? x - 2 : 0)], l = D[(y < hh - 2 ? y + 2 : hh - 1) * w + (x < w - 2 ? x + 2 : w - 1)];
-        let a = 1 - (s + 2) / 7; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * (a > 1 ? 1 : a) * SA * m; r += (SB[0] - r) * a; gg += (SB[1] - gg) * a; b += (SB[2] - b) * a;
-        a = 1 - (l + 2) / 5; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * LA * m; r += (255 - r) * a; gg += (255 - gg) * a; b += (255 - b) * a;
-      }
-      px[c4] = r; px[c4 + 1] = gg; px[c4 + 2] = b;
-    }
-    g.putImageData(im, 0, 0);
-  } };
-}
-// A: formas de partida; B(): formas de chegada (medidas quando a gota começa a reabrir)
-// o: { IN, pausa, OUT, pingos, direto }. Resolve com a tela pronta ainda coberta; só então o canvas some.
-let gotaLarga = null;  // a placa é uma só: gota nova encerra na hora a anterior, inclusive a que ainda está sumindo
-function gotaCampo(A, B, o) {
-  return new Promise(resolve => {
-    gotaLarga?.();
-    const W = innerWidth, H = innerHeight, esc = gotaEscuro(), cor = gotaCores(esc);
-    const pintor = (window.KF_TESTE && window.KF_TESTE.semGL ? null : gotaGL()) || gotaCPU(W, H, cor), cv = pintor.cv;
-    cv.setAttribute('aria-hidden', 'true');
-    cv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:30;pointer-events:none;opacity:${o.direto ? 1 : 0};transition:opacity .09s linear`;
-    document.body.append(cv);
-    const sc = Math.max(.55, Math.min(1, W / 720)), RG = 100 * sc, RP = 45 * sc, KM = 30 * sc;
-    const CX = W / 2, CY = H * .4;
-    const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa, ep = o.pausa / 900;
-    // de cima para baixo, com a peça maior na frente: é ela que vira a gota grande e reabre primeiro
-    const ordem = fs => { const l = [...fs].sort((a, b) => a.y - b.y); let m = 0; l.forEach((f, i) => { if (f.w * f.h > l[m].w * l[m].h) m = i; }); l.unshift(l.splice(m, 1)[0]); return l; };
-    const AO = ordem(A), t0 = gotaAgora();
-    let raf = 0, tira = 0, Bx = null, feito = false;
-    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); resolve(); raf = requestAnimationFrame(() => { cv.style.transition = 'opacity .18s linear'; cv.style.opacity = '0'; }); tira = setTimeout(() => cv.remove(), 240); };
-    gotaLarga = () => { feito = true; cancelAnimationFrame(raf); clearTimeout(tira); cv.remove(); resolve(); };
-    setTimeout(fim, 6000);
-    const quadro = () => {
-      if (feito) return;
-      const now = gotaAgora(), t = now - t0, h = t - IN;
-      let forms, k;
-      if (t < solta) {
-        forms = AO;
-        k = i => { if (i === 0) return gotaE(t, IN * .57, IN); const d = Math.min(i, 6) * IN * .045; return gotaE(t, d, d + IN * .7); };
-      } else {
-        if (!Bx) { Bx = ordem(B()); if (!Bx.length) return fim(); }
-        forms = Bx;
-        const u = t - solta;
-        if (u > OUT) return fim();
-        k = i => { if (i === 0) return 1 - gotaE(u, 0, OUT * .4); const d = Math.min(i, 6) * OUT * .012; return 1 - gotaE(u, OUT * .22 + d, OUT * .92 + d); };
-      }
-      const bal = h > 0 ? Math.sin(h / 500 * Math.PI * 2) * .1 * Math.exp(-h / 1100) * (1 - gotaE(t, solta, solta + OUT * .4)) : 0;
-      const L = forms.map((f, i) => {
-        const p = k(i), q = 1 - p, gw = i ? RP : RG * (1 + bal), gh = i ? RP : RG * (1 - bal * .8), gy = i ? CY - 25 * sc : CY;
-        const w = f.w * q + gw * p; let hh = f.h * q + gh * p;
-        if (p > .15 && p < .95) hh = Math.min(hh, 100 * sc);  // no movimento, nada de placa: a altura fica até ~100 px
-        return [f.x * q + CX * p, f.y * q + gy * p, w, hh, Math.min(f.r * q + Math.min(gw, gh) * p, w, hh), 2 + 1.2 * (1 - p)];
-      });
-      if (o.pingos && h > 0) {
-        // dois pingos que nascem embaixo e sobem para a massa; um pingo que pende sob a gota
-        [[-60, 170, 70, 400, 1100], [60, 182, 58, 500, 1200]].forEach(([dx, dy, s, a, b]) => {
-          a *= ep; b *= ep;
-          const g = gotaE(h, a, a + 300 * ep) - gotaE(h, b - 200 * ep, b), p = gotaE(h, a + 100 * ep, b), r = s * sc / 2 * gotaLimite(g);
-          if (r > .5) L.push([CX + dx * sc * (1 - p), CY + (dy * (1 - p) - 70 * p) * sc, r, r, r, 2]);
-        });
-        const tl = Math.sin(gotaLimite((h - 300 * ep) / (700 * ep)) * Math.PI) * (1 - gotaE(h, 900 * ep, 1300 * ep));
-        if (tl > .02) L.push([CX, CY + 62 * sc, 26 * sc * tl, 40 * sc * tl, 26 * sc * tl, 2]);
-      }
-      pintor.pinta(L, .5 + (KM - .5) * gotaLimite(gotaE(t, 0, IN * .3) - gotaE(t, solta + OUT * .62, solta + OUT)), t0 ? (now - t0) / 1000 : 0, esc);
-      raf = requestAnimationFrame(quadro);
-    };
-    quadro();
-    if (!o.direto) requestAnimationFrame(() => { cv.style.opacity = '1'; });
-  });
-}
-// o conteúdo volta do borrão, dentro das peças já no lugar
-function gotaConteudo(app, espera) {
-  app.classList.add('gota-vazio');
-  app.classList.remove('gota-entra');
-  setTimeout(() => { app.classList.add('gota-fim'); app.classList.remove('gota-vazio'); setTimeout(() => app.classList.remove('gota-fim'), 560); }, espera);
-}
-// entrada: as caixas do carregamento se fundem na gota; fn() monta a tela escondida; a gota reabre nos cartões
-function gotaIntro(fn) {
-  const app = gotaApp();
-  if (!gotaOn() || !app) { fn(); return; }
-  const sk = gotaRets(app.querySelectorAll('.sk .q'));
-  app.classList.add('gota-entra');
-  fn();
-  const A = gotaRets(app.children);
-  if (!A.length) { app.classList.remove('gota-entra'); return; }
-  const P0 = sk.length ? sk : [{ x: innerWidth / 2, y: innerHeight * .4, w: 0, h: 0, r: 0 }];   // sem as caixas, a bola nasce do nada, no centro
-  gotaCampo(P0, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: 700, pausa: 900, OUT: 800, pingos: true, direto: true }).then(() => { gotaConteudo(app, 240); });
-}
 // ---------- elástico nas bordas (Rubber Band, Carlos 26/12) ----------
 // Arrastar ou rolar além do fim do conteúdo: a tela cede com resistência crescente e, ao soltar, volta com mola para o limite.
 // Só age quando o dedo está na borda e puxa para fora; o resto da rolagem é do navegador. Os botões de segurar, o pop-up
