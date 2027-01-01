@@ -45,6 +45,7 @@ function montar(opts) {
     if (nome === 'tarefas_srv_copias_pendentes') return opts.pendentes;
     if (nome === 'tarefas_srv_copia_cruzar') { log.rpc.push(args); if (opts.aoCruzar) opts.aoCruzar(args, clock); return null; }
     if (nome === 'tarefas_srv_copia_falhou') { log.falhou.push(args.p_id); return null; }
+    if (nome === 'tarefas_srv_copia_envio') { log.envio = (log.envio || []).concat([args]); return null; }
     throw new Error('rpc não simulada ' + nome);
   };
   const faccia = async () => opts.faccia || [];
@@ -57,7 +58,7 @@ function montar(opts) {
   return { ctx, log, clock };
 }
 const iso = s => new RealDate((s) * 1000).toISOString();
-const copia = (over = {}) => ({ id: 1, lead: 556, texto: 'Oi, tudo bem? Posso te mostrar um horário para a sua avaliação com a Dra. Kamila nesta semana?', em: iso(ENVIO_T - 8 * DIA), ...over });
+const copia = (over = {}) => ({ id: 1, lead: 556, texto: 'Oi, tudo bem? Posso te mostrar um horário para a sua avaliação com a Dra. Kamila nesta semana?', em: iso(ENVIO_T - 8 * DIA), ciclo: true, envio_resultado: null, ...over });
 const msgEquipe = (t, texto) => ({ type: 'outgoing', author: { type: 'internal' }, created_at: t, text: texto });
 const msgPaciente = t => ({ type: 'incoming', author: { type: 'external' }, created_at: t, text: 'ok' });
 const evMsg = (t, lead, talk, tipo = 'outgoing_chat_message') => ({ type: tipo, entity_type: 'lead', entity_id: lead, created_at: t, value_after: [{ message: { id: 'x', origin: 'o', talk_id: talk } }] });
@@ -226,4 +227,42 @@ test('paginação: a conversa é lida numa página de 100, sem parâmetro page n
   await ctx.cruzarCopias(30);
   const msgs = log.urls.filter(u => u.includes('/messages'));
   assert.ok(msgs.every(u => /\?limit=100$/.test(u)), msgs.join(' | '));
+});
+
+test('classificação: a pergunta simples vai como categoria, sem o texto (29/12)', async () => {
+  if (!ts) return;
+  const igual = msgEquipe(EMISSAO + 5 * H, 'Fica na Rua Waldemar Falcão, no Edifício Horto Office.');
+  const { ctx, log } = montar({
+    pendentes: [copia({ texto: 'Fica na Rua Waldemar Falcão, no Edifício Horto Office.' })],
+    mensagens: { 10: [igual] }, eventos: [evMsg(EMISSAO + 5 * H, 556, 10)],
+  });
+  await ctx.cruzarCopias(30);
+  assert.deepStrictEqual(log.envio.map(x => x.p_pergunta), ['endereco']);
+  assert.ok(!JSON.stringify(log.envio).includes('Waldemar'));
+});
+
+test('dia seguinte: copia sem ciclo fecha só a saída do envio, sem cruzar a conversa (29/12)', async () => {
+  if (!ts) return;
+  const igual = msgEquipe(ENVIO_T - 2 * DIA + 5 * H, copiadaTexto);
+  const { ctx, log } = montar({
+    pendentes: [copia({ ciclo: false, texto: copiadaTexto, em: iso(ENVIO_T - 2 * DIA) })],
+    mensagens: { 10: [igual] }, eventos: [evMsg(ENVIO_T - 2 * DIA + 5 * H, 556, 10)],
+  });
+  await ctx.cruzarCopias(30);
+  assert.strictEqual(log.envio.length, 1);
+  assert.strictEqual(log.envio[0].p_resultado, 'usada');
+  assert.strictEqual(log.rpc.length, 0);
+});
+test('ciclo de 7 dias com envio já fixado: não grava o envio de novo (sem contar duas vezes)', async () => {
+  if (!ts) return;
+  const igual = msgEquipe(EMISSAO + 5 * H, copiadaTexto);
+  const { ctx, log } = montar({
+    pendentes: [copia({ texto: copiadaTexto, envio_resultado: 'usada' })],
+    mensagens: { 10: [igual, msgPaciente(EMISSAO + 6 * H)] }, eventos: [evMsg(EMISSAO + 5 * H, 556, 10)],
+  });
+  await ctx.cruzarCopias(30);
+  assert.strictEqual(log.envio, undefined);
+  assert.strictEqual(log.rpc.length, 1);
+  assert.strictEqual(log.rpc[0].p_resultado, 'usada');
+  assert.strictEqual(log.rpc[0].p_respondeu, true);
 });

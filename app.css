@@ -446,6 +446,7 @@ h1::after{content:'';display:block;width:36px;height:4px;border-radius:2px;backg
 .radar .copy{text-align:left}
 .radar .link{align-self:flex-start}
 
+.saude-av{margin:10px 0 14px;padding:10px 14px;border-radius:14px;background:var(--ambbg);color:var(--ink);font-size:13.5px;line-height:1.45;text-wrap:pretty}
 .aviso-fechada{display:block;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--ambbg);color:var(--ink);font-size:13.5px;line-height:1.45}
 .aviso-fechada b{color:var(--amb)}
 .aviso-fechada i{font-style:normal;font-weight:600}
@@ -691,6 +692,11 @@ html[data-estilo=relevo] .gch .gch-ear{background:var(--coral-face);color:var(--
 .ag-dia time{font-variant-numeric:tabular-nums;color:var(--brown);font-weight:600}
 p.ag-dia{color:var(--soft)}
 .hist-fac{margin:0 0 8px;font-size:14px;color:var(--ink);line-height:1.45}
+.hor{margin:16px 0 0;padding:14px 16px 12px;border-radius:18px;background:var(--card)}  /* 29/12: caixa branca como a mensagem; Clássico sem recuo sobrando */
+.hor h3{margin:0 0 8px;font:600 12.5px Inter,sans-serif;color:var(--lil);letter-spacing:.01em}
+.hor-l{margin:0;padding:0;list-style:none;font-size:14.5px;color:var(--ink);line-height:1.5}
+.hor-x{margin:0;font-size:14px;color:var(--soft);line-height:1.45}
+html[data-estilo=relevo] .hor{background:var(--bg);box-shadow:var(--r-lift)}
 .mot.mand{color:var(--lil)}
 .d-lil{background:var(--lil)}
 
@@ -1011,6 +1017,7 @@ html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:none}
 .modelo-n b{flex:1 1 100%;overflow-wrap:anywhere}
 .modelo-n .mini{white-space:nowrap}
 .pz-sep{margin:14px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
+.emalerta .fila-quem{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--soft)}
 .selo{display:inline-flex;align-items:center;min-height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft);font-size:12px;font-weight:600;white-space:nowrap}
 /* líquido no carregamento (22/12): enche a caixa na cor dela até a fonte responder; o nível (--nv) vem do app.js */
 .liq{position:absolute;inset:0;z-index:0;border-radius:inherit;overflow:hidden;pointer-events:none;--cor:light-dark(#4aa3e6,#7cc4ff);--la:26%;--lb:13%;contain:strict}
@@ -1279,7 +1286,7 @@ html[data-estilo=relevo] .copy:not(.hold):not(.segurar){transition:background .4
 html[data-estilo=relevo] circle[stroke-dashoffset]{transition:stroke-dashoffset .6s cubic-bezier(.3,.9,.4,1)}
 
 /* Mapa de valores (só o Carlos): tabela com rolagem no celular */
-.mapa-btn{font:inherit;font-size:.9em;padding:5px 10px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+.mapa-btn{font:inherit;font-size:.9em;min-height:44px;padding:0 16px;display:inline-flex;align-items:center;border-radius:999px;border:0;background:var(--card);color:inherit;cursor:pointer}  /* 29/12: pílula suave, como o Relevo; sem contorno preto */
 .mapa-v{margin-top:8px}
 .mapa-h{font-size:.95em;margin:10px 0 4px}
 .mapa-tab-w{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -1325,13 +1332,13 @@ html[data-estilo=relevo]{
   --lilbg:color-mix(in srgb,var(--lil) 8%,var(--bg));
 }
 html[data-estilo=relevo] :is(.hero,.hero.feito,.hero.urg,.sos-box,.sos-box.ok,.radar,.emalerta,.adiar,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.tile,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.chip,.chip.zero,.pac-t,.pac-n,.nomes span,.nomes button,.ganchos button,.mini,.ghost,.filtro,.ia-ex button,.ia-pr-l button){border-color:transparent}
-html[data-estilo=relevo] :is(.hero,.hero.feito,.tile,.tile.zero,.chip,.chip.zero,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.adiar){box-shadow:var(--r-lift)}
-html[data-estilo=relevo] .hero.urg{box-shadow:inset 4px 0 0 var(--coral-d),var(--r-lift)}
+html[data-estilo=relevo] :is(.hero,.hero.feito,.tile,.tile.zero,.chip,.chip.zero,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.adiar,.saude-av){box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .hero.urg{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--coral-d) 55%,transparent),var(--r-lift)}
 html[data-estilo=relevo] .trilho .agora{background:var(--coral-d)}
-html[data-estilo=relevo] .sos-box{box-shadow:inset 4px 0 0 var(--red),var(--r-lift)}
-html[data-estilo=relevo] .sos-box.ok{box-shadow:inset 4px 0 0 var(--grn),var(--r-lift)}
-html[data-estilo=relevo] .radar{box-shadow:inset 4px 0 0 var(--amb),var(--r-lift)}
-html[data-estilo=relevo] .emalerta{box-shadow:inset 4px 0 0 var(--red),var(--r-lift)}
+html[data-estilo=relevo] .sos-box{box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .sos-box.ok{box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .radar{box-shadow:var(--r-lift)}
+html[data-estilo=relevo] .emalerta{box-shadow:var(--r-lift)}
 html[data-estilo=relevo] .chip.zero{box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] :is(.pac-t,.pac-n,.ghost,.mini,.filtro,.ia-ex button,.ia-pr-l button,.ganchos button,.nomes span,.nomes button){box-shadow:var(--r-lift-s)}
 html[data-estilo=relevo] .pac-t{border-radius:999px;background:var(--bg)}
@@ -1780,9 +1787,9 @@ html[data-estilo=relevo] :is(.obj .obj-t,.obj .obj-t b){color:var(--coral-t)}
 html[data-estilo=relevo] .arv-ob{width:100%;min-height:48px;justify-content:center;border-radius:999px;box-shadow:var(--h-cartao-s)}
 
 /* "Antes de encerrar" e "Confirmar consulta": mesma base das outras; a cor fica no título e na faixa */
-html[data-estilo=relevo] .fim{padding:16px 14px 8px;border-radius:28px;background:var(--bg);box-shadow:inset 4px 0 0 var(--coral-d),var(--h-cartao)}
-html[data-estilo=relevo] .fim.vivo{box-shadow:inset 4px 0 0 var(--red),var(--h-cartao)}
-html[data-estilo=relevo] .fim.ok{box-shadow:inset 4px 0 0 var(--grn),var(--h-cartao)}
+html[data-estilo=relevo] .fim{padding:16px 14px 8px;border-radius:28px;background:var(--bg);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--coral-d) 55%,transparent),var(--h-cartao)}
+html[data-estilo=relevo] .fim.vivo{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--red) 55%,transparent),var(--h-cartao)}
+html[data-estilo=relevo] .fim.ok{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--grn) 55%,transparent),var(--h-cartao)}
 html[data-estilo=relevo] .fim>p{color:var(--soft);opacity:1}
 html[data-estilo=relevo] .fim:not(.vivo):not(.ok) :is(h2,.pill){color:var(--coral-t)}
 html[data-estilo=relevo] .fim:not(.vivo):not(.ok) .pulso{background:var(--coral-d)}
@@ -2001,3 +2008,10 @@ html[data-estilo=relevo] .rs-n{text-align:left}
   .gaveta{top:calc(12px + env(safe-area-inset-top,0px));bottom:0;left:0;right:0;width:auto;max-width:none;border-radius:24px 24px 0 0;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
   html[data-estilo=relevo] .gaveta{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px));border-radius:28px 28px 0 0}
 }
+.nowrap{white-space:nowrap}
+.consulta p,.leg-c,.mapa-btn{text-wrap:pretty}
+
+/* Acabamento Impeccable (v180): SOS, Radar e Emergência no Relevo com borda inteira, sem faixa de um lado só */
+html[data-estilo=relevo] .sos-box:not(.ok),html[data-estilo=relevo] .emalerta.vivo{outline:1.5px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:-1.5px}
+html[data-estilo=relevo] .sos-box.ok{outline:1.5px solid color-mix(in srgb,var(--grn) 55%,transparent);outline-offset:-1.5px}
+html[data-estilo=relevo] .radar{outline:1.5px solid color-mix(in srgb,var(--amb) 55%,transparent);outline-offset:-1.5px}
