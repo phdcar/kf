@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 174;
+const VERSAO = 175;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1702,38 +1702,35 @@ const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe
 const PESO_Q = { red: 0, amb: 1, esp: 1, neu: 2, ok: 3 };
 const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (PESO_Q[a.q.st] ?? 2) - (PESO_Q[b.q.st] ?? 2) || ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
 
-// ---------- líquido no carregamento (Carlos, 22/12) ----------
-// Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa se enche devagar com um líquido na própria cor.
-// Não existe porcentagem real: o nível sobe desacelerando até 90% e só completa quando a fonte daquela caixa responde.
-// O líquido é só pintura por cima do vidro da caixa: nada espera por ele, e os dados aparecem assim que chegam.
+// ---------- carregamento (Carlos, 22/12; trocado por linhas que respiram em 1/1) ----------
+// Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa que depende de uma fonte mostra duas linhas
+// suaves na cor dela, com um brilho lento. Sem nível subindo e sem onda: nada finge progresso.
+// As linhas são só pintura por cima do vidro da caixa: nada espera por elas, e os dados aparecem assim que chegam.
 // Vale só para a primeira leitura; nas atualizações em segundo plano o conteúdo fica como está.
-// Se a fonte falha ou passa de 30 segundos, o líquido escoa e a caixa mostra o aviso dela ("Faccia fora do ar" etc.).
+// Quando a fonte responde, falha ou passa de 30 segundos, as linhas somem com fade (0,7 s); a caixa mostra o aviso dela se falhou.
 const LIQ = { lida: { D: false, F: false }, est: new Map(), raf: 0, t: 0 };
-const LIQ_PARADO = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 const FONTE_Q = { atr: 'D', meu: 'D', aval: 'D', equipe: 'D', cad: 'D' };  // as outras caixas dependem do Faccia ou do Kommo
 const COR_Q = { red: 'red', amb: 'amb', ok: 'grn' };  // sem cor de alerta: azul-claro
-// Enquanto carrega, a caixa ainda não sabe a cor de hoje: enche em azul-claro e só ganha a cor dela no fim (Carlos, 22/12).
+// Enquanto carrega, a caixa ainda não sabe a cor de hoje: as linhas são azul-claro e a caixa ganha a cor dela no fim (Carlos, 22/12).
 const liqCor = (el, e) => e.fase === 'carga' ? 'azul' : el.dataset.cor || 'azul';
 function liqFim(fonte, falhou) {
   LIQ.lida[fonte] = true;
-  for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e, falhou);
+  for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e);
   liqLigar();
 }
-function liqSoltar(e, falhou) {
-  if (falhou) { e.fase = 'seca'; e.alvo = -0.08; e.taxa = 1.5; }
-  else { e.fase = 'fim'; e.alvo = 1.12; e.taxa = 2.4; }
-}
-// depois de cada desenho: põe o líquido nas caixas que ainda esperam a fonte, no nível em que ele já estava
+// sem líquido: quando a fonte responde (ou falha, ou passa de 30 s), as linhas somem com fade
+function liqSoltar(e) { e.fase = 'sai'; e.sai = performance.now() + 700; }
+// depois de cada desenho: põe as linhas nas caixas que ainda esperam a fonte
 function liqSync() {
   document.querySelectorAll('[data-lq]').forEach(el => {
     const k = el.dataset.lq, fonte = el.dataset.fonte;
     let e = LIQ.est.get(k);
-    if (!e && !LIQ.lida[fonte]) { e = { n: 0, alvo: 0.9, taxa: 0.3, fonte, fase: 'carga', t0: performance.now(), sai: 0 }; LIQ.est.set(k, e); }
+    if (!e && !LIQ.lida[fonte]) { e = { fonte, fase: 'carga', t0: performance.now(), sai: 0 }; LIQ.est.set(k, e); }
     if (!e) return;
     let l = el.querySelector(':scope > .liq');
     if (!l) {
       l = document.createElement('div'); l.className = 'liq'; l.setAttribute('aria-hidden', 'true');
-      l.innerHTML = '<div class="liq-c"><div class="liq-s"><i></i><i></i></div></div>';
+      l.innerHTML = '<div class="esq"><i></i><i></i></div>';
       el.prepend(l); el.classList.add('liqd');
     }
     l.dataset.lk = k; l.dataset.cor = liqCor(el, e);
@@ -1742,18 +1739,14 @@ function liqSync() {
   liqLigar();
 }
 function liqPintar(l, e, t) {
-  l.style.setProperty('--nv', Math.max(0, Math.min(1, e.n)).toFixed(4));
   l.style.opacity = e.fase === 'sai' ? Math.max(0, (e.sai - t) / 700).toFixed(3) : '';
 }
 function liqLigar() { if (!LIQ.raf && LIQ.est.size) { LIQ.t = performance.now(); LIQ.raf = requestAnimationFrame(liqQuadro); } }
 function liqQuadro(t) {
-  const dt = Math.min(0.1, Math.max(0, (t - LIQ.t) / 1000)); LIQ.t = t; LIQ.raf = 0;
+  LIQ.t = t; LIQ.raf = 0;
   for (const [k, e] of LIQ.est) {
-    if (e.fase === 'carga' && t - e.t0 > 30000) liqSoltar(e, true);
-    if (LIQ_PARADO.matches) { if (e.fase === 'carga') e.n = 0.5; else LIQ.est.delete(k); continue; }  // sem movimento: nível fixo e some de uma vez
-    if (e.fase !== 'sai') e.n += (e.alvo - e.n) * (1 - Math.exp(-e.taxa * dt));
-    if (e.fase === 'fim' && e.n >= 0.995) { e.fase = 'sai'; e.sai = t + 700; }
-    if ((e.fase === 'sai' && t >= e.sai) || (e.fase === 'seca' && e.n <= 0)) LIQ.est.delete(k);
+    if (e.fase === 'carga' && t - e.t0 > 30000) liqSoltar(e);  // passou de 30 s: some como se a fonte tivesse respondido
+    if (e.fase === 'sai' && t >= e.sai) LIQ.est.delete(k);
   }
   document.querySelectorAll('.liq').forEach(l => {
     const e = LIQ.est.get(l.dataset.lk);
