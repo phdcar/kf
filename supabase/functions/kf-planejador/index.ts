@@ -32,7 +32,7 @@ function limpa(d) {
   return o;
 }
 // nomes dos botões da tela de edição: v é o valor guardado no post e nunca muda; n é o nome na tela; x marca removido
-const FIXOS = { formato: ['Reels'], tipo: [], funil: [], status: [ESPERA, APROVADO] };
+const FIXOS = { formato: ['Reels'], tipo: [], status: [ESPERA, APROVADO] };
 function limpaOpcoes(d) {
   const o = {};
   for (const [g, fixos] of Object.entries(FIXOS)) {
@@ -42,6 +42,7 @@ function limpaOpcoes(d) {
     if (o[g].some(x => !x.v || !x.n) || new Set(o[g].map(x => x.v.toLowerCase())).size !== l.length || new Set(nomes).size !== nomes.length) return null;
     if (fixos.some(f => !o[g].some(x => x.v === f && !x.x))) return null;
   }
+  o.funil = ['Topo', 'Meio', 'Fundo'].map(v => ({ v, n: v })); // não mudam: objetivo, intenção e métrica dependem deles
   return o;
 }
 async function versao() {
