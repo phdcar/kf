@@ -1333,7 +1333,7 @@ html[data-estilo=relevo]{
 }
 html[data-estilo=relevo] :is(.hero,.hero.feito,.hero.urg,.sos-box,.sos-box.ok,.radar,.emalerta,.adiar,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.tile,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.chip,.chip.zero,.pac-t,.pac-n,.nomes span,.nomes button,.ganchos button,.mini,.ghost,.filtro,.ia-ex button,.ia-pr-l button){border-color:transparent}
 html[data-estilo=relevo] :is(.hero,.hero.feito,.tile,.tile.zero,.chip,.chip.zero,.conv,.ia-ctx,.ia-btn,.ia-r .msg,.arv-ac,.arv-p,.arv-ob,.hist-com,.pr,.alerta,.msg,.aviso,.task.done,.ia-pr,.pac-pop,.adiar,.saude-av){box-shadow:var(--r-lift)}
-html[data-estilo=relevo] .hero.urg{box-shadow:inset 4px 0 0 var(--coral-d),var(--r-lift)}
+html[data-estilo=relevo] .hero.urg{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--coral-d) 55%,transparent),var(--r-lift)}
 html[data-estilo=relevo] .trilho .agora{background:var(--coral-d)}
 html[data-estilo=relevo] .sos-box{box-shadow:inset 4px 0 0 var(--red),var(--r-lift)}
 html[data-estilo=relevo] .sos-box.ok{box-shadow:inset 4px 0 0 var(--grn),var(--r-lift)}
@@ -1787,9 +1787,9 @@ html[data-estilo=relevo] :is(.obj .obj-t,.obj .obj-t b){color:var(--coral-t)}
 html[data-estilo=relevo] .arv-ob{width:100%;min-height:48px;justify-content:center;border-radius:999px;box-shadow:var(--h-cartao-s)}
 
 /* "Antes de encerrar" e "Confirmar consulta": mesma base das outras; a cor fica no título e na faixa */
-html[data-estilo=relevo] .fim{padding:16px 14px 8px;border-radius:28px;background:var(--bg);box-shadow:inset 4px 0 0 var(--coral-d),var(--h-cartao)}
-html[data-estilo=relevo] .fim.vivo{box-shadow:inset 4px 0 0 var(--red),var(--h-cartao)}
-html[data-estilo=relevo] .fim.ok{box-shadow:inset 4px 0 0 var(--grn),var(--h-cartao)}
+html[data-estilo=relevo] .fim{padding:16px 14px 8px;border-radius:28px;background:var(--bg);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--coral-d) 55%,transparent),var(--h-cartao)}
+html[data-estilo=relevo] .fim.vivo{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--red) 55%,transparent),var(--h-cartao)}
+html[data-estilo=relevo] .fim.ok{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--grn) 55%,transparent),var(--h-cartao)}
 html[data-estilo=relevo] .fim>p{color:var(--soft);opacity:1}
 html[data-estilo=relevo] .fim:not(.vivo):not(.ok) :is(h2,.pill){color:var(--coral-t)}
 html[data-estilo=relevo] .fim:not(.vivo):not(.ok) .pulso{background:var(--coral-d)}
