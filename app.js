@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 183;
+const VERSAO = 186;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1256,7 +1256,7 @@ function proxima(p) {
 }
 function heroi(p) {
   const cf = CONFIRMA.includes(p.id) && !atrasadas(p).length ? aConfirmar() : [];
-  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja">${ehPaciente(a.p) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(null, a.p))}" target="_blank" rel="noopener" data-cop="confirmar" data-ideia="modelo">Copiar e abrir no Kommo</a>` : `<button class="copy" data-a="copiar-hero">Copiar mensagem</button>`}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
+  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja">${ehPaciente(a.p) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(null, a.p))}" target="_blank" rel="noopener" data-cop="confirmar" data-ideia="modelo">Copiar e abrir no Kommo</a>` : `<button class="copy" data-a="copiar-hero">Copiar mensagem</button>`}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
   const pr = proxima(p);
   // plano feito, mas o Kommo mostra paciente esperando resposta: o dia não acabou (Carlos, 10/12)
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
@@ -1767,7 +1767,9 @@ const quadrosDe = p => ehDono(p) ? quadrosCarlos(p) : quadrosEquipe(p);
 // primeiro o que pede ação agora (vermelho), depois o de hoje (amarelo), depois o resto; no empate vale a ordem fixa abaixo
 const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe', 'clinica', 'cad', 'vem'];
 const PESO_Q = { red: 0, amb: 1, esp: 1, neu: 2, ok: 3 };
-const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (PESO_Q[a.q.st] ?? 2) - (PESO_Q[b.q.st] ?? 2) || ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
+// a ordem da tela é a de sempre (vermelho primeiro). Caixa que ainda espera dado (n '…') fica com peso neutro até o dado chegar:
+// assim nenhuma caixa vazia passa na frente de uma pendência vermelha (coordenador, 1/1)
+const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (a.q.n === '…' ? 2 : (PESO_Q[a.q.st] ?? 2)) - (b.q.n === '…' ? 2 : (PESO_Q[b.q.st] ?? 2)) || ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
 
 // ---------- carregamento (Carlos, 22/12; trocado por linhas que respiram em 1/1) ----------
 // Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa que depende de uma fonte mostra duas linhas
@@ -1775,7 +1777,7 @@ const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (PESO_Q[a.q.st] ?
 // As linhas são só pintura por cima do vidro da caixa: nada espera por elas, e os dados aparecem assim que chegam.
 // Vale só para a primeira leitura; nas atualizações em segundo plano o conteúdo fica como está.
 // Quando a fonte responde, falha ou passa de 30 segundos, as linhas somem de uma vez (sem movimento); a caixa mostra o aviso dela se falhou.
-const LIQ = { lida: { D: false, F: false }, est: new Map(), raf: 0, t: 0 };
+const LIQ = { lida: { D: false, F: false }, est: new Map(), raf: 0, t: 0, semResp: false };
 const FONTE_Q = { atr: 'D', meu: 'D', aval: 'D', equipe: 'D', cad: 'D' };  // as outras caixas dependem do Faccia ou do Kommo
 const COR_Q = { red: 'red', amb: 'amb', ok: 'grn' };  // sem cor de alerta: azul-claro
 // Enquanto carrega, a caixa ainda não sabe a cor de hoje: as linhas são azul-claro e a caixa ganha a cor dela no fim (Carlos, 22/12).
@@ -1785,8 +1787,8 @@ function liqFim(fonte, falhou) {
   for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e);
   liqLigar();
 }
-// sem movimento na abertura: quando a fonte responde (ou falha, ou passa de 30 s), as linhas somem de uma vez
-function liqSoltar(e) { e.fase = 'sai'; e.sai = 0; }
+// handoff (coordenador, 1/1): quando a fonte responde (ou falha, ou passa de 30 s), o esqueleto some em 0,2 s no mesmo lugar
+function liqSoltar(e) { e.fase = 'sai'; e.sai = performance.now() + 350; }  // handoff: o borrão some em 0,35 s e o conteúdo, que já estava no lugar, fica nítido
 // depois de cada desenho: põe as linhas nas caixas que ainda esperam a fonte
 function liqSync() {
   document.querySelectorAll('[data-lq]').forEach(el => {
@@ -1797,7 +1799,7 @@ function liqSync() {
     let l = el.querySelector(':scope > .liq');
     if (!l) {
       l = document.createElement('div'); l.className = 'liq'; l.setAttribute('aria-hidden', 'true');
-      l.innerHTML = '<div class="esq"><i></i><i></i></div>';
+      l.innerHTML = '';
       el.prepend(l); el.classList.add('liqd');
     }
     l.dataset.lk = k; l.dataset.cor = liqCor(el, e);
@@ -1806,22 +1808,29 @@ function liqSync() {
   liqLigar();
 }
 function liqPintar(l, e, t) {
-  l.style.opacity = e.fase === 'sai' ? Math.max(0, (e.sai - t) / 700).toFixed(3) : '';
+  l.style.opacity = e.fase === 'sai' ? Math.max(0, (e.sai - t) / 350).toFixed(3) : '';
 }
 function liqLigar() { if (!LIQ.raf && LIQ.est.size) { LIQ.t = performance.now(); LIQ.raf = requestAnimationFrame(liqQuadro); } }
 function liqQuadro(t) {
   LIQ.t = t; LIQ.raf = 0;
+  let expirou = false;
   for (const [k, e] of LIQ.est) {
-    if (e.fase === 'carga' && t - e.t0 > 30000) liqSoltar(e);  // passou de 30 s: some como se a fonte tivesse respondido
+    if (e.fase === 'carga' && t - e.t0 > 30000) {  // passou de 30 s sem resposta: some e a caixa passa a dizer que não conseguiu ler
+      liqSoltar(e); LIQ.lida[e.fonte] = true; expirou = true;
+      if (e.fonte === 'F') LIQ.semResp = true;
+    }
     if (e.fase === 'sai' && t >= e.sai) LIQ.est.delete(k);
   }
   document.querySelectorAll('.liq').forEach(l => {
     const e = LIQ.est.get(l.dataset.lk);
     if (e) liqPintar(l, e, t); else { l.parentElement?.classList.remove('liqd'); l.remove(); }
   });
+  if (expirou && !formAberto()) redesenhar();  // desenha o aviso nas caixas que não tiveram resposta
   liqLigar();
 }
 
+const AVISO_TXT = 'Não consegui ler agora.';
+const AVISO_CAP = '<small class="qn-aviso">Não consegui ler agora</small>';
 function quadroHTML(q) {
   const rows = q.rows.slice(0, MAXQ), resto = q.rows.length - rows.length;
   const li = r => `<li class="${r.cls || ''}"><button type="button" ${r.at}><i class="d ${r.c || ''}"></i><span class="n">${esc(r.n)}</span>${r.ico ? `<span class="ico">${r.ico}</span>` : ''}${r.sinal ? `<span class="sinal">${esc(r.sinal)}</span>` : ''}${r.h ? `<span class="h ${r.hc || ''}">${esc(r.h)}</span>` : ''}</button></li>`;
@@ -1829,10 +1838,12 @@ function quadroHTML(q) {
   const lendo = !F && (FONTE_Q[q.k] || 'F') === 'F' && !q.rows.length;
   const st = lendo && q.st === 'ok' ? 'esp' : q.st === 'ok' && !q.n ? 'esp' : q.st;
   const vazio = lendo && !/^Lendo/.test(q.vazio) ? 'Lendo o Kommo e o Faccia…' : q.vazio;
-  const n = q.n === '…' || lendo ? '…' : q.st === 'ok' && !q.n ? '0' : q.n;
+  // passou de 30 s sem resposta (ou o Faccia ou o Kommo falharam): a caixa diz isso, sem cor de alerta, com um toque para tentar de novo
+  const sem = (lendo && LIQ.semResp) || (q.k === 'agenda' && !!F?.agendaErro) || (q.k === 'esp' && !!F?.pendenciasErro && !F?.pendencias);
+  const n = sem ? '—' : q.n === '…' || lendo ? '…' : q.st === 'ok' && !q.n ? '0' : q.n;
   const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
   const onda = q.k === 'esp' && (q.st === 'red' || q.st === 'amb') ? `<i class="qonda${q.st === 'amb' ? ' onda-amb' : ''}" aria-hidden="true"></i>` : '';
-  return `<div class="q glass q-${st}${q.k === 'radar' ? ' q-radar' : ''}${q.k === 'hoje' ? ' q-hoje' : ''}" data-q="${q.k}" data-lq="${esc(aba)}-${q.k}" data-fonte="${FONTE_Q[q.k] || 'F'}" data-cor="${COR_Q[st] || 'azul'}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${esc(vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
+  return `<div class="q glass q-${st}${q.k === 'radar' ? ' q-radar' : ''}${q.k === 'hoje' ? ' q-hoje' : ''}" data-q="${q.k}" data-lq="${esc(aba)}-${q.k}" data-fonte="${FONTE_Q[q.k] || 'F'}" data-cor="${COR_Q[st] || 'azul'}">${onda}<button type="button" class="qh" data-qa="${q.k}" aria-label="${esc(q.t)}: abrir a lista"><span class="qn">${n}${de}</span><span class="ql">${esc(q.l)}${sem ? AVISO_CAP : ''}</span>${q.st === 'red' && !onda ? '<i class="pulsa" aria-hidden="true"></i>' : ''}${CHEV}</button><ul>${rows.length ? rows.map(li).join('') : `<li class="vazio">${sem ? `${AVISO_TXT} <button type="button" class="tentar" data-tentar>Tentar de novo</button>` : esc(vazio)}</li>`}${resto > 0 ? `<li class="mais"><button type="button" data-qa="${q.k}">e mais ${resto}</button></li>` : ''}</ul></div>`;
 }
 // pulso do dia: quantas feitas e a linha do dia (8h às 19h) com cada coisa marcada no lugar em que aconteceu
 function pulso(p, texto) {
@@ -2312,13 +2323,16 @@ function arrumarNomes(f) {
 async function carregarFontes() {
   if (!chave || !D) return;
   const antes = F?.sinais ? new Set(esperandoIds()) : null;
-  try { F = arrumarNomes(await funcao({ acao: 'fontes' })); fontesEm = Date.now(); liqFim('F'); }
+  try { F = arrumarNomes(await funcao({ acao: 'fontes' })); fontesEm = Date.now(); LIQ.semResp = false; liqFim('F'); }
   catch (e) { liqFim('F', true); if (!F) F = { agendaErro: 'Não consegui ler a agenda do Faccia agora.', pendenciasErro: 'Não consegui ler as pendências do Kommo agora.' }; }
   if (!formAberto()) redesenhar();
   if (F?.sinais?.feitos > 0) carregar(true);  // o Kommo acabou de marcar tarefas: traz já, sem esperar
   // mensagem nova no Kommo para quem está com a página aberta: aviso curto com o nome
   if (antes && F?.sinais) { const p = pessoa(aba), novos = p ? esperandoDe(p).filter(x => !antes.has(chaveEsp(x))) : []; if (novos.length && !formAberto() && !avisoDe(p)) toast(novos.length === 1 ? `Mensagem nova: ${novos[0].nome}. Veja em Responder agora.` : `${novos.length} mensagens novas no Kommo. Veja em Responder agora.`); }
 }
+// "Tentar de novo" na caixa que não conseguiu ler: volta a mostrar o carregamento e pede as fontes outra vez
+function tentarFontes() { LIQ.semResp = false; LIQ.lida.F = false; F = null; redesenhar(); carregarFontes(); }
+document.addEventListener('click', e => { if (e.target.closest('[data-tentar]')) tentarFontes(); });
 const chaveEsp = x => `${x.id || x.nome}`;
 const esperandoIds = () => { const p = pessoa(aba); return p ? esperandoDe(p).map(chaveEsp) : []; };
 addEventListener('hashchange', () => { if (!D) return; quadro = null; if (!$('hist').hidden) fecharHist(); if (!$('iaf').hidden) fecharIA(); if (!$('folha').hidden) fecharFolha(); escolherAba(); abertos.clear(); adiando = null; mudando = null; desfazendo = null; mandando = null; vendoAj = null; foco = null; vista = 'fazer'; trocaTela(() => { render(); rolar(0); }); });
