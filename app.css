@@ -1019,14 +1019,13 @@ html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:none}
 .emalerta .fila-quem{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--soft)}
 .selo{display:inline-flex;align-items:center;min-height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft);font-size:12px;font-weight:600;white-space:nowrap}
 /* carregamento (Carlos, 1/1): cada caixa que espera o Faccia ou o Kommo mostra duas linhas estáticas, na cor dela; somem sem efeito quando a resposta chega. Sem movimento na abertura (Carlos, 1/1). */
-.liq{position:absolute;inset:0;z-index:0;border-radius:inherit;overflow:hidden;pointer-events:none;--cor:light-dark(#4aa3e6,#7cc4ff);--la:26%;--lb:13%;contain:strict}
+.liq{position:absolute;inset:0;z-index:2;border-radius:inherit;overflow:hidden;pointer-events:none;contain:strict}
 .liq[data-cor=red]{--cor:var(--red)}.liq[data-cor=amb]{--cor:var(--amb)}.liq[data-cor=grn]{--cor:var(--grn)}
 .liqd>:not(.liq):not(.qonda){position:relative;z-index:1}
 .liqd:has(li:not(.vazio))>.liq{display:none}  /* com linhas de verdade na caixa, as linhas que respiram não aparecem por cima (Carlos, 1/1) */
-.esq{position:absolute;left:18px;right:18px;bottom:18px;display:grid;gap:9px;pointer-events:none}
-.esq i{display:block;position:relative;height:9px;border-radius:5px;overflow:hidden;background:color-mix(in srgb,var(--cor) 16%,transparent)}
-.esq i+i{width:38%;height:7px}
-.esq i:first-child{width:62%}
+/* carregamento (Carlos, 1/1): a caixa já está no lugar, borrada, enquanto o Faccia ou o Kommo respondem; quando a resposta chega, o borrão some (0,35 s) e o conteúdo fica nítido */
+.liq{background:color-mix(in srgb,var(--card) 30%,transparent);backdrop-filter:blur(7px) saturate(.9);-webkit-backdrop-filter:blur(7px) saturate(.9)}
+@media(prefers-reduced-motion:reduce){.liq{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,var(--card) 70%,transparent)}}
 /* texto sempre limpo por cima do líquido: o aviso de leitura vai numa plaquinha, e o resto ganha um contorno suave do fundo da caixa */
 .liqd li.vazio{width:fit-content;max-width:100%;margin:2px 0 0 -6px;padding:3px 6px;border-radius:8px;background:color-mix(in srgb,var(--card) 86%,transparent);color:var(--ink)}
 .liqd .qh,.liqd li:not(.vazio){text-shadow:0 0 3px var(--card),0 0 6px var(--card)}

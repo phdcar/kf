@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 183;
+const VERSAO = 184;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1766,8 +1766,8 @@ const quadrosDe = p => ehDono(p) ? quadrosCarlos(p) : quadrosEquipe(p);
 // ordem dos quadros (Carlos, 11/12: "coloque em cima as prioridades, que nem esperando e radar"):
 // primeiro o que pede ação agora (vermelho), depois o de hoje (amarelo), depois o resto; no empate vale a ordem fixa abaixo
 const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe', 'clinica', 'cad', 'vem'];
-const PESO_Q = { red: 0, amb: 1, esp: 1, neu: 2, ok: 3 };
-const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (PESO_Q[a.q.st] ?? 2) - (PESO_Q[b.q.st] ?? 2) || ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
+// ordem fixa (coordenador, 1/1): as caixas ficam na mesma posição durante a espera e depois; a cor não muda a ordem, então não há salto
+const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
 
 // ---------- carregamento (Carlos, 22/12; trocado por linhas que respiram em 1/1) ----------
 // Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa que depende de uma fonte mostra duas linhas
@@ -1785,8 +1785,8 @@ function liqFim(fonte, falhou) {
   for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e);
   liqLigar();
 }
-// sem movimento na abertura: quando a fonte responde (ou falha, ou passa de 30 s), as linhas somem de uma vez
-function liqSoltar(e) { e.fase = 'sai'; e.sai = 0; }
+// handoff (coordenador, 1/1): quando a fonte responde (ou falha, ou passa de 30 s), o esqueleto some em 0,2 s no mesmo lugar
+function liqSoltar(e) { e.fase = 'sai'; e.sai = performance.now() + 350; }  // handoff: o borrão some em 0,35 s e o conteúdo, que já estava no lugar, fica nítido
 // depois de cada desenho: põe as linhas nas caixas que ainda esperam a fonte
 function liqSync() {
   document.querySelectorAll('[data-lq]').forEach(el => {
@@ -1797,7 +1797,7 @@ function liqSync() {
     let l = el.querySelector(':scope > .liq');
     if (!l) {
       l = document.createElement('div'); l.className = 'liq'; l.setAttribute('aria-hidden', 'true');
-      l.innerHTML = '<div class="esq"><i></i><i></i></div>';
+      l.innerHTML = '';
       el.prepend(l); el.classList.add('liqd');
     }
     l.dataset.lk = k; l.dataset.cor = liqCor(el, e);
@@ -1806,7 +1806,7 @@ function liqSync() {
   liqLigar();
 }
 function liqPintar(l, e, t) {
-  l.style.opacity = e.fase === 'sai' ? Math.max(0, (e.sai - t) / 700).toFixed(3) : '';
+  l.style.opacity = e.fase === 'sai' ? Math.max(0, (e.sai - t) / 350).toFixed(3) : '';
 }
 function liqLigar() { if (!LIQ.raf && LIQ.est.size) { LIQ.t = performance.now(); LIQ.raf = requestAnimationFrame(liqQuadro); } }
 function liqQuadro(t) {
