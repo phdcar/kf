@@ -159,7 +159,7 @@
 
     tcond: { f: 'Tem desconto? Dá para parcelar?',
       r: 'Você respondeu na hora e voltou para a consulta',
-      m: '{nome}, tem sim: o tratamento sai com 8% de desconto à vista ou em até 12x no cartão. O plano e o valor a Dra. Kamila monta com você na consulta, a partir do que você deseja. O que você gostaria de resolver primeiro?',
+      m: '{nome}, as condições são conversadas na clínica, depois da avaliação, quando já sabemos o que faz sentido para você. O plano e o valor a Dra. Kamila monta com você na consulta, a partir do que você deseja. O que você gostaria de resolver primeiro?',
       p: 'Quem pergunta e recebe a resposta na hora confia mais. Só depois a conversa volta para o que a pessoa quer cuidar.',
       n: ['“12x sem juros”', 'Outro percentual ou mais parcelas', '“Vou ver com a doutora”'],
       o: [['Disse o que quer resolver', 'convite'], ['Quanto custa o tratamento?', 'tvalor'], ['Achei o tratamento caro', 'tcaro'], ['Vou pensar', 'pensar'], ['Parou de responder', 'silencio']] },

@@ -24,7 +24,7 @@ window.OBJECOES = [
   {
     id: 'caro', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Achei caro', titulo_lista: 'Achei o tratamento caro', arvore: 'qualcaro',
     falas: ['caro', 'orcamento', 'orçamento', 'sem dinheiro', 'nao tenho condic', 'não tenho condic', 'apertad', 'puxado'],
-    conduta: 'Descubra se o que pesa é o momento ou o valor. Se for o valor, volte ao que a consulta entrega. Se a pessoa perguntar por desconto ou parcela: 8% à vista ou até 12x no cartão, sem negociar além disso. Se for o momento, combine uma data.',
+    conduta: 'Descubra se o que pesa é o momento ou o valor. Se for o valor, volte ao que a consulta entrega. Se a pessoa perguntar por desconto ou parcela: diga com gentileza que as condições são conversadas na clínica, depois da avaliação, sem negociar por mensagem. Se for o momento, combine uma data.',
     abordagens: [
       { nome: 'Acolher', base: 'Entrevista motivacional: pergunta aberta', mensagem: '[Nome], obrigada por me falar com sinceridade. O que pesa mais para você agora, o momento ou o valor?' },
       { nome: 'Valor', base: 'SPIN: implicação', mensagem: '[Nome], você me contou que [a queixa] te incomoda há um tempo. Quero entender o que é prioridade para você agora: como isso pesa no seu dia a dia?' },
@@ -66,10 +66,10 @@ window.OBJECOES = [
   {
     id: 'promocao', tema: 'Valor', quem: 'Renata e Deise', titulo: 'Tem desconto ou promoção?', arvore: 'tcond',
     falas: ['desconto', 'promocao', 'promoção', 'black friday', 'condicao especial', 'condição especial'],
-    conduta: 'Responda na hora: 8% de desconto à vista ou até 12x no cartão. Depois volte para o que a pessoa quer cuidar.',
+    conduta: 'Responda na hora que as condições são conversadas na clínica, depois da avaliação. Depois volte para o que a pessoa quer cuidar.',
     abordagens: [
-      { nome: 'Direta', base: 'Regra do Carlos (31/12)', mensagem: '[Nome], tem sim: o tratamento sai com 8% de desconto à vista ou em até 12x no cartão. O plano a Dra. Kamila monta com você na consulta. O que você gostaria de cuidar primeiro?' },
-      { nome: 'Valor', base: 'SPIN: benefício dito pela pessoa', mensagem: '[Nome], são 8% à vista ou até 12x no cartão, e o plano da Dra. pode ser feito por etapas, no seu ritmo. O que você gostaria de ver de diferente no espelho?' },
+      { nome: 'Direta', base: 'Regra do Carlos (28/12)', mensagem: '[Nome], as condições são conversadas na clínica, depois da avaliação com a Dra. Kamila, quando já sabemos o que faz sentido para você. O que você gostaria de cuidar primeiro?' },
+      { nome: 'Valor', base: 'SPIN: benefício dito pela pessoa', mensagem: '[Nome], as condições são conversadas na clínica, e o plano da Dra. pode ser feito por etapas, no seu ritmo. O que você gostaria de ver de diferente no espelho?' },
     ],
     recomendada: 0,
     porque: 'Quem pergunta e recebe a resposta na hora confia mais. A pergunta logo depois devolve a conversa para o que a pessoa quer.',
@@ -287,7 +287,7 @@ window.OBJECOES = [
     ],
     recomendada: 1,
     porque: 'A pessoa já gostou do plano. Começar pela prioridade da pessoa torna a decisão menor e mais fácil.',
-    nao_diga: ['Um valor diferente do plano que a Dra. montou', '"Faço um desconto se fechar hoje"', 'Condição diferente de 8% à vista ou até 12x no cartão'],
+    nao_diga: ['Um valor diferente do plano que a Dra. montou', '"Faço um desconto se fechar hoje"', 'Qualquer percentual ou parcela combinado por mensagem'],
     proximo_passo: 'Registre a prioridade da pessoa no Kommo e avise a Deise, que conversa com a pessoa na clínica.',
   },
   {
