@@ -115,7 +115,7 @@ h1,h2,h3,p{margin:0}[hidden]{display:none!important}
 <section id="brief" aria-label="Briefing" hidden><div class="paineis"><div class="pn"><h2>Status do plano</h2><div id="g-status"></div></div><div class="pn"><h2>Tipo</h2><div class="rosca" id="g-tipo"></div></div><div class="pn"><h2>Ambiente</h2><div class="rosca" id="g-amb"></div></div></div><div id="ambs"></div></section>
 <section id="cock" aria-label="Cockpit" hidden></section>
 <section id="cal" aria-label="Calendário de postagem" hidden><div class="mes"><button class="ico" data-m="-1" aria-label="Mês anterior"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg></button><h2 id="m-nome"></h2><button class="ico" data-m="1" aria-label="Próximo mês"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg></button><button class="btn hoje" data-m="0">Hoje</button></div><div class="sem"></div><div id="dias"></div><div class="listas"><div><h3 id="d-nome"></h3><div id="d-lista"></div></div><div id="semdata"><h3>Sem data</h3><div id="s-lista"></div></div></div></section>
-<p class="pe"><span id="dica">Toque num cartão para abrir. Segure para arrastar.</span><br>Versão 2.0</p>
+<p class="pe"><span id="dica">Toque num cartão para abrir. Segure para arrastar.</span><br>Versão 2.1</p>
 </div>
 
 <style>
@@ -186,7 +186,7 @@ ol.passos{list-style:none;margin:0;padding:0}ol.passos li{display:grid;grid-temp
 <script>
 {
 const $=id=>document.getElementById(id),novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const ETAPAS=[['ideias','Ideias'],['producao','Em produção'],['prontos','Prontos para postar']],FORMATOS=['Reels','Carrossel','Foto'],TIPOS=['Tela Dividida','React','Teses e Ganchos','Caixinha de Pergunta','Conteúdo de Respiro'],PESSOAS=['Kamila','Vivi','Malu','Carlos'],RESP=PESSOAS.slice(0,3),ESPERA='Aguardando aprovação de Kamila',FUNIL=['Topo','Meio','Fundo'],APROVADO='Aprovado por Kamila',STATUS=['Em produção','A gravar','Gravando','Aguardando aprovação de Kamila',APROVADO];
+const ETAPAS=[['ideias','Na Garagem'],['producao','Na Pista'],['prontos','Chegada']],FORMATOS=['Reels','Carrossel','Foto'],TIPOS=['Tela Dividida','React','Teses e Ganchos','Caixinha de Pergunta','Conteúdo de Respiro'],PESSOAS=['Kamila','Vivi','Malu','Carlos'],RESP=PESSOAS.slice(0,3),ESPERA='Aguardando aprovação de Kamila',FUNIL=['Topo','Meio','Fundo'],APROVADO='Aprovado por Kamila',STATUS=['Em produção','A gravar','Gravando','Aguardando aprovação de Kamila',APROVADO];
 const tipoDe=x=>TIPOS.find(t=>t.toLowerCase()===String(x||'').toLowerCase())||x||'';
 function quandoTexto(x){const d=new Date(x||'');return isNaN(d)?'':d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short',...(d.getFullYear()!==new Date().getFullYear()&&{year:'numeric'})}).replace(/\./g,'')+', '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
 const nomeEtapa=e=>ETAPAS.find(x=>x[0]===e)[1],calmo=matchMedia('(prefers-reduced-motion:reduce)');
@@ -194,7 +194,7 @@ let leva=null,db=null,posts=new Map(),els=new Map(),arr=null,pend=null,editando=
 
 /* quadro */
 $('quadro').innerHTML=ETAPAS.map(([k,n])=>`<section class="col" data-e="${k}" aria-label="${n}"><header><h2>${n}</h2><span class="conta">0</span></header><div class="lista"><p class="vazio">${k==='ideias'?'Nenhuma ideia aqui ainda':'Nenhum post aqui ainda'}</p></div></section>`).join('');
-const quadro=$('quadro'),CURTO=['Ideias','Produção','Prontos'];
+const quadro=$('quadro'),CURTO=ETAPAS.map(x=>x[1]);
 $('abas').innerHTML=CURTO.map((n,i)=>`<button data-i="${i}">${n}<b>0</b></button>`).join('');
 const alvoX=i=>Math.min(quadro.children[i].offsetLeft-quadro.children[0].offsetLeft,quadro.scrollWidth-quadro.clientWidth);
 const vaiPara=i=>quadro.scrollTo({left:alvoX(i),behavior:calmo.matches?'auto':'smooth'});
@@ -261,7 +261,7 @@ const posEntre=(a,b)=>a==null&&b==null?0:a==null?b-1000:b==null?a+1000:(a+b)/2;
 function move(id,e,i,comAviso){
   const p=posts.get(id);if(!p)return;
   const v=daEtapa(e,id),pos=i?posEntre(v[i-1]?.[1].pos,v[i]?.[1].pos):topoDe(e),mudou=etapa(p)!==e;
-  grava(id,{...p,etapa:e,pos}).then(ok=>{if(ok&&mudou&&comAviso)avisa('Foi para '+nomeEtapa(e),()=>{const at=posts.get(id);if(at)grava(id,{...at,etapa:etapa(p),pos:p.pos})})});
+  grava(id,{...p,etapa:e,pos}).then(ok=>{if(ok&&mudou&&comAviso)avisa('Foi para a '+nomeEtapa(e).replace('Na ',''),()=>{const at=posts.get(id);if(at)grava(id,{...at,etapa:etapa(p),pos:p.pos})})});
 }
 let relogio;
 function avisa(x,desfaz){
@@ -390,7 +390,7 @@ $('ficha').addEventListener('submit',ev=>{
   const aprovou=d.status===APROVADO&&p?.status!==APROVADO&&novo.etapa!=='prontos';
   if(aprovou){novo.etapa='prontos';novo.pos=topoDe('prontos');volta=null}
   if(!passa(novo))limpaFiltro();
-  const g=grava(id,novo);fecha();if(aprovou){vaiPara(2);g.then(ok=>ok&&avisa('Aprovado. Foi para Prontos para postar'))}else if(!p)vaiPara(0);g.then(ok=>{if(!ok&&!$('folha').open){$('post').close();abre(p?id:null,d)}});
+  const g=grava(id,novo);fecha();if(aprovou){vaiPara(2);g.then(ok=>ok&&avisa('Aprovado. Foi para a Chegada'))}else if(!p)vaiPara(0);g.then(ok=>{if(!ok&&!$('folha').open){$('post').close();abre(p?id:null,d)}});
 });
 $('cancela').onclick=fecha;$('nova').onclick=()=>abre(null);
 $('folha').addEventListener('click',ev=>{if(ev.target===$('folha')&&JSON.stringify(leitura())===inicial)fecha()});
@@ -401,7 +401,7 @@ let aberto=null;
 function texto(el,x){el.textContent=x||'A definir';el.classList.toggle('falta',!x)}
 function preenchePost(){
   const p=posts.get(aberto);if(!p){$('post').close();return}
-  $('v-tt').textContent=p.titulo||'Sem título';texto($('v-resp'),p.resp);texto($('v-amb'),nomeAmb(p.ambiente));const k=ETAPAS.findIndex(x=>x[0]===etapa(p));$('v-volta').hidden=!k;if(k)$('v-volta').textContent='Voltar para '+ETAPAS[k-1][1];$('v-leg').hidden=!p.legenda;desenhaComs();texto($('v-capa'),p.capa);
+  $('v-tt').textContent=p.titulo||'Sem título';texto($('v-resp'),p.resp);texto($('v-amb'),nomeAmb(p.ambiente));const k=ETAPAS.findIndex(x=>x[0]===etapa(p));$('v-volta').hidden=!k;if(k)$('v-volta').textContent='Voltar para a '+ETAPAS[k-1][1].replace('Na ','');$('v-leg').hidden=!p.legenda;desenhaComs();texto($('v-capa'),p.capa);
   const ps=p.passos||[],o=$('v-passos');o.textContent='';o.hidden=!ps.length;$('v-sempassos').hidden=!!ps.length;
   ps.forEach((x,i)=>{const l=document.createElement('li'),n=document.createElement('span'),t=document.createElement('span');n.className='num';n.textContent=i+1;t.textContent=x;l.append(n,t);o.append(l)});
   const g=$('v-legenda');texto(g,p.legenda);if(p.legenda){g.textContent='';for(const x of p.legenda.split(/(#[\p{L}\p{N}_]+)/u)){if(x[0]==='#'&&x.length>1){const b=document.createElement('b');b.textContent=x;g.append(b)}else g.append(x)}}
@@ -418,7 +418,7 @@ $('v-edita').onclick=()=>{const id=aberto;$('post').close();volta=id;abre(id)};
 async function copia(b,x){const t=b.textContent;if(b.dataset.t)return;b.dataset.t=1;try{await navigator.clipboard.writeText(x);b.textContent='Copiado'}catch{b.textContent='Não copiou'}setTimeout(()=>{b.textContent=t;delete b.dataset.t},1600)}
 $('v-copia').onclick=()=>{const p=posts.get(aberto);if(p)copia($('v-copia'),[p.titulo,p.capa&&'Capa do conteúdo\n'+p.capa,p.passos?.length&&'Desenvolvimento\n'+p.passos.map((t,i)=>i+1+'. '+t).join('\n'),p.legenda&&'Legenda\n'+p.legenda,(p.referencia||p.refs?.length)&&'Referências\n'+[p.referencia,...(p.refs||[]).map(x=>x.u)].filter(Boolean).join('\n')].filter(Boolean).join('\n\n'))};
 $('v-leg').onclick=()=>{const p=posts.get(aberto);if(p)copia($('v-leg'),p.legenda)};
-$('v-dup').onclick=()=>{const p=posts.get(aberto);if(!p)return;const id=novoId(),n={...p,titulo:((p.titulo||'Sem título')+' (cópia)').slice(0,140),etapa:'ideias',status:'',quando:'',pos:topoDe('ideias'),criado:Date.now()};$('post').close();if(!passa(n))limpaFiltro();grava(id,n).then(ok=>ok&&avisa('Cópia criada em Ideias',()=>grava(id,null)));vaiPara(0)};
+$('v-dup').onclick=()=>{const p=posts.get(aberto);if(!p)return;const id=novoId(),n={...p,titulo:((p.titulo||'Sem título')+' (cópia)').slice(0,140),etapa:'ideias',status:'',quando:'',pos:topoDe('ideias'),criado:Date.now()};$('post').close();if(!passa(n))limpaFiltro();grava(id,n).then(ok=>ok&&avisa('Cópia criada na Garagem',()=>grava(id,null)));vaiPara(0)};
 $('v-volta').onclick=()=>{const p=posts.get(aberto);if(!p)return;const k=ETAPAS.findIndex(x=>x[0]===etapa(p));$('post').close();move(aberto,ETAPAS[k-1][0],0,true);vaiPara(k-1)};
 /* título editável no próprio cartão aberto */
 function fechaTitulo(salva){const t=$('v-te');if(t.hidden)return;const x=t.value.trim(),p=posts.get(aberto);t.hidden=true;$('v-titulo').hidden=false;if(salva&&p&&x&&x!==p.titulo)grava(aberto,{...p,titulo:x})}
@@ -589,7 +589,7 @@ function servidor(chave){
 let chave=new URLSearchParams(location.search).get('k')||'';
 try{if(chave)localStorage.setItem('kf-plan-chave',chave);else if(chave=localStorage.getItem('kf-plan-chave')||'')history.replaceState(null,'',location.pathname+'?k='+encodeURIComponent(chave)+location.hash)}catch{}
 /* versão nova chega sozinha, sem interromper quem está escrevendo */
-setInterval(async()=>{if(document.visibilityState!=='visible'||document.querySelector('dialog[open]')||arr||leva)return;try{const n=(await(await fetch('versao.json?'+Date.now(),{cache:'no-store'})).json()).v;if(n&&n!=='2.0')location.reload()}catch{}},300000);
+setInterval(async()=>{if(document.visibilityState!=='visible'||document.querySelector('dialog[open]')||arr||leva)return;try{const n=(await(await fetch('versao.json?'+Date.now(),{cache:'no-store'})).json()).v;if(n&&n!=='2.1')location.reload()}catch{}},300000);
 
 /* rascunho sobrevive à atualização da página */
 function rascunho(){try{return JSON.parse(localStorage.getItem('kf-rascunho'))}catch{return null}}
