@@ -31,12 +31,26 @@ function limpa(d) {
   o.refs = (Array.isArray(d?.refs) ? d.refs : []).slice(0, 20).map(r => ({ r: txt(r?.r, 60), u: txt(r?.u, 600) })).filter(r => /^https:\/\//i.test(r.u));
   return o;
 }
+// nomes dos botões da tela de edição: v é o valor guardado no post e nunca muda; n é o nome na tela; x marca removido
+const FIXOS = { formato: ['Reels'], tipo: [], funil: [], status: [ESPERA, APROVADO] };
+function limpaOpcoes(d) {
+  const o = {};
+  for (const [g, fixos] of Object.entries(FIXOS)) {
+    const l = d?.[g]; if (!Array.isArray(l) || l.length > 60) return null;
+    o[g] = l.map(x => ({ v: txt(x?.v, CAMPOS[g]).trim(), n: txt(x?.n, 32).trim(), ...(x?.x ? { x: true } : {}) }));
+    const nomes = o[g].filter(x => !x.x).map(x => x.n.toLowerCase());
+    if (o[g].some(x => !x.v || !x.n) || new Set(o[g].map(x => x.v.toLowerCase())).size !== l.length || new Set(nomes).size !== nomes.length) return null;
+    if (fixos.some(f => !o[g].some(x => x.v === f && !x.x))) return null;
+  }
+  return o;
+}
 async function versao() {
-  const [p, c] = await Promise.all([
+  const [p, c, e] = await Promise.all([
     db.from('plan_posts').select('mudou_em').order('mudou_em', { ascending: false }).limit(1),
     db.from('plan_comentarios').select('mudou_em').order('mudou_em', { ascending: false }).limit(1),
+    db.from('plan_extras').select('mudou_em').eq('id', 'opcoes').limit(1),
   ]);
-  return (certo(p)[0]?.mudou_em || '') + '|' + (certo(c)[0]?.mudou_em || '');
+  return (certo(p)[0]?.mudou_em || '') + '|' + (certo(c)[0]?.mudou_em || '') + '|' + (certo(e)[0]?.mudou_em || '');
 }
 async function vapid() {
   const s = certo(await db.from('plan_extras').select('dados').eq('id', 'vapid').maybeSingle());
@@ -94,11 +108,18 @@ Deno.serve(async req => {
       const v = await versao();
       if (q.v === v) return json({ igual: true });
       if (!eu.visto_em || Date.now() - new Date(eu.visto_em) > 3e5) await db.from('plan_pessoas').update({ visto_em: agora() }).eq('id', eu.id);
-      const [p, c] = await Promise.all([
+      const [p, c, e] = await Promise.all([
         db.from('plan_posts').select('id,dados').is('apagado_em', null).limit(1000),
         db.from('plan_comentarios').select('id,post,autor,pessoa,texto,criado_em').is('apagado_em', null).order('criado_em').limit(5000),
+        db.from('plan_extras').select('dados').eq('id', 'opcoes').maybeSingle(),
       ]);
-      return json({ v, eu: { nome: eu.nome, papel: eu.papel }, posts: certo(p).map(x => [x.id, x.dados]), coms: certo(c).map(x => [x.id, { post: x.post, autor: x.autor, meu: G || x.pessoa === eu.id, texto: x.texto, em: +new Date(x.criado_em) }]) });
+      return json({ v, eu: { nome: eu.nome, papel: eu.papel }, opcoes: certo(e)?.dados || null, posts: certo(p).map(x => [x.id, x.dados]), coms: certo(c).map(x => [x.id, { post: x.post, autor: x.autor, meu: G || x.pessoa === eu.id, texto: x.texto, em: +new Date(x.criado_em) }]) });
+    }
+    if (q.acao === 'opcoes') {
+      if (!G && eu.papel !== 'dra') return json({ erro: 'Só a Dra. Kamila e o gestor mudam os botões.' }, 403);
+      const d = limpaOpcoes(q.dados); if (!d) return json({ erro: 'Confira os nomes dos botões.' }, 400);
+      certo(await db.from('plan_extras').upsert({ id: 'opcoes', dados: d, mudou_em: agora() }));
+      return json({ ok: true });
     }
     if (q.acao === 'cockpit') return json({ cockpit: certo(await db.from('plan_extras').select('dados').eq('id', 'cockpit').maybeSingle())?.dados || null });
 
