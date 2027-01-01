@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 184;
+const VERSAO = 185;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1766,8 +1766,10 @@ const quadrosDe = p => ehDono(p) ? quadrosCarlos(p) : quadrosEquipe(p);
 // ordem dos quadros (Carlos, 11/12: "coloque em cima as prioridades, que nem esperando e radar"):
 // primeiro o que pede ação agora (vermelho), depois o de hoje (amarelo), depois o resto; no empate vale a ordem fixa abaixo
 const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe', 'clinica', 'cad', 'vem'];
-// ordem fixa (coordenador, 1/1): as caixas ficam na mesma posição durante a espera e depois; a cor não muda a ordem, então não há salto
-const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
+const PESO_Q = { red: 0, amb: 1, esp: 1, neu: 2, ok: 3 };
+// a ordem da tela é a de sempre (vermelho primeiro). Caixa que ainda espera dado (n '…') fica com peso neutro até o dado chegar:
+// assim nenhuma caixa vazia passa na frente de uma pendência vermelha (coordenador, 1/1)
+const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (a.q.n === '…' ? 2 : (PESO_Q[a.q.st] ?? 2)) - (b.q.n === '…' ? 2 : (PESO_Q[b.q.st] ?? 2)) || ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
 
 // ---------- carregamento (Carlos, 22/12; trocado por linhas que respiram em 1/1) ----------
 // Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa que depende de uma fonte mostra duas linhas
