@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 177;
+const VERSAO = 178;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1179,7 +1179,7 @@ function resumoTopo(p) {
   const feito = [fe && pl(fe, 'feita', 'feitas'), ad && pl(ad, 'adiada', 'adiadas')].filter(Boolean).join(' e ');
   // "Tudo resolvido" só depois de conferir o Kommo (regra de 10/12)
   // sem plano gravado para hoje (equipe), não há o que resolver: não dizer "Tudo resolvido" (Isis, 17/12)
-  const frase1 = lista1 ? `${lista1}.` : !semPlano(p) && (ehDono(p) || kommoLido()) ? '<span class="g">Tudo resolvido.</span>' : semPlano(p) ? '<span class="g">O plano de hoje ainda não chegou.</span>' : '<span class="g">Plano feito. Conferindo o Kommo…</span>';
+  const frase1 = lista1 ? `${lista1}.` : !semPlano(p) && (ehDono(p) || kommoLido()) ? '<span class="g">Tudo resolvido.</span>' : semPlano(p) ? '<span class="g">O plano de hoje ainda não chegou.</span>' : '<span class="g">Plano feito. Lendo o Kommo…</span>';
   return `<p class="rtopo">${frase1}${feito ? ` <span class="rs-f">${feito}.</span>` : ''}</p>`;
 }
 
@@ -1246,7 +1246,7 @@ function heroi(p) {
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
   if (!pr && !esp.length && kh.length) return `<article class="hero"><span class="hero-k">Plano feito · falta o Kommo de hoje</span><h3>${kh.length} ${kh.length > 1 ? 'tarefas do Kommo vencem' : 'tarefa do Kommo vence'} hoje</h3><p class="hero-x">${esc(listaNomes(kh.map(t => t.lead?.nome || t.texto).filter(Boolean)))}.</p><div class="hero-a"><button class="copy" data-pv-ir="hoje">Ver no Panorama</button></div></article>`;
   if (!pr && esp.length) return `<article class="hero urg"><span class="hero-k">Plano feito · falta responder</span><h3>${esp.length} ${esp.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta</h3><p class="hero-x">${esc(listaNomes(esp.map(x => x.nome).filter(Boolean)))}. ${esp.length > 1 ? 'Escreveram e ainda não tiveram' : 'Escreveu e ainda não teve'} resposta no Kommo.</p><div class="hero-a"><button class="copy" data-vai="responder">${esp.length > 1 ? 'Ver quem são' : 'Ver quem é'}</button></div></article>`;
-  if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Conferindo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
+  if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Lendo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
   if (!pr && semPlano(p)) return `<article class="hero"><span class="hero-k">Plano de hoje</span><h3>O plano de hoje ainda não chegou.</h3><p class="hero-x">Quando o plano for gravado, as tarefas aparecem aqui. ${esc(p.nome)}, veja com o Carlos se ele não aparecer até o início do dia.</p></article>`;
   if (!pr && !lista(p).length) return `<article class="hero"><span class="hero-k">Sem tarefas hoje</span><h3>Nada marcado para você hoje.</h3><p>Quando algo chegar, aparece aqui.</p></article>`;
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
@@ -1259,7 +1259,7 @@ function heroi(p) {
 function frase(p) {
   const at = atrasadas(p).length, f = faltam(p).length;
   if (at) return `${at === 1 ? 'Uma coisa espera' : at + ' coisas esperam'} desde ontem ou antes. Comece por ${at === 1 ? 'esta pessoa' : 'estas pessoas'}.`;
-  if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : !kommoLido() ? 'O plano da manhã está feito. Conferindo o Kommo…' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
+  if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : !kommoLido() ? 'O plano da manhã está feito. Lendo o Kommo…' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
   return p.plano?.sub || '';
 }
 
@@ -1626,8 +1626,8 @@ function quadrosEquipe(p) {
   const agFut = F?.agenda ? F.agenda.itens.filter(a => a.dia > F.agenda.hoje && a.p && a.p !== 'Reserva') : [];
   return [
     { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (velhos ? 'red' : 'amb') : 'ok', vivo: true,
-      rows: esp.map(x => linhaEsp(x, comDono)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando resposta',
-      html: () => { if (comDono) pedirContagem(); return legendaTipo(comDono) + (blocoResponder(p, comDono) || vazioQ(lido ? 'Ninguém esperando resposta no Kommo 🌷' : 'Conferindo o Kommo…')); } },
+      rows: esp.map(x => linhaEsp(x, comDono)), vazio: !lido ? 'Lendo o Kommo…' : 'Ninguém esperando resposta',
+      html: () => { if (comDono) pedirContagem(); return legendaTipo(comDono) + (blocoResponder(p, comDono) || vazioQ(lido ? 'Ninguém esperando resposta no Kommo 🌷' : 'Lendo o Kommo…')); } },
     { k: 'atr', l: 'Atrasadas', t: 'Atrasadas', n: atr.length, st: atr.length ? 'red' : 'ok',
       rows: atr.map(t => linhaT(t, 'atr')), vazio: 'Nada ficou para trás',
       html: () => secao(p, gAtr, ts) || vazioQ('Nada ficou para trás. Obrigado 🌷') },
@@ -1680,7 +1680,7 @@ function quadrosCarlos(p) {
       vazio: F ? 'Nada fora do lugar' : 'Lendo o Kommo e o Faccia…',
       html: () => (blocoAlertas(p) || '') + blocoSemPasso(p) || vazioQ('Nada fora do lugar agora.') },
     { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (esp.some(x => minDesde(x) >= 120) ? 'red' : 'amb') : 'ok', vivo: true,
-      rows: esp.map(x => linhaEsp(x, true)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando',
+      rows: esp.map(x => linhaEsp(x, true)), vazio: !lido ? 'Lendo o Kommo…' : 'Ninguém esperando',
       html: () => { pedirContagem(); return legendaTipo(true) + (blocoResponder(p, true) || vazioQ('Ninguém esperando resposta no Kommo 🌷')); } },
     { k: 'equipe', l: 'Equipe', t: 'Equipe', n: eq.reduce((s, x) => s + lista(x).filter(t => t.estado === 'feita').length, 0), de: eq.reduce((s, x) => s + lista(x).length, 0), st: eq.some(x => atrasadas(x).length) ? 'red' : 'azul',
       rows: eq.map(x => { const l = lista(x), a = atrasadas(x).length; return { n: x.nome, h: a ? pl(a, 'atrasada', 'atrasadas') : `${l.filter(t => t.estado === 'feita').length} de ${l.length} feitas`, c: a ? 'r' : 'g', hc: a ? 'r' : '', at: 'data-qa="equipe"' }; }),
@@ -1704,10 +1704,10 @@ const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (PESO_Q[a.q.st] ?
 
 // ---------- carregamento (Carlos, 22/12; trocado por linhas que respiram em 1/1) ----------
 // Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa que depende de uma fonte mostra duas linhas
-// suaves na cor dela, com um brilho lento. Sem nível subindo e sem onda: nada finge progresso.
+// estáticas, na cor dela. Sem nível subindo, sem onda e sem brilho: nada finge progresso nem se mexe na abertura.
 // As linhas são só pintura por cima do vidro da caixa: nada espera por elas, e os dados aparecem assim que chegam.
 // Vale só para a primeira leitura; nas atualizações em segundo plano o conteúdo fica como está.
-// Quando a fonte responde, falha ou passa de 30 segundos, as linhas somem com fade (0,7 s); a caixa mostra o aviso dela se falhou.
+// Quando a fonte responde, falha ou passa de 30 segundos, as linhas somem de uma vez (sem movimento); a caixa mostra o aviso dela se falhou.
 const LIQ = { lida: { D: false, F: false }, est: new Map(), raf: 0, t: 0 };
 const FONTE_Q = { atr: 'D', meu: 'D', aval: 'D', equipe: 'D', cad: 'D' };  // as outras caixas dependem do Faccia ou do Kommo
 const COR_Q = { red: 'red', amb: 'amb', ok: 'grn' };  // sem cor de alerta: azul-claro
@@ -1718,8 +1718,8 @@ function liqFim(fonte, falhou) {
   for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e);
   liqLigar();
 }
-// sem líquido: quando a fonte responde (ou falha, ou passa de 30 s), as linhas somem com fade
-function liqSoltar(e) { e.fase = 'sai'; e.sai = performance.now() + 700; }
+// sem movimento na abertura: quando a fonte responde (ou falha, ou passa de 30 s), as linhas somem de uma vez
+function liqSoltar(e) { e.fase = 'sai'; e.sai = 0; }
 // depois de cada desenho: põe as linhas nas caixas que ainda esperam a fonte
 function liqSync() {
   document.querySelectorAll('[data-lq]').forEach(el => {
@@ -1761,7 +1761,7 @@ function quadroHTML(q) {
   // enquanto o Faccia e o Kommo não respondem, a caixa vazia diz que está lendo; não afirma "nada" nem "tudo certo" antes da hora
   const lendo = !F && (FONTE_Q[q.k] || 'F') === 'F' && !q.rows.length;
   const st = lendo && q.st === 'ok' ? 'esp' : q.st === 'ok' && !q.n ? 'esp' : q.st;
-  const vazio = lendo && !/^(Lendo|Conferindo)/.test(q.vazio) ? 'Lendo o Kommo e o Faccia…' : q.vazio;
+  const vazio = lendo && !/^Lendo/.test(q.vazio) ? 'Lendo o Kommo e o Faccia…' : q.vazio;
   const n = q.n === '…' || lendo ? '…' : q.st === 'ok' && !q.n ? '0' : q.n;
   const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
   const onda = q.k === 'esp' && (q.st === 'red' || q.st === 'amb') ? `<i class="qonda${q.st === 'amb' ? ' onda-amb' : ''}" aria-hidden="true"></i>` : '';
@@ -2134,7 +2134,7 @@ async function carregar(silencioso) {
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = `ao vivo · ${hora(novo.agora)}`;
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
-    if (primeira) { $('app').classList.add('abre'); setTimeout(() => $('app').classList.remove('abre'), 500); render(); restaurarTela(); carregarFontes(); return; }  // entrada: só um fade (Carlos, 1/1); a classe sai ao fim, sem deixar animação na tela
+    if (primeira) { render(); restaurarTela(); carregarFontes(); return; }  // entrada sem movimento (Carlos, 1/1)
     if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); rolar(0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;

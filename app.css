@@ -1012,7 +1012,7 @@ html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:none}
 .modelo-n .mini{white-space:nowrap}
 .pz-sep{margin:14px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
 .selo{display:inline-flex;align-items:center;min-height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft);font-size:12px;font-weight:600;white-space:nowrap}
-/* carregamento (Carlos, 1/1): cada caixa que espera o Faccia ou o Kommo mostra duas linhas que respiram, na cor dela; somem com fade quando a resposta chega */
+/* carregamento (Carlos, 1/1): cada caixa que espera o Faccia ou o Kommo mostra duas linhas estáticas, na cor dela; somem sem efeito quando a resposta chega. Sem movimento na abertura (Carlos, 1/1). */
 .liq{position:absolute;inset:0;z-index:0;border-radius:inherit;overflow:hidden;pointer-events:none;--cor:light-dark(#4aa3e6,#7cc4ff);--la:26%;--lb:13%;contain:strict}
 .liq[data-cor=red]{--cor:var(--red)}.liq[data-cor=amb]{--cor:var(--amb)}.liq[data-cor=grn]{--cor:var(--grn)}
 .liqd>:not(.liq):not(.qonda){position:relative;z-index:1}
@@ -1021,10 +1021,6 @@ html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:none}
 .esq i{display:block;position:relative;height:9px;border-radius:5px;overflow:hidden;background:color-mix(in srgb,var(--cor) 16%,transparent)}
 .esq i+i{width:38%;height:7px}
 .esq i:first-child{width:62%}
-.esq i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--cor) 24%,transparent) 50%,transparent);transform:translate3d(-100%,0,0);animation:esq-brilho 2.6s ease-in-out infinite}
-.esq i+i::after{animation-delay:.35s}
-@keyframes esq-brilho{0%{transform:translate3d(-100%,0,0)}45%,100%{transform:translate3d(100%,0,0)}}
-@media(prefers-reduced-motion:reduce){.esq i::after{animation:none;display:none}}
 /* texto sempre limpo por cima do líquido: o aviso de leitura vai numa plaquinha, e o resto ganha um contorno suave do fundo da caixa */
 .liqd li.vazio{width:fit-content;max-width:100%;margin:2px 0 0 -6px;padding:3px 6px;border-radius:8px;background:color-mix(in srgb,var(--card) 86%,transparent);color:var(--ink)}
 .liqd .qh,.liqd li:not(.vazio){text-shadow:0 0 3px var(--card),0 0 6px var(--card)}
@@ -1305,10 +1301,6 @@ html[data-estilo=relevo] .mapa-t.copias-t thead th:first-child{text-align:left}
   html[data-estilo=relevo] .mapa-t.copias-t tr{padding:14px 0}
   html[data-estilo=relevo] .mapa-t.copias-t th{border-bottom:0}
 }
-/* entrada da tela: um fade de opacidade (Carlos, 1/1); sem gota, sem movimento de peças */
-#app.abre{animation:abre-entra .4s ease-out both}
-@keyframes abre-entra{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion: reduce){#app.abre{animation:none}}
 
 /* ---------- Relevo completo (24/12, captura do iPhone do Carlos) ----------
    Todas as superfícies, não só as de algumas telas: base única, saltada com a sombra dupla; campos e trilhos afundados.
