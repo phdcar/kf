@@ -94,7 +94,7 @@ dialog::backdrop{background:#241c1a66}dialog[open]{animation:sobe .45s cubic-bez
 .campo{width:100%;min-height:42px;border:0;border-radius:13px;padding:9px 12px;background:var(--bg);box-shadow:var(--in);resize:none;appearance:none;line-height:1.35;--in:inset 2px 2px 4px #a9b6ad,inset 4px 5px 9px #c0cac3,inset -3px -3px 7px #fff}.campo::placeholder{color:#66716b}
 .ops{display:flex;flex-wrap:wrap;gap:7px}.ops label{position:relative}.ops input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
 .ops span{display:grid;place-items:center;min-height:36px;padding:4px 12px;border-radius:99px;background:var(--face);box-shadow:var(--upS);font-size:13.5px;font-weight:600;color:var(--soft);transition:box-shadow .2s}.ops input:checked+span{background:var(--pil);color:var(--escuro);box-shadow:var(--upP)}.ops input:focus-visible+span{outline:2px solid var(--rust);outline-offset:3px}
-.ops label{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#ficha,#ficha *{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}#ficha input,#ficha textarea{user-select:text;-webkit-user-select:text}.preso,.preso *{user-select:none!important;-webkit-user-select:none!important}.preso .ops,.preso input,.preso textarea,.preso button{pointer-events:none}
 .tirado{display:none!important}#extras,#v-extras{display:contents}
 .jig [data-campo]>:not(.jr,.jc,.ops){display:none!important}.jr{display:flex;align-items:center;gap:10px;margin-bottom:5px}.jl{flex:1;min-width:0;height:36px;border:0;border-radius:10px;padding:0 10px;background:#ffffff8c;box-shadow:inset 0 0 0 1.5px #ea735059;font:600 16px/1.2 inherit;font-family:inherit;color:var(--ink);appearance:none}.jl:focus,.jc:focus,.jt .campo:focus{outline:2px solid var(--rust);outline-offset:1px}.jc{font-size:16px;color:var(--soft)}
 .tira.fixa{position:relative;left:auto;top:auto;flex:none}#j-mais{display:grid;gap:9px;border-top:1px solid #c6d0c9;padding-top:14px}#j-mais[hidden]{display:none}#j-mais>b{font-size:14.5px;margin-top:4px}.volta{min-height:38px;padding:0 14px;font-size:14px;color:var(--rust)}.jt{display:grid;grid-template-columns:118px minmax(0,1fr);gap:9px;align-items:center;font-size:12.5px;line-height:1.25;color:var(--soft)}.jt .campo{font-size:16px;color:var(--ink)}
@@ -157,7 +157,7 @@ ol.passos{list-style:none;margin:0;padding:0}ol.passos li{display:grid;grid-temp
 
 <script>
 {
-const VERSAO='3.7',$=id=>document.getElementById(id),novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const VERSAO='3.8',$=id=>document.getElementById(id),novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const ETAPAS=[['ideias','Ideias'],['producao','Em produção'],['prontos','Prontos para postar']],ESPERA='Aguardando aprovação de Kamila',APROVADO='Aprovado por Kamila';
 /* botões que a equipe pode mudar. v: valor guardado no post, nunca muda; n: nome na tela; x: removido */
 const PADRAO={formato:['Reels','Carrossel','Foto'],tipo:['Tela Dividida','React','Teses e Ganchos','Caixinha de Pergunta','Conteúdo de Respiro'],funil:['Topo','Meio','Fundo'],status:['Em produção','A gravar','Gravando',ESPERA,APROVADO]},GRUPOS={formato:'Formato',tipo:'Tipo de Reels',funil:'Estratégia',status:'Status de produção'},LIGS={objetivo:'Objetivo',intencao:'Intenção',metrica:'Métrica'},TODOS={...GRUPOS,...LIGS},FIXOS={formato:['Reels'],funil:['Topo','Meio','Fundo'],status:[ESPERA,APROVADO]};
@@ -460,8 +460,19 @@ async function jigConclui(){
   const ordem=o=>JSON.stringify(Object.keys(PADRAO).map(g=>o[g]))+JSON.stringify(o.liga)+JSON.stringify(o.textos),b=$('salva');if(ordem(novo)===ordem(OPC)){jigSai();return}
   b.disabled=true;try{await db.opcoes(novo);OPC=novo;jigSai(tirou);desenha(false)}catch(e){jigErro(e?.msg||'Não consegui salvar os botões. Tente de novo.')}b.disabled=false;
 }
+/* enquanto o dedo não sai da tela, nada pode ser tocado nem selecionado (o iPhone trata toque longo como seleção de texto) */
+let preso=0;const semSelecao=()=>{const q=getSelection();if(q.rangeCount)q.removeAllRanges()};
+function prende(alvo){
+  if(!podeAprovar()||jig)return;const f=$('ficha'),n=++preso;f.classList.add('preso');document.activeElement?.blur();semSelecao();
+  const solta=()=>setTimeout(()=>{if(n!==preso)return;preso=0;semSelecao();f.classList.remove('preso')},150);
+  for(const e of['touchend','touchcancel'])alvo.addEventListener(e,solta,{once:true});   /* o botão tocado sai da página: o fim do toque só chega nele */
+  for(const e of['pointerup','touchend'])addEventListener(e,solta,{once:true,capture:true});setTimeout(solta,4000);
+}
+document.addEventListener('selectionchange',()=>{if(preso)semSelecao()});
+document.addEventListener('selectstart',ev=>{const a=ev.target.nodeType===1?ev.target:ev.target.parentElement;if(preso||a?.closest('#ficha')&&!a.closest('input,textarea'))ev.preventDefault()});
+$('ficha').addEventListener('touchmove',ev=>{if(preso&&ev.cancelable)ev.preventDefault()},{passive:false});
 let seg=null;const paraSeg=()=>{clearTimeout(seg?.t);seg=null};
-$('ficha').addEventListener('pointerdown',ev=>{const l=ev.target.closest('.ops label');if(!l||jig||ev.button)return;seg={x:ev.clientX,y:ev.clientY,s:$('folha').scrollTop,t:setTimeout(()=>{seg=null;jigEntra(l)},480)}});
+$('ficha').addEventListener('pointerdown',ev=>{const l=ev.target.closest('.ops label');if(!l||jig||ev.button)return;seg={x:ev.clientX,y:ev.clientY,s:$('folha').scrollTop,t:setTimeout(()=>{seg=null;prende(ev.target);jigEntra(l)},480)}});
 $('ficha').addEventListener('pointermove',ev=>{if(seg&&Math.hypot(ev.clientX-seg.x,ev.clientY-seg.y)>10)paraSeg()});
 for(const e of['pointerup','pointercancel'])$('ficha').addEventListener(e,paraSeg);$('folha').addEventListener('scroll',()=>{if(seg&&Math.abs($('folha').scrollTop-seg.s)>12)paraSeg()},{passive:true});
 $('ficha').addEventListener('contextmenu',ev=>{const l=ev.target.closest('.ops label');if(l){ev.preventDefault();paraSeg();jigEntra(l)}});
