@@ -95,6 +95,11 @@ dialog::backdrop{background:#241c1a66}dialog[open]{animation:sobe .45s cubic-bez
 .ops{display:flex;flex-wrap:wrap;gap:7px}.ops label{position:relative}.ops input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
 .ops span{display:grid;place-items:center;min-height:36px;padding:4px 12px;border-radius:99px;background:var(--face);box-shadow:var(--upS);font-size:13.5px;font-weight:600;color:var(--soft);transition:box-shadow .2s}.ops input:checked+span{background:var(--pil);color:var(--escuro);box-shadow:var(--upP)}.ops input:focus-visible+span{outline:2px solid var(--rust);outline-offset:3px}
 #ficha,#ficha *{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}#ficha input,#ficha textarea{user-select:text;-webkit-user-select:text}.preso,.preso *{user-select:none!important;-webkit-user-select:none!important}.preso .ops,.preso input,.preso textarea,.preso button{pointer-events:none}
+@property --raio{syntax:"<angle>";inherits:false;initial-value:0deg}
+.card{position:relative}.card::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--raio),#ea735000 0 62%,#ea735066 82%,#ea7350cc 94%,#fff3ec 98%,#ea735000);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.75;animation:raio 7s linear var(--atraso,0s) infinite paused}.card.vista::after{animation-play-state:running}
+@keyframes raio{to{--raio:360deg}}body:has(dialog[open]) .card::after,.arrasta .card::after{animation-play-state:paused}@media(prefers-reduced-motion:reduce){.card::after{animation:none;background:#ea735033}}
+.btn{position:relative}.tique{position:absolute!important;inset:0;width:100%!important;height:100%!important;margin:0;opacity:0!important;cursor:pointer;touch-action:manipulation}
+.vib{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:15px}.vib input{flex:none}
 .tirado{display:none!important}#extras,#v-extras{display:contents}
 .jig [data-campo]>:not(.jr,.jc,.ops){display:none!important}.jr{display:flex;align-items:center;gap:10px;margin-bottom:5px}.jl{flex:1;min-width:0;height:36px;border:0;border-radius:10px;padding:0 10px;background:#ffffff8c;box-shadow:inset 0 0 0 1.5px #ea735059;font:600 16px/1.2 inherit;font-family:inherit;color:var(--ink);appearance:none}.jl:focus,.jc:focus,.jt .campo:focus{outline:2px solid var(--rust);outline-offset:1px}.jc{font-size:16px;color:var(--soft)}
 .tira.fixa{position:relative;left:auto;top:auto;flex:none}#j-mais{display:grid;gap:9px;border-top:1px solid #c6d0c9;padding-top:14px}#j-mais[hidden]{display:none}#j-mais>b{font-size:14.5px;margin-top:4px}.volta{min-height:38px;padding:0 14px;font-size:14px;color:var(--rust)}.jt{display:grid;grid-template-columns:118px minmax(0,1fr);gap:9px;align-items:center;font-size:12.5px;line-height:1.25;color:var(--soft)}.jt .campo{font-size:16px;color:var(--ink)}
@@ -150,6 +155,7 @@ ol.passos{list-style:none;margin:0;padding:0}ol.passos li{display:grid;grid-temp
 </div></dialog>
 <dialog id="conta" aria-labelledby="k-nome"><div class="ver"><div class="cima"><div><p>Sua conta</p><h2 id="k-nome"></h2></div><button class="x" id="k-fecha" aria-label="Fechar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>
 <section><h3>Avisos neste aparelho</h3><p class="peq" id="k-push"></p><div><button class="btn m" id="k-liga">Ligar avisos</button></div></section>
+<section id="k-vib" hidden><h3>Toque</h3><label class="vib"><span>Vibração ao tocar nos botões</span><input type="checkbox" switch id="k-tique"></label></section>
 <div id="k-equipe" hidden><section><h3>Equipe</h3><div id="k-lista" style="display:grid;gap:10px"></div></section>
 <form id="k-nova" class="pes" style="margin-top:14px"><b>Adicionar pessoa</b><input class="campo" id="k-n" maxlength="40" placeholder="Nome" aria-label="Nome" autocomplete="off"><input class="campo" id="k-e" type="email" maxlength="120" placeholder="E-mail" aria-label="E-mail" autocomplete="off"><p class="erro" id="k-erro" role="alert" hidden></p><div><button class="btn p">Criar link de acesso</button></div></form></div>
 </div></dialog>
@@ -157,7 +163,7 @@ ol.passos{list-style:none;margin:0;padding:0}ol.passos li{display:grid;grid-temp
 
 <script>
 {
-const VERSAO='3.8',$=id=>document.getElementById(id),novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const VERSAO='3.9',$=id=>document.getElementById(id),novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const ETAPAS=[['ideias','Ideias'],['producao','Em produção'],['prontos','Prontos para postar']],ESPERA='Aguardando aprovação de Kamila',APROVADO='Aprovado por Kamila';
 /* botões que a equipe pode mudar. v: valor guardado no post, nunca muda; n: nome na tela; x: removido */
 const PADRAO={formato:['Reels','Carrossel','Foto'],tipo:['Tela Dividida','React','Teses e Ganchos','Caixinha de Pergunta','Conteúdo de Respiro'],funil:['Topo','Meio','Fundo'],status:['Em produção','A gravar','Gravando',ESPERA,APROVADO]},GRUPOS={formato:'Formato',tipo:'Tipo de Reels',funil:'Estratégia',status:'Status de produção'},LIGS={objetivo:'Objetivo',intencao:'Intenção',metrica:'Métrica'},TODOS={...GRUPOS,...LIGS},FIXOS={formato:['Reels'],funil:['Topo','Meio','Fundo'],status:[ESPERA,APROVADO]};
@@ -205,8 +211,9 @@ const etapa=p=>ETAPAS.some(x=>x[0]===p.etapa)?p.etapa:'ideias';
 const topoDe=e=>{const v=[...posts.values()].filter(p=>etapa(p)===e).map(p=>p.pos||0);return v.length?Math.min(...v)-1000:0};
 const daEtapa=(e,fora)=>[...posts].filter(([id,p])=>etapa(p)===e&&id!==fora).sort((a,b)=>(a[1].pos||0)-(b[1].pos||0)||(a[0]<b[0]?-1:1));
 
+const vistos=new IntersectionObserver(es=>{for(const e of es)e.target.classList.toggle('vista',e.isIntersecting)});
 function novoCartao(id){
-  const c=document.createElement('article');c.className='card';c.dataset.id=id;
+  const c=document.createElement('article');c.className='card';c.dataset.id=id;c.style.setProperty('--atraso',(-Math.random()*7).toFixed(2)+'s');vistos.observe(c);
   c.innerHTML=`<div class="cab"><h3><button class="abre"></button></h3><button class="pega" aria-label="Mover cartão. Use as setas do teclado"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="4" r="1.600"/><circle cx="13" cy="4" r="1.600"/><circle cx="7" cy="10" r="1.600"/><circle cx="13" cy="10" r="1.600"/><circle cx="7" cy="16" r="1.600"/><circle cx="13" cy="16" r="1.600"/></svg></button></div><p class="frase"></p><div class="tags"></div><p class="anda"></p><div class="acoes"><button class="btn" data-a="editar">Editar</button><button class="btn p" data-a="anda"></button><button class="btn d" data-a="apagar">Apagar</button></div>`;
   return c;
 }
@@ -231,7 +238,7 @@ function desliza(antes){
 function desenha(anima=true){
   if(arr){pend=true;return}
   const antes=anima?fotos():new Map();
-  for(const[id,c]of els)if(!posts.has(id)){c.remove();els.delete(id)}
+  for(const[id,c]of els)if(!posts.has(id)){vistos.unobserve(c);c.remove();els.delete(id)}
   for(const[n,[e]]of ETAPAS.entries()){
     const l=lista(e),its=daEtapa(e);let ref=l.querySelector('.vazio');
     for(const[id,p]of its){let c=els.get(id);if(!c)els.set(id,c=novoCartao(id));preenche(c,p);if(ref.nextSibling!==c)ref.after(c);ref=c}
@@ -328,7 +335,7 @@ function larga(ev,desiste){
   const e=v.closest('.col').dataset.e;let i=0;for(const n of v.parentNode.children){if(n===v)break;if(n.matches('.card:not(.voa)'))i++}
   const r=v.getBoundingClientRect();c.classList.add('pousa');c.style.left=r.left+'px';c.style.top=r.top+'px';c.style.scale='1';
   setTimeout(()=>{
-    v.replaceWith(c);c.classList.remove('voa','pousa');c.removeAttribute('style');document.body.classList.remove('arrasta');
+    v.replaceWith(c);c.classList.remove('voa','pousa');for(const k of['left','top','width','height','scale'])c.style.removeProperty(k);document.body.classList.remove('arrasta');
     document.querySelectorAll('.col').forEach(k=>k.classList.remove('alvo'));arr=null;pend=null;
     vaiPara(ETAPAS.findIndex(k=>k[0]===(desiste&&p?etapa(p):e)));
     const ix=p?daEtapa(etapa(p)).findIndex(x=>x[0]===id):0;
@@ -560,6 +567,19 @@ const avisoEquipe=e=>{$('k-erro').textContent=e?.msg||'Não consegui concluir. T
 $('k-nova').onsubmit=async ev=>{ev.preventDefault();$('k-erro').hidden=true;const n=$('k-n').value.trim(),e=$('k-e').value.trim(),f=$('k-nova'),b=f.querySelector('.btn.p');b.disabled=true;try{const x=await db.api('pessoa_criar',{nome:n,email:e});f.querySelector('.elo')?.parentElement.remove();await desenhaEquipe();mostraElo(f,n,e,x.chave);$('k-n').value=$('k-e').value=''}catch(er){avisoEquipe(er)}b.disabled=false};
 $('versao').onclick=()=>{if(!db?.eu)return;$('k-nome').textContent=db.eu.nome;$('k-equipe').hidden=db.eu.papel!=='gestor';$('conta').showModal();$('conta').scrollTop=0;estadoPush();if(db.eu.papel==='gestor')desenhaEquipe().catch(avisoEquipe)};
 $('k-fecha').onclick=()=>$('conta').close();$('conta').onclick=ev=>{if(ev.target===$('conta'))$('conta').close()};
+
+/* vibração ao tocar. No iPhone só um interruptor nativo tocado pelo dedo vibra: um, invisível, cobre cada botão e repassa o toque */
+const ehIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,ALVOS='button.btn,.ops label';
+let vibra=true;try{vibra=localStorage.getItem('kf-vibra')!=='0'}catch{}
+function cobre(raiz){if(!ehIOS||!vibra)return;for(const b of raiz.querySelectorAll(ALVOS))if(!b.querySelector(':scope>.tique')){const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.className='tique';i.tabIndex=-1;i.setAttribute('aria-hidden','true');b.append(i)}}
+if(ehIOS){let marcado=0;new MutationObserver(()=>{if(!marcado)marcado=requestAnimationFrame(()=>{marcado=0;cobre(document)})}).observe(document.body,{childList:true,subtree:true});cobre(document)}
+for(const e of['input','change'])document.addEventListener(e,ev=>{if(ev.target.classList?.contains('tique'))ev.stopImmediatePropagation()},true);
+document.addEventListener('click',ev=>{
+  if(ev.target.classList?.contains('tique')){const b=ev.target.parentElement;if(b.disabled){ev.stopPropagation();return}if(b.matches('label')){ev.stopPropagation();b.querySelector('input:not(.tique)').click()}else if(b.type==='submit'&&b.form){ev.stopPropagation();b.form.requestSubmit(b)}}
+  else if(vibra&&!ehIOS&&ev.isTrusted&&ev.target.closest?.(ALVOS))navigator.vibrate?.(8);
+},true);
+$('k-vib').hidden=!ehIOS&&!navigator.vibrate;$('k-tique').checked=vibra;
+$('k-tique').onchange=()=>{vibra=$('k-tique').checked;try{localStorage.setItem('kf-vibra',vibra?'1':'0')}catch{}if(vibra)cobre(document);else for(const i of document.querySelectorAll('.tique'))i.remove()};
 
 /* servidor: mesma interface de antes, agora no Supabase */
 function servidor(chave){
