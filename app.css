@@ -1016,6 +1016,7 @@ html[data-estilo=relevo] .quad>.q[data-q=esp] li .h{max-width:none}
 .liq{position:absolute;inset:0;z-index:0;border-radius:inherit;overflow:hidden;pointer-events:none;--cor:light-dark(#4aa3e6,#7cc4ff);--la:26%;--lb:13%;contain:strict}
 .liq[data-cor=red]{--cor:var(--red)}.liq[data-cor=amb]{--cor:var(--amb)}.liq[data-cor=grn]{--cor:var(--grn)}
 .liqd>:not(.liq):not(.qonda){position:relative;z-index:1}
+.liqd:has(li:not(.vazio))>.liq{display:none}  /* com linhas de verdade na caixa, as linhas que respiram não aparecem por cima (Carlos, 1/1) */
 .esq{position:absolute;left:18px;right:18px;bottom:18px;display:grid;gap:9px;pointer-events:none}
 .esq i{display:block;position:relative;height:9px;border-radius:5px;overflow:hidden;background:color-mix(in srgb,var(--cor) 16%,transparent)}
 .esq i+i{width:38%;height:7px}
