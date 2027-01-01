@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 181;
+const VERSAO = 182;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1195,7 +1195,7 @@ function resumoTopo(p) {
   const feito = [fe && pl(fe, 'feita', 'feitas'), ad && pl(ad, 'adiada', 'adiadas')].filter(Boolean).join(' e ');
   // "Tudo resolvido" só depois de conferir o Kommo (regra de 10/12)
   // sem plano gravado para hoje (equipe), não há o que resolver: não dizer "Tudo resolvido" (Isis, 17/12)
-  const frase1 = lista1 ? `${lista1}.` : !semPlano(p) && (ehDono(p) || kommoLido()) ? '<span class="g">Tudo resolvido.</span>' : semPlano(p) ? '<span class="g">O plano de hoje ainda não chegou.</span>' : '<span class="g">Plano feito. Conferindo o Kommo…</span>';
+  const frase1 = lista1 ? `${lista1}.` : !semPlano(p) && (ehDono(p) || kommoLido()) ? '<span class="g">Tudo resolvido.</span>' : semPlano(p) ? '<span class="g">O plano de hoje ainda não chegou.</span>' : '<span class="g">Plano feito. Lendo o Kommo…</span>';
   return `<p class="rtopo">${frase1}${feito ? ` <span class="rs-f">${feito}.</span>` : ''}</p>`;
 }
 
@@ -1262,7 +1262,7 @@ function heroi(p) {
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
   if (!pr && !esp.length && kh.length) return `<article class="hero"><span class="hero-k">Plano feito · falta o Kommo de hoje</span><h3>${kh.length} ${kh.length > 1 ? 'tarefas do Kommo vencem' : 'tarefa do Kommo vence'} hoje</h3><p class="hero-x">${esc(listaNomes(kh.map(t => t.lead?.nome || t.texto).filter(Boolean)))}.</p><div class="hero-a"><button class="copy" data-pv-ir="hoje">Ver no Panorama</button></div></article>`;
   if (!pr && esp.length) return `<article class="hero urg"><span class="hero-k">Plano feito · falta responder</span><h3>${esp.length} ${esp.length > 1 ? 'pacientes esperam' : 'paciente espera'} resposta</h3><p class="hero-x">${esc(listaNomes(esp.map(x => x.nome).filter(Boolean)))}. ${esp.length > 1 ? 'Escreveram e ainda não tiveram' : 'Escreveu e ainda não teve'} resposta no Kommo.</p><div class="hero-a"><button class="copy" data-vai="responder">${esp.length > 1 ? 'Ver quem são' : 'Ver quem é'}</button></div></article>`;
-  if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Conferindo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
+  if (!pr && !kommoLido()) return `<article class="hero"><span class="hero-k">Plano feito</span><h3>${F ? 'Não consegui conferir o Kommo agora.' : 'Lendo o Kommo…'}</h3><p class="hero-x">${F ? 'Tento de novo em instantes. Veja no Kommo se alguém escreveu.' : 'Já mostro se alguém escreveu e espera resposta.'}</p></article>`;
   if (!pr && semPlano(p)) return `<article class="hero"><span class="hero-k">Plano de hoje</span><h3>O plano de hoje ainda não chegou.</h3><p class="hero-x">Quando o plano for gravado, as tarefas aparecem aqui. ${esc(p.nome)}, veja com o Carlos se ele não aparecer até o início do dia.</p></article>`;
   if (!pr && !lista(p).length) return `<article class="hero"><span class="hero-k">Sem tarefas hoje</span><h3>Nada marcado para você hoje.</h3><p>Quando algo chegar, aparece aqui.</p></article>`;
   if (!pr) return `<article class="hero feito"><span class="hero-k">Tudo resolvido</span><h3>O que era de hoje já está feito.</h3><p>Que bom ter você por aqui, ${esc(p.nome)} 🌷</p></article>`;
@@ -1275,7 +1275,7 @@ function heroi(p) {
 function frase(p) {
   const at = atrasadas(p).length, f = faltam(p).length;
   if (at) return `${at === 1 ? 'Uma coisa espera' : at + ' coisas esperam'} desde ontem ou antes. Comece por ${at === 1 ? 'esta pessoa' : 'estas pessoas'}.`;
-  if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : !kommoLido() ? 'O plano da manhã está feito. Conferindo o Kommo…' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
+  if (p.tarefas.length && !f) return esperandoDe(p).length ? 'O plano da manhã está feito. Falta responder quem escreveu no Kommo.' : kommoHoje(p).length ? 'O plano da manhã está feito. Faltam as tarefas do Kommo que vencem hoje.' : !kommoLido() ? 'O plano da manhã está feito. Lendo o Kommo…' : `Tudo o que era de hoje está resolvido, ${p.nome}. Que dia 🌷`;
   return p.plano?.sub || '';
 }
 
@@ -1693,8 +1693,8 @@ function quadrosEquipe(p) {
   const agFut = F?.agenda ? F.agenda.itens.filter(a => a.dia > F.agenda.hoje && a.p && a.p !== 'Reserva') : [];
   return [
     { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (velhos ? 'red' : 'amb') : 'ok', vivo: true,
-      rows: esp.map(x => linhaEsp(x, comDono)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando resposta',
-      html: () => { if (comDono) pedirContagem(); return legendaTipo(comDono) + (blocoResponder(p, comDono) || vazioQ(lido ? 'Ninguém esperando resposta no Kommo 🌷' : 'Conferindo o Kommo…')); } },
+      rows: esp.map(x => linhaEsp(x, comDono)), vazio: !lido ? 'Lendo o Kommo…' : 'Ninguém esperando resposta',
+      html: () => { if (comDono) pedirContagem(); return legendaTipo(comDono) + (blocoResponder(p, comDono) || vazioQ(lido ? 'Ninguém esperando resposta no Kommo 🌷' : 'Lendo o Kommo…')); } },
     { k: 'atr', l: 'Atrasadas', t: 'Atrasadas', n: atr.length, st: atr.length ? 'red' : 'ok',
       rows: atr.map(t => linhaT(t, 'atr')), vazio: 'Nada ficou para trás. Obrigado 🌷',
       html: () => secao(p, gAtr, ts) || '' },
@@ -1747,7 +1747,7 @@ function quadrosCarlos(p) {
       vazio: F ? 'Nada fora do lugar' : 'Lendo o Kommo e o Faccia…',
       html: () => (blocoAlertas(p) || '') + blocoSemPasso(p) || vazioQ('Nada fora do lugar agora.') },
     { k: 'esp', l: 'Esperando', t: 'Esperando resposta', n: lido ? esp.length : '…', st: !lido ? 'esp' : esp.length ? (esp.some(x => minDesde(x) >= 120) ? 'red' : 'amb') : 'ok', vivo: true,
-      rows: esp.map(x => linhaEsp(x, true)), vazio: !lido ? 'Conferindo o Kommo…' : 'Ninguém esperando',
+      rows: esp.map(x => linhaEsp(x, true)), vazio: !lido ? 'Lendo o Kommo…' : 'Ninguém esperando',
       html: () => { pedirContagem(); return legendaTipo(true) + (blocoResponder(p, true) || vazioQ('Ninguém esperando resposta no Kommo 🌷')); } },
     { k: 'equipe', l: 'Equipe', t: 'Equipe', n: eq.reduce((s, x) => s + lista(x).filter(t => t.estado === 'feita').length, 0), de: eq.reduce((s, x) => s + lista(x).length, 0), st: eq.some(x => atrasadas(x).length) ? 'red' : 'azul',
       rows: eq.map(x => { const l = lista(x), a = atrasadas(x).length; return { n: x.nome, h: a ? pl(a, 'atrasada', 'atrasadas') : `${l.filter(t => t.estado === 'feita').length} de ${l.length} feitas`, c: a ? 'r' : 'g', hc: a ? 'r' : '', at: 'data-qa="equipe"' }; }),
@@ -1769,38 +1769,35 @@ const ORDEM_Q = ['esp', 'radar', 'atr', 'hoje', 'meu', 'aval', 'agenda', 'equipe
 const PESO_Q = { red: 0, amb: 1, esp: 1, neu: 2, ok: 3 };
 const ordQ = qs => qs.map((q, i) => ({ q, i })).sort((a, b) => (PESO_Q[a.q.st] ?? 2) - (PESO_Q[b.q.st] ?? 2) || ((ORDEM_Q.indexOf(a.q.k) + 1 || 99) - (ORDEM_Q.indexOf(b.q.k) + 1 || 99)) || a.i - b.i).map(x => x.q);
 
-// ---------- líquido no carregamento (Carlos, 22/12) ----------
-// Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa se enche devagar com um líquido na própria cor.
-// Não existe porcentagem real: o nível sobe desacelerando até 90% e só completa quando a fonte daquela caixa responde.
-// O líquido é só pintura por cima do vidro da caixa: nada espera por ele, e os dados aparecem assim que chegam.
+// ---------- carregamento (Carlos, 22/12; trocado por linhas que respiram em 1/1) ----------
+// Enquanto a página lê as tarefas (D), o Faccia e o Kommo (F), cada caixa que depende de uma fonte mostra duas linhas
+// estáticas, na cor dela. Sem nível subindo, sem onda e sem brilho: nada finge progresso nem se mexe na abertura.
+// As linhas são só pintura por cima do vidro da caixa: nada espera por elas, e os dados aparecem assim que chegam.
 // Vale só para a primeira leitura; nas atualizações em segundo plano o conteúdo fica como está.
-// Se a fonte falha ou passa de 30 segundos, o líquido escoa e a caixa mostra o aviso dela ("Faccia fora do ar" etc.).
+// Quando a fonte responde, falha ou passa de 30 segundos, as linhas somem de uma vez (sem movimento); a caixa mostra o aviso dela se falhou.
 const LIQ = { lida: { D: false, F: false }, est: new Map(), raf: 0, t: 0 };
-const LIQ_PARADO = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 const FONTE_Q = { atr: 'D', meu: 'D', aval: 'D', equipe: 'D', cad: 'D' };  // as outras caixas dependem do Faccia ou do Kommo
 const COR_Q = { red: 'red', amb: 'amb', ok: 'grn' };  // sem cor de alerta: azul-claro
-// Enquanto carrega, a caixa ainda não sabe a cor de hoje: enche em azul-claro e só ganha a cor dela no fim (Carlos, 22/12).
+// Enquanto carrega, a caixa ainda não sabe a cor de hoje: as linhas são azul-claro e a caixa ganha a cor dela no fim (Carlos, 22/12).
 const liqCor = (el, e) => e.fase === 'carga' ? 'azul' : el.dataset.cor || 'azul';
 function liqFim(fonte, falhou) {
   LIQ.lida[fonte] = true;
-  for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e, falhou);
+  for (const e of LIQ.est.values()) if (e.fonte === fonte && e.fase === 'carga') liqSoltar(e);
   liqLigar();
 }
-function liqSoltar(e, falhou) {
-  if (falhou) { e.fase = 'seca'; e.alvo = -0.08; e.taxa = 1.5; }
-  else { e.fase = 'fim'; e.alvo = 1.12; e.taxa = 2.4; }
-}
-// depois de cada desenho: põe o líquido nas caixas que ainda esperam a fonte, no nível em que ele já estava
+// sem movimento na abertura: quando a fonte responde (ou falha, ou passa de 30 s), as linhas somem de uma vez
+function liqSoltar(e) { e.fase = 'sai'; e.sai = 0; }
+// depois de cada desenho: põe as linhas nas caixas que ainda esperam a fonte
 function liqSync() {
   document.querySelectorAll('[data-lq]').forEach(el => {
     const k = el.dataset.lq, fonte = el.dataset.fonte;
     let e = LIQ.est.get(k);
-    if (!e && !LIQ.lida[fonte]) { e = { n: 0, alvo: 0.9, taxa: 0.3, fonte, fase: 'carga', t0: performance.now(), sai: 0 }; LIQ.est.set(k, e); }
+    if (!e && !LIQ.lida[fonte]) { e = { fonte, fase: 'carga', t0: performance.now(), sai: 0 }; LIQ.est.set(k, e); }
     if (!e) return;
     let l = el.querySelector(':scope > .liq');
     if (!l) {
       l = document.createElement('div'); l.className = 'liq'; l.setAttribute('aria-hidden', 'true');
-      l.innerHTML = '<div class="liq-c"><div class="liq-s"><i></i><i></i></div></div>';
+      l.innerHTML = '<div class="esq"><i></i><i></i></div>';
       el.prepend(l); el.classList.add('liqd');
     }
     l.dataset.lk = k; l.dataset.cor = liqCor(el, e);
@@ -1809,18 +1806,14 @@ function liqSync() {
   liqLigar();
 }
 function liqPintar(l, e, t) {
-  l.style.setProperty('--nv', Math.max(0, Math.min(1, e.n)).toFixed(4));
   l.style.opacity = e.fase === 'sai' ? Math.max(0, (e.sai - t) / 700).toFixed(3) : '';
 }
 function liqLigar() { if (!LIQ.raf && LIQ.est.size) { LIQ.t = performance.now(); LIQ.raf = requestAnimationFrame(liqQuadro); } }
 function liqQuadro(t) {
-  const dt = Math.min(0.1, Math.max(0, (t - LIQ.t) / 1000)); LIQ.t = t; LIQ.raf = 0;
+  LIQ.t = t; LIQ.raf = 0;
   for (const [k, e] of LIQ.est) {
-    if (e.fase === 'carga' && t - e.t0 > 30000) liqSoltar(e, true);
-    if (LIQ_PARADO.matches) { if (e.fase === 'carga') e.n = 0.5; else LIQ.est.delete(k); continue; }  // sem movimento: nível fixo e some de uma vez
-    if (e.fase !== 'sai') e.n += (e.alvo - e.n) * (1 - Math.exp(-e.taxa * dt));
-    if (e.fase === 'fim' && e.n >= 0.995) { e.fase = 'sai'; e.sai = t + 700; }
-    if ((e.fase === 'sai' && t >= e.sai) || (e.fase === 'seca' && e.n <= 0)) LIQ.est.delete(k);
+    if (e.fase === 'carga' && t - e.t0 > 30000) liqSoltar(e);  // passou de 30 s: some como se a fonte tivesse respondido
+    if (e.fase === 'sai' && t >= e.sai) LIQ.est.delete(k);
   }
   document.querySelectorAll('.liq').forEach(l => {
     const e = LIQ.est.get(l.dataset.lk);
@@ -1835,7 +1828,7 @@ function quadroHTML(q) {
   // enquanto o Faccia e o Kommo não respondem, a caixa vazia diz que está lendo; não afirma "nada" nem "tudo certo" antes da hora
   const lendo = !F && (FONTE_Q[q.k] || 'F') === 'F' && !q.rows.length;
   const st = lendo && q.st === 'ok' ? 'esp' : q.st === 'ok' && !q.n ? 'esp' : q.st;
-  const vazio = lendo && !/^(Lendo|Conferindo)/.test(q.vazio) ? 'Lendo o Kommo e o Faccia…' : q.vazio;
+  const vazio = lendo && !/^Lendo/.test(q.vazio) ? 'Lendo o Kommo e o Faccia…' : q.vazio;
   const n = q.n === '…' || lendo ? '…' : q.st === 'ok' && !q.n ? '0' : q.n;
   const de = q.de && q.n !== q.de ? `<small>/${q.de}</small>` : '';
   const onda = q.k === 'esp' && (q.st === 'red' || q.st === 'amb') ? `<i class="qonda${q.st === 'amb' ? ' onda-amb' : ''}" aria-hidden="true"></i>` : '';
@@ -2127,7 +2120,7 @@ const FADE_ABA = { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both
 let telaSai = [], telaEntra = null;
 function trocaTela(fn) {
   const app = $('app');
-  if (menosMov.matches || /gota-/.test(app.className)) return fn();  // durante a entrada, a gota cuida da tela
+  if (menosMov.matches) return fn();
   const y = rolY(), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1, antigos = [...app.childNodes], op = +getComputedStyle(app).opacity;
   const anims = app.getAnimations({ subtree: true }).filter(a => a !== telaEntra).map(a => [a.effect.target, a.effect.pseudoElement, a.animationName, a.currentTime]);
   const rolados = [...app.querySelectorAll('.mapa-tab-w,.ia-ex')].map(e => [e, e.scrollLeft]);
@@ -2214,7 +2207,7 @@ async function carregar(silencioso) {
     $('live').hidden = false; $('live').classList.remove('off'); $('live').lastChild.textContent = `ao vivo · ${hora(novo.agora)}`;
     $('live').title = `Atualiza sozinha a cada ${CFG.atualizarSegundos} segundos. Última leitura às ${hora(novo.agora)}.`;
     escolherAba();
-    if (primeira) { gotaIntro(() => { render(); restaurarTela(); }); carregarFontes(); return; }
+    if (primeira) { render(); restaurarTela(); carregarFontes(); return; }  // entrada sem movimento (Carlos, 1/1)
     if (virou) { abertos.clear(); vista = 'fazer'; vistaC = 'hoje'; quadro = null; adiando = mudando = desfazendo = vendoAj = mandando = null; foco = null; render(); rolar(0); carregarFontes(); toast('Começou um novo dia. A lista já é a de hoje.'); return; }
     // Com um formulário aberto (adiar, mudar, desfazer) os dados novos já ficam guardados e aparecem quando ele fechar.
     if (formAberto()) return;
@@ -2845,166 +2838,6 @@ carregar();
 }
 
 
-// ---------- gota do Relevo ----------
-// Movimento do estudo "tela de foco líquida" (Carlos, 25/12): as peças sobem e se fundem numa gota no centro; a peça maior
-// encolhe por último e vira a gota grande, que balança; dois pingos sobem para a massa e um pingo pende embaixo; a gota
-// reabre na peça maior e as outras saem dela; o conteúdo volta do borrão. Campo de distância com fusão suave, pintado na
-// placa de vídeo (WebGL) com luz pela inclinação da borda; sem WebGL, o mesmo campo em grade grossa no processador.
-// A gota não recebe toque (pointer-events:none). Só na entrada do aplicativo: abas e janelas trocam com fade (Carlos, 28/12).
-const gotaOn = () => document.documentElement.dataset.estilo === 'relevo' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const gotaEscuro = () => { const ap = document.documentElement.dataset.aparencia; return ap === 'dark' || (!ap && matchMedia('(prefers-color-scheme: dark)').matches); };
-const gotaApp = () => document.getElementById('app');
-// relógio da gota: o tempo real, ou o do teste (KF_TESTE.relogio) para fotografar cada passo
-const gotaAgora = () => (window.KF_TESTE && window.KF_TESTE.relogio ? window.KF_TESTE.relogio() : performance.now());
-const gotaLimite = v => Math.max(0, Math.min(1, v));
-const gotaE = (t, a, b) => { const x = gotaLimite((t - a) / (b - a)); return x * x * (3 - 2 * x); };
-function gotaRets(els) {
-  return [...els].map(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width / 2, h: r.height / 2, r: Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 24, r.height / 2, r.width / 2) }; })
-    .filter(q => q.w > 8 && q.h > 8 && q.y - q.h < innerHeight && q.y + q.h > 0).slice(0, 12);
-}
-const GOTA_N = 16;
-// a cor da massa é a do fundo do Relevo (--bg), lida da página, para a gota não mudar de tom ao entregar a tela
-function gotaCores(esc) {
-  // mercúrio: MD = chão escuro refletido, MH = céu claro refletido, CO = coral do Relevo refletido no horizonte
-  const c = esc ? { F: [40, 46, 48], SB: [4, 6, 5], SA: .8, LA: .2, luz: 2.6, MD: [12, 14, 16], MH: [206, 212, 216], CO: [237, 160, 132] }
-    : { F: [211, 219, 214], SB: [112, 132, 122], SA: .62, LA: 1, luz: .55, MD: [70, 76, 80], MH: [246, 248, 249], CO: [237, 160, 132] };
-  try {
-    const e = document.createElement('i'); e.style.cssText = 'position:fixed;visibility:hidden;background:var(--bg)'; document.body.append(e);
-    const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); e.remove();
-    if (m && m.length >= 3 && (m.length < 4 || +m[3] === 1)) c.F = m.slice(0, 3).map(Number);
-  } catch (e) {}
-  return c;
-}
-// pintor na placa de vídeo: devolve pinta(formas, k) ou null. formas: [x, y, meia largura, meia altura, raio] em px de tela
-// mercúrio (28/12, mercurio.js, do coordenador): uma só placa WebGL, reaproveitada em todas as gotas; sem WebGL ou com o
-// contexto perdido, fica a reserva no processador (gotaCPU)
-let gotaM = null;
-function gotaGL() {
-  if (gotaM === false || !window.Mercurio) return null;
-  if (!gotaM) {
-    const cv = document.createElement('canvas'), m = window.Mercurio(cv);
-    if (!m) { gotaM = false; return null; }
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gotaM = false; });
-    gotaM = { cv, m };
-  }
-  const { cv, m } = gotaM;
-  return { cv, pinta(L, k, t, escuro) {
-    // f[5] é o tipo da peça: 2 gota, 5 cartão; a peça vai virando cartão ao assentar
-    m.quadro({ pecas: L.map(f => ({ x: f[0], y: f[1], w: f[2], h: f[3], q: f[5] || 2 })), escuro, t, alfa: 1, dpr: Math.min(devicePixelRatio || 1, 1.5) });
-  } };
-}
-// reserva sem WebGL: o mesmo campo em grade grossa (1/3 ou 1/4 da tela), no processador
-function gotaCPU(W, H, cor) {
-  const P = W > 900 ? 4 : 3, w = Math.ceil(W / P), hh = Math.ceil(H / P), cv = document.createElement('canvas');
-  cv.width = w; cv.height = hh;
-  const g = cv.getContext('2d'), im = g.createImageData(w, hh), px = im.data, D = new Float32Array(w * hh), { F, SB, SA, LA, MD, MH } = cor;
-  for (let i = 3; i < px.length; i += 4) px[i] = 255;
-  return { cv, pinta(L0, k) {
-    const L = L0.map(f => f.map(v => v / P)), km = Math.max(.01, k / P);
-    for (let y = 0, i = 0; y < hh; y++) for (let x = 0; x < w; x++, i++) {
-      let d = 1e3;
-      for (let j = 0; j < L.length; j++) {
-        const f = L[j], ax = Math.abs(x - f[0]) - f[2] + f[4], ay = Math.abs(y - f[1]) - f[3] + f[4];
-        const e = (ax > 0 && ay > 0 ? Math.sqrt(ax * ax + ay * ay) : ax > ay ? ax : ay) - f[4];
-        const dif = Math.abs(d - e);
-        if (dif < km) { const m = (km - dif) / km; d = (d < e ? d : e) - m * m * km * .25; } else if (e < d) d = e;
-      }
-      D[i] = d;
-    }
-    for (let y = 0, i = 0, c4 = 0; y < hh; y++) for (let x = 0; x < w; x++, i++, c4 += 4) {
-      const c = D[i]; let r = F[0], gg = F[1], b = F[2];
-      if (c < .5) {
-        // mercúrio na reserva: o tom segue a inclinação da borda, como na placa (mais claro embaixo)
-        const dn = D[(y < hh - 1 ? y + 1 : y) * w + x] - D[(y > 0 ? y - 1 : y) * w + x], t = Math.min(1, Math.max(0, .5 + dn * .35));
-        r = MD[0] + (MH[0] - MD[0]) * t; gg = MD[1] + (MH[1] - MD[1]) * t; b = MD[2] + (MH[2] - MD[2]) * t;
-      }
-      if (c > -.5) {
-        const m = c < .5 ? c + .5 : 1, s = D[(y > 2 ? y - 3 : 0) * w + (x > 1 ? x - 2 : 0)], l = D[(y < hh - 2 ? y + 2 : hh - 1) * w + (x < w - 2 ? x + 2 : w - 1)];
-        let a = 1 - (s + 2) / 7; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * (a > 1 ? 1 : a) * SA * m; r += (SB[0] - r) * a; gg += (SB[1] - gg) * a; b += (SB[2] - b) * a;
-        a = 1 - (l + 2) / 5; a = a <= 0 ? 0 : (a > 1 ? 1 : a) * LA * m; r += (255 - r) * a; gg += (255 - gg) * a; b += (255 - b) * a;
-      }
-      px[c4] = r; px[c4 + 1] = gg; px[c4 + 2] = b;
-    }
-    g.putImageData(im, 0, 0);
-  } };
-}
-// A: formas de partida; B(): formas de chegada (medidas quando a gota começa a reabrir)
-// o: { IN, pausa, OUT, pingos, direto }. Resolve com a tela pronta ainda coberta; só então o canvas some.
-let gotaLarga = null;  // a placa é uma só: gota nova encerra na hora a anterior, inclusive a que ainda está sumindo
-function gotaCampo(A, B, o) {
-  return new Promise(resolve => {
-    gotaLarga?.();
-    const W = innerWidth, H = innerHeight, esc = gotaEscuro(), cor = gotaCores(esc);
-    const pintor = (window.KF_TESTE && window.KF_TESTE.semGL ? null : gotaGL()) || gotaCPU(W, H, cor), cv = pintor.cv;
-    cv.setAttribute('aria-hidden', 'true');
-    cv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:30;pointer-events:none;opacity:${o.direto ? 1 : 0};transition:opacity .09s linear`;
-    document.body.append(cv);
-    const sc = Math.max(.55, Math.min(1, W / 720)), RG = 100 * sc, RP = 45 * sc, KM = 30 * sc;
-    const CX = W / 2, CY = H * .4;
-    const IN = o.IN, OUT = o.OUT, solta = IN + o.pausa, ep = o.pausa / 900;
-    // de cima para baixo, com a peça maior na frente: é ela que vira a gota grande e reabre primeiro
-    const ordem = fs => { const l = [...fs].sort((a, b) => a.y - b.y); let m = 0; l.forEach((f, i) => { if (f.w * f.h > l[m].w * l[m].h) m = i; }); l.unshift(l.splice(m, 1)[0]); return l; };
-    const AO = ordem(A), t0 = gotaAgora();
-    let raf = 0, tira = 0, Bx = null, feito = false;
-    const fim = () => { if (feito) return; feito = true; cancelAnimationFrame(raf); resolve(); raf = requestAnimationFrame(() => { cv.style.transition = 'opacity .18s linear'; cv.style.opacity = '0'; }); tira = setTimeout(() => cv.remove(), 240); };
-    gotaLarga = () => { feito = true; cancelAnimationFrame(raf); clearTimeout(tira); cv.remove(); resolve(); };
-    setTimeout(fim, 6000);
-    const quadro = () => {
-      if (feito) return;
-      const now = gotaAgora(), t = now - t0, h = t - IN;
-      let forms, k;
-      if (t < solta) {
-        forms = AO;
-        k = i => { if (i === 0) return gotaE(t, IN * .57, IN); const d = Math.min(i, 6) * IN * .045; return gotaE(t, d, d + IN * .7); };
-      } else {
-        if (!Bx) { Bx = ordem(B()); if (!Bx.length) return fim(); }
-        forms = Bx;
-        const u = t - solta;
-        if (u > OUT) return fim();
-        k = i => { if (i === 0) return 1 - gotaE(u, 0, OUT * .4); const d = Math.min(i, 6) * OUT * .012; return 1 - gotaE(u, OUT * .22 + d, OUT * .92 + d); };
-      }
-      const bal = h > 0 ? Math.sin(h / 500 * Math.PI * 2) * .1 * Math.exp(-h / 1100) * (1 - gotaE(t, solta, solta + OUT * .4)) : 0;
-      const L = forms.map((f, i) => {
-        const p = k(i), q = 1 - p, gw = i ? RP : RG * (1 + bal), gh = i ? RP : RG * (1 - bal * .8), gy = i ? CY - 25 * sc : CY;
-        const w = f.w * q + gw * p; let hh = f.h * q + gh * p;
-        if (p > .15 && p < .95) hh = Math.min(hh, 100 * sc);  // no movimento, nada de placa: a altura fica até ~100 px
-        return [f.x * q + CX * p, f.y * q + gy * p, w, hh, Math.min(f.r * q + Math.min(gw, gh) * p, w, hh), 2 + 1.2 * (1 - p)];
-      });
-      if (o.pingos && h > 0) {
-        // dois pingos que nascem embaixo e sobem para a massa; um pingo que pende sob a gota
-        [[-60, 170, 70, 400, 1100], [60, 182, 58, 500, 1200]].forEach(([dx, dy, s, a, b]) => {
-          a *= ep; b *= ep;
-          const g = gotaE(h, a, a + 300 * ep) - gotaE(h, b - 200 * ep, b), p = gotaE(h, a + 100 * ep, b), r = s * sc / 2 * gotaLimite(g);
-          if (r > .5) L.push([CX + dx * sc * (1 - p), CY + (dy * (1 - p) - 70 * p) * sc, r, r, r, 2]);
-        });
-        const tl = Math.sin(gotaLimite((h - 300 * ep) / (700 * ep)) * Math.PI) * (1 - gotaE(h, 900 * ep, 1300 * ep));
-        if (tl > .02) L.push([CX, CY + 62 * sc, 26 * sc * tl, 40 * sc * tl, 26 * sc * tl, 2]);
-      }
-      pintor.pinta(L, .5 + (KM - .5) * gotaLimite(gotaE(t, 0, IN * .3) - gotaE(t, solta + OUT * .62, solta + OUT)), t0 ? (now - t0) / 1000 : 0, esc);
-      raf = requestAnimationFrame(quadro);
-    };
-    quadro();
-    if (!o.direto) requestAnimationFrame(() => { cv.style.opacity = '1'; });
-  });
-}
-// o conteúdo volta do borrão, dentro das peças já no lugar
-function gotaConteudo(app, espera) {
-  app.classList.add('gota-vazio');
-  app.classList.remove('gota-entra');
-  setTimeout(() => { app.classList.add('gota-fim'); app.classList.remove('gota-vazio'); setTimeout(() => app.classList.remove('gota-fim'), 560); }, espera);
-}
-// entrada: as caixas do carregamento se fundem na gota; fn() monta a tela escondida; a gota reabre nos cartões
-function gotaIntro(fn) {
-  const app = gotaApp();
-  if (!gotaOn() || !app) { fn(); return; }
-  const sk = gotaRets(app.querySelectorAll('.sk .q'));
-  app.classList.add('gota-entra');
-  fn();
-  const A = gotaRets(app.children);
-  if (!A.length) { app.classList.remove('gota-entra'); return; }
-  const P0 = sk.length ? sk : [{ x: innerWidth / 2, y: innerHeight * .4, w: 0, h: 0, r: 0 }];   // sem as caixas, a bola nasce do nada, no centro
-  gotaCampo(P0, () => { const r = gotaRets(app.children); return r.length ? r : A; }, { IN: 700, pausa: 900, OUT: 800, pingos: true, direto: true }).then(() => { gotaConteudo(app, 240); });
-}
 // ---------- elástico nas bordas (Rubber Band, Carlos 26/12) ----------
 // Arrastar ou rolar além do fim do conteúdo: a tela cede com resistência crescente e, ao soltar, volta com mola para o limite.
 // Só age quando o dedo está na borda e puxa para fora; o resto da rolagem é do navegador. Os botões de segurar, o pop-up
