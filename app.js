@@ -5,7 +5,7 @@
 const CFG = window.KF;
 // Versão do código. Sobe junto com version.json a cada mudança: a página aberta (inclusive o app da Tela de Início)
 // percebe a versão nova e se atualiza sozinha, sem ninguém precisar recarregar.
-const VERSAO = 186;
+const VERSAO = 184;
 const TZ = 'America/Bahia';
 const $ = id => document.getElementById(id);
 // a página rola dentro do body, não na janela (v43): assim o Safari do iOS 26 não encolhe a barra de endereço
@@ -1256,7 +1256,7 @@ function proxima(p) {
 }
 function heroi(p) {
   const cf = CONFIRMA.includes(p.id) && !atrasadas(p).length ? aConfirmar() : [];
-  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><span class="hero-k">Próxima · confirmar ${esc(quandoAg(a))}</span><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja">${ehPaciente(a.p) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(null, a.p))}" target="_blank" rel="noopener" data-cop="confirmar" data-ideia="modelo">Copiar e abrir no Kommo</a>` : `<button class="copy" data-a="copiar-hero">Copiar mensagem</button>`}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
+  if (cf.length) { const a = cf[0]; return `<article class="hero urg" data-hero="0"><h3>${esc(a.p)}</h3><p class="hero-x">${esc(a.tipo)} ainda sem confirmação no Faccia.</p><p class="hero-m">${esc(msgConfirma(a))}</p><div class="hero-a"><div class="bandeja">${ehPaciente(a.p) ? `<a class="copy kommo-abrir" href="${esc(hrefKommo(null, a.p))}" target="_blank" rel="noopener" data-cop="confirmar" data-ideia="modelo">Copiar e abrir no Kommo</a>` : `<button class="copy" data-a="copiar-hero">Copiar mensagem</button>`}</div><button class="link" data-vai="confirmar">Ver todas</button>${filaFoco(p).length ? '<button class="link" data-a="foco-entrar">Uma por vez <span aria-hidden="true">›</span></button>' : ''}</div></article>`; }
   const pr = proxima(p);
   // plano feito, mas o Kommo mostra paciente esperando resposta: o dia não acabou (Carlos, 10/12)
   const esp = !pr ? esperandoDe(p) : [], kh = !pr ? kommoHoje(p) : [];
