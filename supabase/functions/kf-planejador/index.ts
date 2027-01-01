@@ -29,11 +29,38 @@ function limpa(d) {
   o.criado = Number(d?.criado) || Date.now();
   o.passos = (Array.isArray(d?.passos) ? d.passos : []).slice(0, 40).map(x => txt(x, 1500)).filter(Boolean);
   o.refs = (Array.isArray(d?.refs) ? d.refs : []).slice(0, 20).map(r => ({ r: txt(r?.r, 60), u: txt(r?.u, 600) })).filter(r => /^https:\/\//i.test(r.u));
+  o.extra = Object.fromEntries(Object.entries(d?.extra && typeof d.extra === 'object' ? d.extra : {}).filter(([k, v]) => /^x[a-z0-9]{4,14}$/.test(k) && v).slice(0, 30).map(([k, v]) => [k, txt(v, 2000)])); // campos criados pela equipe
   return o;
 }
 // nomes dos botões da tela de edição: v é o valor guardado no post e nunca muda; n é o nome na tela; x marca removido
-const FIXOS = { formato: ['Reels'], tipo: [], status: [ESPERA, APROVADO] };
-function limpaOpcoes(d) {
+const FIXOS = { formato: ['Reels'], tipo: [], funil: ['Topo', 'Meio', 'Fundo'], status: [ESPERA, APROVADO] };
+// liga.etapas: objetivos da etapa, intenções de cada objetivo e métricas; liga.nomes: nomes trocados na tela
+function limpaLiga(l) {
+  const vs = x => Array.isArray(x) && x.length <= 40 ? x.map(y => txt(y, 60).trim()) : null, unico = x => x && x.every(Boolean) && new Set(x).size === x.length;
+  const o = { nomes: {}, etapas: {} };
+  for (const g of ['objetivo', 'intencao', 'metrica']) {
+    const e = Object.entries(l?.nomes?.[g] || {}); if (e.length > 200) return null;
+    o.nomes[g] = Object.fromEntries(e.map(([v, n]) => [txt(v, 60), txt(n, 32).trim()]).filter(x => x[0] && x[1]));
+  }
+  for (const k of ['Topo', 'Meio', 'Fundo']) {
+    const e = l?.etapas?.[k], m = vs(e?.m), os = vs(Array.isArray(e?.o) ? e.o.map(x => x?.v) : null);
+    if (!unico(m) || !unico(os)) return null;
+    const is = e.o.map(x => vs(x.i)); if (!is.every(unico)) return null;
+    o.etapas[k] = { o: os.map((v, i) => ({ v, i: is[i] })), m };
+  }
+  return o;
+}
+// textos: nomes dos campos, textos das caixas e dos botões, campos tirados e campos criados
+function limpaTextos(t) {
+  const mapa = (o, n) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k]) => /^[a-z0-9]{2,16}$/.test(k)).slice(0, 60).map(([k, v]) => [k, txt(v, n).trim()]));
+  const cheio = o => Object.fromEntries(Object.entries(o).filter(x => x[1]));
+  return {
+    rotulos: cheio(mapa(t.rotulos, 40)), caixas: mapa(t.caixas, 80), botoes: cheio(mapa(t.botoes, 32)),
+    fora: [...new Set((Array.isArray(t.fora) ? t.fora : []).map(x => txt(x, 16)))].filter(x => x && !['titulo', 'funil', 'status'].includes(x)).slice(0, 40),
+    novos: (Array.isArray(t.novos) ? t.novos : []).filter(x => /^x[a-z0-9]{4,14}$/.test(x?.id || '')).slice(0, 20).map(x => ({ id: x.id, n: txt(x.n, 40).trim() || 'Novo campo' })),
+  };
+}
+function limpaOpcoes(d, antes) {
   const o = {};
   for (const [g, fixos] of Object.entries(FIXOS)) {
     const l = d?.[g]; if (!Array.isArray(l) || l.length > 60) return null;
@@ -42,7 +69,12 @@ function limpaOpcoes(d) {
     if (o[g].some(x => !x.v || !x.n) || new Set(o[g].map(x => x.v.toLowerCase())).size !== l.length || new Set(nomes).size !== nomes.length) return null;
     if (fixos.some(f => !o[g].some(x => x.v === f && !x.x))) return null;
   }
-  o.funil = ['Topo', 'Meio', 'Fundo'].map(v => ({ v, n: v })); // não mudam: objetivo, intenção e métrica dependem deles
+  if (o.funil.length !== 3) return null; // as três etapas podem mudar de nome, mas não sair: as listas ligadas dependem delas
+  const liga = d?.liga ? limpaLiga(d.liga) : antes?.liga; // página antiga não manda as ligações: fica o que já havia
+  if (d?.liga && !liga) return null;
+  if (liga) o.liga = liga;
+  const textos = d?.textos ? limpaTextos(d.textos) : antes?.textos;
+  if (textos) o.textos = textos;
   return o;
 }
 async function versao() {
@@ -118,7 +150,7 @@ Deno.serve(async req => {
     }
     if (q.acao === 'opcoes') {
       if (!G && eu.papel !== 'dra') return json({ erro: 'Só a Dra. Kamila e o gestor mudam os botões.' }, 403);
-      const d = limpaOpcoes(q.dados); if (!d) return json({ erro: 'Confira os nomes dos botões.' }, 400);
+      const d = limpaOpcoes(q.dados, certo(await db.from('plan_extras').select('dados').eq('id', 'opcoes').maybeSingle())?.dados); if (!d) return json({ erro: 'Confira os nomes dos botões.' }, 400);
       certo(await db.from('plan_extras').upsert({ id: 'opcoes', dados: d, mudou_em: agora() }));
       return json({ ok: true });
     }
