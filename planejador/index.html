@@ -140,7 +140,7 @@ ol.passos{list-style:none;margin:0;padding:0}ol.passos li{display:grid;grid-temp
 
 <script>
 {
-const VERSAO='3.2',$=id=>document.getElementById(id),novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const VERSAO='3.3',$=id=>document.getElementById(id),novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const ETAPAS=[['ideias','Ideias'],['producao','Em produção'],['prontos','Prontos para postar']],FORMATOS=['Reels','Carrossel','Foto'],TIPOS=['Tela Dividida','React','Teses e Ganchos','Caixinha de Pergunta','Conteúdo de Respiro'],ESPERA='Aguardando aprovação de Kamila',FUNIL=['Topo','Meio','Fundo'],APROVADO='Aprovado por Kamila',STATUS=['Em produção','A gravar','Gravando','Aguardando aprovação de Kamila',APROVADO];
 const tipoDe=x=>TIPOS.find(t=>t.toLowerCase()===String(x||'').toLowerCase())||x||'';
 function quandoTexto(x){const d=new Date(x||'');return isNaN(d)?'':d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short',...(d.getFullYear()!==new Date().getFullYear()&&{year:'numeric'})}).replace(/\./g,'')+', '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
@@ -423,7 +423,11 @@ function servidor(chave){
 let chave=new URLSearchParams(location.search).get('k')||'';
 try{if(chave)localStorage.setItem('kf-plan-chave',chave);else if(chave=localStorage.getItem('kf-plan-chave')||'')history.replaceState(null,'',location.pathname+'?k='+encodeURIComponent(chave)+location.hash)}catch{}
 /* versão nova chega sozinha, sem interromper quem está escrevendo */
-setInterval(async()=>{if(document.visibilityState!=='visible'||document.querySelector('dialog[open]')||arr)return;try{const n=(await(await fetch('versao.json?'+Date.now(),{cache:'no-store'})).json()).v;if(n&&n!==VERSAO)location.reload()}catch{}},300000);
+async function confere(){if(document.visibilityState!=='visible'||document.querySelector('dialog[open]')||arr)return;try{const n=(await(await fetch('versao.json?'+Date.now(),{cache:'no-store'})).json()).v;if(!n||n===VERSAO||document.querySelector('dialog[open]')||arr)return;
+  /* endereço diferente a cada tentativa: o navegador não devolve a página guardada */
+  const t=+(sessionStorage.getItem('kf-troca')||0);if(Date.now()-t<20000)return;sessionStorage.setItem('kf-troca',Date.now());const u=new URL(location.href);u.searchParams.set('v',n+'-'+Date.now());location.replace(u)}catch{}}
+if(new URLSearchParams(location.search).has('v')){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u)}
+confere();setInterval(confere,60000);addEventListener('visibilitychange',confere);addEventListener('pageshow',ev=>ev.persisted&&confere());
 
 /* rascunho sobrevive à atualização da página */
 function rascunho(){try{return JSON.parse(localStorage.getItem('kf-rascunho'))}catch{return null}}
